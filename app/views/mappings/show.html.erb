@@ -1,0 +1,29 @@
+<div class="h-screen flex flex-col">
+  <%= form_with url: preview_path, method: :post,
+        data: { turbo_frame: "output", controller: "auto-submit", action: "input->auto-submit#submit" },
+        class: "flex-[2] flex min-h-0" do |f| %>
+    <section class="w-1/2 flex flex-col min-h-0 border-r border-slate-300">
+      <div class="flex items-center justify-between gap-2 px-3 py-2 bg-white border-b border-slate-200">
+        <h1 class="text-sm font-semibold text-slate-700">ETL Mapping Prototyper</h1>
+        <%= f.select :delimiter,
+              options_for_select([["Comma", ","], ["Tab", "\t"], ["Pipe", "|"], ["Semicolon", ";"]], @delimiter),
+              {}, class: "text-sm border-slate-300 rounded" %>
+      </div>
+      <%= f.text_area :source, value: @source, spellcheck: false,
+            class: "flex-1 min-h-0 w-full p-3 font-mono text-sm resize-none focus:outline-none" %>
+    </section>
+
+    <section class="w-1/2 flex flex-col min-h-0">
+      <div class="flex items-center justify-between gap-2 px-3 py-2 bg-white border-b border-slate-200">
+        <h2 class="text-sm font-medium text-slate-600">ndr_import mapping (YAML)</h2>
+        <%= f.submit "Run", class: "text-sm px-3 py-1 rounded bg-slate-800 text-white hover:bg-slate-700 cursor-pointer" %>
+      </div>
+      <%= f.text_area :mapping_yaml, value: @mapping_yaml, spellcheck: false,
+            class: "flex-1 min-h-0 w-full p-3 font-mono text-sm resize-none focus:outline-none" %>
+    </section>
+  <% end %>
+
+  <div class="flex-1 min-h-0 border-t-2 border-slate-300">
+    <%= render "output" %>
+  </div>
+</div>
