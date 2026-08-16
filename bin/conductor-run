@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Conductor workspace run script.
+#   bin/conductor-run server  -- native bin/dev (Puma + Tailwind watcher), fast reload
+#   bin/conductor-run docker  -- docker compose up --build, the containerized app
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+mode="${1:-server}"
+export PORT="${CONDUCTOR_PORT:-3000}"
+
+case "$mode" in
+  server)
+    ruby_version_pin="$(sed 's/^ruby-//' .ruby-version)"
+    if command -v mise >/dev/null 2>&1; then
+      exec mise exec "ruby@${ruby_version_pin}" -- bin/dev
+    else
+      exec bin/dev
+    fi
+    ;;
+  docker)
+    exec docker compose up --build
+    ;;
+  *)
+    echo "Usage: bin/conductor-run [server|docker]" >&2
+    exit 1
+    ;;
+esac

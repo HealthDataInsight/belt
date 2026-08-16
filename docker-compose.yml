@@ -5,5 +5,5 @@ services:
       RAILS_ENV: development
       BINDING: 0.0.0.0
     ports:
-      - "3000:3000"
+      - "${PORT:-3000}:3000"
     command: ["./bin/rails", "server"]
