@@ -1,7 +1,7 @@
 class MappingsController < ApplicationController
   DEFAULT_SOURCE = <<~CSV
     NHS Number,Forename,Surname,Date of Birth
-    1234567890,Jane,Doe,04/07/1985
+    123 456 7890,Jane,Doe,04/07/1985
     9876543210,John,Smith,23/12/1990
     4567891230,Naomi,Fossil,17/11/1978
   CSV
@@ -13,6 +13,7 @@ class MappingsController < ApplicationController
       - column: NHS Number
         mappings:
           - field: nhsnumber
+            clean: :nhsnumber
       - column: Forename
         mappings:
           - field: forenames
