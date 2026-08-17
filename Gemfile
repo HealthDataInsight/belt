@@ -14,11 +14,15 @@ gem "importmap-rails"
 gem "turbo-rails"
 # Hotwire's modest JavaScript framework [https://stimulus.hotwired.dev]
 gem "stimulus-rails"
-# Use Tailwind CSS [https://github.com/rails/tailwindcss-rails]
-gem "tailwindcss-rails"
+# Compiles the Sass wrapper design_system-hdi ships around its precompiled CSS
+gem "dartsass-rails"
 
 # NHS Digital ETL mapping/transform engine [https://github.com/NHSDigital/ndr_import]
 gem "ndr_import"
+
+# Health Data Insight's Rails design system engine (branded adapter for design_system)
+gem "design_system-hdi", github: "HealthDataInsight/design_system-hdi",
+                          ref: "7684b3ade839c808dbc85cd5c039c7630c9c1c53"
 
 # Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
 # gem "bcrypt", "~> 3.1.7"

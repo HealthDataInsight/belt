@@ -1,0 +1,42 @@
+@use "design_system/hdi";
+
+// design_system-hdi's compiled CSS also registers a "dark" daisyUI theme, switched on via
+// `@media (prefers-color-scheme: dark) { :root { ... } }` — and hdi.js actively flips
+// <html data-theme> to "dark" at runtime whenever the OS/browser prefers it, regardless of what
+// the server rendered. This app only ships a light theme, so pin its variables unconditionally
+// (not scoped to `[data-theme=light]`, since that attribute is not to be trusted at runtime).
+// Unlayered rules always beat `@layer base` rules regardless of specificity, per the cascade spec.
+:root {
+  color-scheme: light;
+  --color-base-100: oklch(100% 0 0);
+  --color-base-200: oklch(98% 0 0);
+  --color-base-300: oklch(95% 0 0);
+  --color-base-content: oklch(21% 0.006 285.885);
+  --color-primary: rgb(67 45 246);
+  --color-primary-content: #ffffff;
+  --color-secondary: rgb(83 86 101);
+  --color-secondary-content: #ffffff;
+  --color-accent: oklch(77% 0.152 181.912);
+  --color-accent-content: oklch(38% 0.063 188.416);
+  --color-neutral: oklch(14% 0.005 285.823);
+  --color-neutral-content: oklch(92% 0.004 286.32);
+  --color-info: oklch(74% 0.16 232.661);
+  --color-info-content: oklch(29% 0.066 243.157);
+  --color-success: oklch(76% 0.177 163.223);
+  --color-success-content: oklch(37% 0.077 168.94);
+  --color-warning: oklch(82% 0.189 84.429);
+  --color-warning-content: oklch(41% 0.112 45.904);
+  --color-error: rgb(178 30 21);
+  --color-error-content: #ffffff;
+  --color-info-light: rgb(239 246 255);
+  --color-info-content-light: rgb(20 63 209);
+  --color-info-icon-light: rgb(81 162 255);
+  --color-error-light: rgb(254 242 242);
+  --color-error-content-light: rgb(158 31 43);
+  --color-error-icon-light: rgb(189 39 51);
+  --color-success-light: rgb(240 253 244);
+  --color-success-content-light: rgb(21 87 43);
+  --color-warning-light: rgb(255, 249, 196);
+  --color-success-dark: rgb(1 127 58);
+  --color-hdi-indigo: rgb(72 49 144);
+}
