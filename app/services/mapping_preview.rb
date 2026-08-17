@@ -1,6 +1,7 @@
-require "yaml"
-
-# Runs pasted source data through a pasted ndr_import mapping definition.
+# Runs pasted source data through an ndr_import mapping assembled from form input (see
+# MappingsController#build_mapping). Column/field-mapping values arrive as plain strings
+# (form fields don't have types), so this is also where they're coerced into what
+# NdrImport::Table actually expects (e.g. `clean` needs a Symbol, not a String).
 class MappingPreview
   Row = Struct.new(:index, :klass, :fields, keyword_init: true)
   Result = Struct.new(:columns, :rows, :error, keyword_init: true)
@@ -8,16 +9,11 @@ class MappingPreview
   DEFAULT_KLASS = "Record"
   DEFAULT_HEADER_LINES = 1
 
-  # ndr_import mapping hashes are plain data (strings/symbols/dates/regexps),
-  # never arbitrary Ruby objects, so safe_load is sufficient and avoids the
-  # code-execution risk of YAML.load on this user-supplied text.
-  PERMITTED_YAML_CLASSES = [Symbol, Date, Time, Regexp].freeze
-
   def self.call(...) = new(...).call
 
-  def initialize(source:, mapping_yaml:, delimiter: ",")
+  def initialize(source:, mapping:, delimiter: ",")
     @source = source.to_s
-    @mapping_yaml = mapping_yaml.to_s
+    @mapping = mapping || {}
     @delimiter = delimiter.presence || ","
   end
 
@@ -41,16 +37,68 @@ class MappingPreview
   end
 
   def build_table
-    mapping = YAML.safe_load(@mapping_yaml, permitted_classes: PERMITTED_YAML_CLASSES)
-    unless mapping.is_a?(Hash) && mapping["columns"].is_a?(Array)
-      raise "Mapping must be a YAML hash with a 'columns' list, e.g. { columns: [...] }"
-    end
+    columns = fetch(@mapping, :columns)
+    raise "Add at least one column with a field to map it to" if columns.blank?
 
     NdrImport::Table.new(
-      "klass" => mapping["klass"] || DEFAULT_KLASS,
-      "header_lines" => mapping["header_lines"] || DEFAULT_HEADER_LINES,
-      "footer_lines" => mapping["footer_lines"] || 0,
-      "columns" => mapping["columns"]
+      "klass" => fetch(@mapping, :klass).presence || DEFAULT_KLASS,
+      "header_lines" => fetch(@mapping, :header_lines).presence&.to_i || DEFAULT_HEADER_LINES,
+      "footer_lines" => 0,
+      "columns" => columns.map { |column| build_column(column) }
     )
+  end
+
+  def build_column(column)
+    {
+      "column" => fetch(column, :column),
+      "mappings" => Array(fetch(column, :mappings)).map { |field_mapping| build_field_mapping(field_mapping) }
+    }
+  end
+
+  def build_field_mapping(field_mapping)
+    mapping = { "field" => fetch(field_mapping, :field) }
+    mapping["format"] = fetch(field_mapping, :format) if fetch(field_mapping, :format).present?
+    mapping["time"] = true if truthy?(fetch(field_mapping, :time))
+    mapping["clean"] = fetch(field_mapping, :clean).to_sym if fetch(field_mapping, :clean).present?
+    mapping["match"] = fetch(field_mapping, :match) if fetch(field_mapping, :match).present?
+    mapping["daysafter"] = fetch(field_mapping, :daysafter) if fetch(field_mapping, :daysafter).present?
+    mapping["validates"] = { "presence" => true } if truthy?(fetch(field_mapping, :validates_presence))
+    mapping["priority"] = fetch(field_mapping, :priority).to_i if fetch(field_mapping, :priority).presence
+
+    if fetch(field_mapping, :order).presence
+      mapping["order"] = fetch(field_mapping, :order).to_i
+      # Not blank?-guarded: a join separator can legitimately be a single space, which
+      # ActiveSupport treats as blank. Whether to join at all is decided by `order`, above.
+      mapping["join"] = fetch(field_mapping, :join).to_s
+      mapping["compact"] = false if truthy?(fetch(field_mapping, :keep_blank_values))
+    end
+
+    if fetch(field_mapping, :zip_order).presence
+      mapping["zip_order"] = fetch(field_mapping, :zip_order).to_i
+      mapping["split_char"] = fetch(field_mapping, :split_char) if fetch(field_mapping, :split_char).present?
+    end
+
+    map = parse_map(fetch(field_mapping, :map))
+    mapping["map"] = map if map.present?
+
+    mapping
+  end
+
+  # The map textarea holds one "from -> to" replacement per line.
+  def parse_map(text)
+    return {} if text.blank?
+
+    text.to_s.each_line.filter_map do |line|
+      from, to = line.split("->", 2).map { |part| part.to_s.strip }
+      [from, to] if from.present?
+    end.to_h
+  end
+
+  def truthy?(value)
+    ActiveModel::Type::Boolean.new.cast(value)
+  end
+
+  def fetch(hash, key)
+    hash[key] || hash[key.to_s]
   end
 end

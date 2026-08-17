@@ -1,0 +1,99 @@
+<div data-field-index="<%= field_index %>" class="group">
+  <div class="py-2">
+    <div class="flex items-center gap-2">
+      <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][field]",
+            field_mapping["field"], placeholder: "field name, e.g. nhsnumber",
+            class: "flex-1 min-w-0 text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+      <%= select_tag "mapping[columns][#{column_index}][mappings][#{field_index}][clean]",
+            options_for_select([["No cleaning", ""]] + MappingsController::CLEAN_METHODS.map { |m| [m, m] }, field_mapping["clean"]),
+            class: "hdi-select text-sm" %>
+      <button type="button" data-action="mapping-builder#removeField"
+              class="text-slate-400 hover:text-red-600 dark:hover:text-red-400 px-1 cursor-pointer" title="Remove field">&times;</button>
+    </div>
+
+    <details class="mt-1">
+      <summary class="text-xs text-slate-500 dark:text-slate-400 cursor-pointer select-none">More options</summary>
+      <div class="mt-2 grid grid-cols-2 gap-2">
+        <label class="flex flex-col gap-0.5">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Date format</span>
+          <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][format]",
+                field_mapping["format"], placeholder: "dd/mm/yyyy",
+                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+        </label>
+        <label class="flex items-center gap-1.5 mt-5">
+          <%= check_box_tag "mapping[columns][#{column_index}][mappings][#{field_index}][time]",
+                "1", ActiveModel::Type::Boolean.new.cast(field_mapping["time"]) %>
+          <span class="text-xs text-slate-500 dark:text-slate-400">Parse as time, not date</span>
+        </label>
+        <label class="flex flex-col gap-0.5">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Match (regex, first capture group)</span>
+          <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][match]",
+                field_mapping["match"], placeholder: "e.g. ^(\\d+)",
+                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+        </label>
+        <label class="flex flex-col gap-0.5">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Days after</span>
+          <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][daysafter]",
+                field_mapping["daysafter"], placeholder: "e.g. 2012-05-16",
+                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+        </label>
+        <label class="flex items-center gap-1.5">
+          <%= check_box_tag "mapping[columns][#{column_index}][mappings][#{field_index}][validates_presence]",
+                "1", ActiveModel::Type::Boolean.new.cast(field_mapping["validates_presence"]) %>
+          <span class="text-xs text-slate-500 dark:text-slate-400">Required (must be present)</span>
+        </label>
+        <label class="flex flex-col gap-0.5 col-span-2">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Replace values, one "from -&gt; to" per line</span>
+          <%= text_area_tag "mapping[columns][#{column_index}][mappings][#{field_index}][map]",
+                map_to_text(field_mapping["map"]), rows: 2, placeholder: "M -> Male\nF -> Female",
+                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 font-mono" %>
+        </label>
+      </div>
+
+      <p class="mt-3 mb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+        If another column also maps to <em>this same field name</em>
+      </p>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="flex flex-col gap-0.5">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Priority (lowest present value wins)</span>
+          <%= number_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][priority]",
+                field_mapping["priority"], min: 0, placeholder: "e.g. 0",
+                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+        </label>
+        <div></div>
+
+        <label class="flex flex-col gap-0.5">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Join order (position when joining into one value)</span>
+          <%= number_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][order]",
+                field_mapping["order"], min: 1, placeholder: "e.g. 1",
+                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+        </label>
+        <label class="flex flex-col gap-0.5">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Join separator</span>
+          <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][join]",
+                field_mapping["join"], placeholder: "e.g. a space",
+                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+        </label>
+        <label class="flex items-center gap-1.5 col-span-2">
+          <%= check_box_tag "mapping[columns][#{column_index}][mappings][#{field_index}][keep_blank_values]",
+                "1", ActiveModel::Type::Boolean.new.cast(field_mapping["keep_blank_values"]) %>
+          <span class="text-xs text-slate-500 dark:text-slate-400">Keep blank values when joining (default skips them)</span>
+        </label>
+
+        <label class="flex flex-col gap-0.5">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Zip order (position when pairing split lists)</span>
+          <%= number_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][zip_order]",
+                field_mapping["zip_order"], min: 1, placeholder: "e.g. 1",
+                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+        </label>
+        <label class="flex flex-col gap-0.5">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Split each value on</span>
+          <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][split_char]",
+                field_mapping["split_char"], placeholder: "e.g. ;",
+                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+        </label>
+      </div>
+    </details>
+  </div>
+  <hr class="border-base-content/15 group-last:hidden">
+</div>

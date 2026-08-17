@@ -6,4 +6,11 @@ module MappingsHelper
 
     value.to_s
   end
+
+  # Inverse of MappingPreview#parse_map, for pre-filling the map textarea.
+  def map_to_text(map)
+    return "" if map.blank?
+
+    map.map { |from, to| "#{from} -> #{to}" }.join("\n")
+  end
 end

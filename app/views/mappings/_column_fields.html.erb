@@ -1,0 +1,22 @@
+<div data-column-index="<%= column_index %>">
+  <div class="flex items-center gap-2 mb-2">
+    <%= text_field_tag "mapping[columns][#{column_index}][column]", column["column"],
+          placeholder: "source column name, e.g. NHS Number",
+          class: "flex-1 min-w-0 text-base font-semibold text-slate-800 dark:text-slate-100 bg-transparent border-0 border-b
+                  border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-hdi-indigo focus:ring-0
+                  px-0 py-1 placeholder:font-normal placeholder:text-slate-400" %>
+    <button type="button" data-action="mapping-builder#removeColumn"
+            class="text-slate-400 hover:text-red-600 dark:hover:text-red-400 px-1 cursor-pointer" title="Remove column">&times;</button>
+  </div>
+
+  <div class="hdi-card mb-2">
+    <div class="hdi-card__content" data-fields-list>
+      <% Array(column["mappings"]).each_with_index do |field_mapping, field_index| %>
+        <%= render "field_mapping_fields", column_index: column_index, field_index: field_index, field_mapping: field_mapping %>
+      <% end %>
+    </div>
+  </div>
+
+  <button type="button" data-action="mapping-builder#addField"
+          class="mt-2 text-xs font-medium text-hdi-indigo dark:text-indigo-300 hover:underline cursor-pointer">+ Add field</button>
+</div>
