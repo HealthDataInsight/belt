@@ -1,15 +1,15 @@
 <div class="h-screen flex flex-col">
-  <header class="shrink-0 flex items-center gap-3 px-4 py-2 bg-white border-b border-slate-200 shadow-xs">
+  <header class="shrink-0 flex items-center gap-3 px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-xs">
     <%= image_tag "health-data-insight-logo.png", alt: "Health Data Insight", class: "h-8 w-auto" %>
-    <h1 class="text-sm font-semibold text-slate-700">ETL Mapping Prototyper</h1>
+    <h1 class="text-sm font-semibold text-slate-700 dark:text-slate-200">ETL Mapping Prototyper</h1>
   </header>
 
   <%= form_with url: preview_path, method: :post,
         data: { turbo_frame: "output", controller: "auto-submit", action: "input->auto-submit#submit" },
         class: "flex-[2] flex min-h-0" do |f| %>
-    <section class="w-1/2 flex flex-col min-h-0 border-r border-slate-300">
-      <div class="flex items-center justify-between gap-2 px-3 py-2 bg-white border-b border-slate-200">
-        <h2 class="text-sm font-medium text-slate-600">Source data</h2>
+    <section class="w-1/2 flex flex-col min-h-0 border-r border-slate-300 dark:border-slate-700">
+      <div class="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
+        <h2 class="text-sm font-medium text-slate-600 dark:text-slate-300">Source data</h2>
         <%= f.select :delimiter,
               options_for_select([["Comma", ","], ["Tab", "\t"], ["Pipe", "|"], ["Semicolon", ";"]], @delimiter),
               {}, class: "hdi-select" %>
@@ -19,8 +19,8 @@
     </section>
 
     <section class="w-1/2 flex flex-col min-h-0">
-      <div class="flex items-center justify-between gap-2 px-3 py-2 bg-white border-b border-slate-200">
-        <h2 class="text-sm font-medium text-slate-600">ndr_import mapping (YAML)</h2>
+      <div class="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
+        <h2 class="text-sm font-medium text-slate-600 dark:text-slate-300">ndr_import mapping (YAML)</h2>
         <%= f.submit "Run", class: "hdi-button" %>
       </div>
       <%= f.text_area :mapping_yaml, value: @mapping_yaml, spellcheck: false,
@@ -28,7 +28,7 @@
     </section>
   <% end %>
 
-  <div class="flex-1 min-h-0 border-t-2 border-slate-300">
+  <div class="flex-1 min-h-0 border-t-2 border-slate-300 dark:border-slate-700">
     <%= render "output" %>
   </div>
 </div>
