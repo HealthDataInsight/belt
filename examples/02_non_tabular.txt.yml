@@ -1,0 +1,80 @@
+---
+- !ruby/object:NdrImport::NonTabular::Table
+  canonical_name: TODO
+  filename_pattern: !ruby/regexp /.*/i
+  klass: EBaseRecord
+  start_line_pattern: !ruby/regexp /\A(\|\.{10,})\z/
+  end_in_a_record: true
+  columns:
+  - column: servicereportidentifier
+    non_tabular_cell:
+      lines: 0
+      capture: !ruby/regexp /\A(\w+)\b/
+    mappings:
+    - field: servicereportidentifier
+  - standard_mapping: surname
+    non_tabular_cell:
+      lines: 0
+      capture: !ruby/regexp /\A.{15}([^\,]*)\,/
+  - standard_mapping: forenames
+    non_tabular_cell:
+      lines: 0
+      capture: !ruby/regexp /\A.*?\,(.*?)\s*\d+\z/i
+  - column: hospitalnumber
+    non_tabular_cell:
+      lines: 0
+      capture: !ruby/regexp /(\d+)\z/
+    mappings:
+    - field: hospitalnumber
+      clean: :lpi
+  - column: dateofbirth
+    non_tabular_cell:
+      lines: 1
+      capture: !ruby/regexp /(\d{2}\/\d{2}\/\d{4})/
+    mappings:
+    - field: dateofbirth
+      format: "%d/%m/%Y"
+  - standard_mapping: sex
+    non_tabular_cell:
+      lines: 1
+      capture: !ruby/regexp /.*?([MFU])\z/i
+  - column: address
+    non_tabular_cell:
+      lines: !ruby/range
+        begin: 2
+        end: 4
+        excl: false
+      capture: !ruby/regexp /\A(.*?)\s*(\d{3}-?\d{3}-?\d{4})?\z/
+      join: ", "
+    mappings:
+    - field: address
+  - standard_mapping: nhsnumber
+    non_tabular_cell:
+      lines: 4
+      capture: !ruby/regexp /\A.*?(\d{3}-?\d{3}-?\d{4})/
+  - standard_mapping: postcode
+    non_tabular_cell:
+      lines: 5
+      capture: !ruby/regexp /\A(.*)/
+  - column: receiveddate
+    non_tabular_cell:
+      lines: 8
+      capture: !ruby/regexp /Received\:\s+(.*?)\s+Date Authorised\:.*\z/i
+    mappings:
+    - field: receiveddate
+      format: "%d/%m/%y"
+  - column: authoriseddate
+    non_tabular_cell:
+      lines: 8
+      capture: !ruby/regexp /\A.*?Date Authorised\:\s+(.*)\z/i
+    mappings:
+    - field: authoriseddate
+      format: "%d/%m/%y"
+  - column: fulltextreport
+    non_tabular_cell:
+      lines: !ruby/object:RegexpRange
+        begin: !ruby/regexp /\A\bHRE[A-Z]\b\z/
+        end: !ruby/regexp /\A\bHSN[A-Z]\b/
+        excl: true
+      capture: !ruby/regexp /\A(?:\bHRE[A-Z]\b)?(.*)\z/
+      join: "\n"
