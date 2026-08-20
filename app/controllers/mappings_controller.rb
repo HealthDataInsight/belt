@@ -1,9 +1,9 @@
 class MappingsController < ApplicationController
   DEFAULT_SOURCE = <<~CSV
-    NHS Number,Forename,Surname,Date of Birth
-    111 111 1111,Jane,Doe,04/07/1985
-    987-654-3210,John,Smith,23/12/1990
-    2345678909,Naomi,Fossil,17/11/1978
+    NHS Number,Surname,Forename,Date of Birth
+    111 111 1111,RG9l,Jane,04/07/1985
+    987-654-3210,U21pdGg=,John,23/12/1990
+    2345678909,Rm9zc2ls,Naomi,17/11/1978
   CSV
 
   DEFAULT_MAPPING = {
@@ -11,8 +11,8 @@ class MappingsController < ApplicationController
     "header_lines" => 1,
     "columns" => [
       { "column" => "NHS Number", "mappings" => [{ "field" => "nhsnumber", "clean" => "nhsnumber" }] },
-      { "column" => "Forename", "mappings" => [{ "field" => "forenames" }] },
-      { "column" => "Surname", "mappings" => [{ "field" => "surname" }] },
+      { "column" => "Surname", "decode_base64" => true, "mappings" => [{ "field" => "full_name", "order" => 2, "join" => " " }] },
+      { "column" => "Forename", "mappings" => [{ "field" => "full_name", "order" => 1, "join" => " " }] },
       { "column" => "Date of Birth", "mappings" => [{ "field" => "date_of_birth", "format" => "dd/mm/yyyy" }] }
     ]
   }.freeze
