@@ -13,7 +13,7 @@
 
   <%= form_with url: preview_path, method: :post,
         data: { controller: "auto-submit mapping-tabs", action: "input->auto-submit#submit" },
-        class: "flex-[2] flex min-h-0" do |f| %>
+        class: "flex-[3] flex min-h-0" do |f| %>
     <%= hidden_field_tag :example, @example %>
 
     <section class="w-1/2 flex flex-col min-h-0 border-r border-slate-300 dark:border-slate-700">
