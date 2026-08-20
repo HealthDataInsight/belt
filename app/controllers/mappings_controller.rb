@@ -1,9 +1,9 @@
 class MappingsController < ApplicationController
   DEFAULT_SOURCE = <<~CSV
     NHS Number,Forename,Surname,Date of Birth
-    123 456 7890,Jane,Doe,04/07/1985
-    9876543210,John,Smith,23/12/1990
-    4567891230,Naomi,Fossil,17/11/1978
+    111 111 1111,Jane,Doe,04/07/1985
+    987-654-3210,John,Smith,23/12/1990
+    2345678909,Naomi,Fossil,17/11/1978
   CSV
 
   DEFAULT_MAPPING = {
