@@ -5,12 +5,12 @@ class MappingPreviewTest < ActiveSupport::TestCase
     "klass" => "Patient",
     "header_lines" => 1,
     "columns" => [
-      { "column" => "NHS Number", "mappings" => [{ "field" => "nhsnumber", "clean" => "nhsnumber" }] },
+      { "column" => "NHS Number", "mappings" => [{ "field" => "nhsnumber", "clean" => :nhsnumber }] },
       { "column" => "Date of Birth", "mappings" => [{ "field" => "date_of_birth", "format" => "dd/mm/yyyy" }] }
     ]
   }.freeze
 
-  test "transforms rows according to the mapping, coercing clean into a Symbol" do
+  test "transforms rows according to the mapping" do
     source = "NHS Number,Date of Birth\n123 456 7890,04/07/1985\n"
 
     result = MappingPreview.call(source: source, mapping: MAPPING)
@@ -23,10 +23,10 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal Date.new(1985, 7, 4), result.rows.first.fields["date_of_birth"].to_date
   end
 
-  test "builds a map replacement hash from the 'from -> to' textarea format" do
+  test "applies a map replacement hash" do
     mapping = {
       "columns" => [
-        { "column" => "Sex", "mappings" => [{ "field" => "sex", "map" => "M -> 1\nF -> 2" }] }
+        { "column" => "Sex", "mappings" => [{ "field" => "sex", "map" => { "M" => "1", "F" => "2" } }] }
       ]
     }
 
@@ -39,8 +39,8 @@ class MappingPreviewTest < ActiveSupport::TestCase
   test "priority picks the lowest-priority present value when two columns map to the same field" do
     mapping = {
       "columns" => [
-        { "column" => "ClinicianName", "mappings" => [{ "field" => "consultantcode", "priority" => "1" }] },
-        { "column" => "ClinicianCode", "mappings" => [{ "field" => "consultantcode", "priority" => "0" }] }
+        { "column" => "ClinicianName", "mappings" => [{ "field" => "consultantcode", "priority" => 1 }] },
+        { "column" => "ClinicianCode", "mappings" => [{ "field" => "consultantcode", "priority" => 0 }] }
       ]
     }
 
@@ -53,8 +53,8 @@ class MappingPreviewTest < ActiveSupport::TestCase
   test "joins two columns into one field with a space separator, skipping blanks by default" do
     mapping = {
       "columns" => [
-        { "column" => "Forename1", "mappings" => [{ "field" => "forenames", "order" => "1", "join" => " " }] },
-        { "column" => "Forename2", "mappings" => [{ "field" => "forenames", "order" => "2", "join" => " " }] }
+        { "column" => "Forename1", "mappings" => [{ "field" => "forenames", "order" => 1, "join" => " " }] },
+        { "column" => "Forename2", "mappings" => [{ "field" => "forenames", "order" => 2, "join" => " " }] }
       ]
     }
 
@@ -65,11 +65,11 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal "Anne", result.rows[1].fields["forenames"], "blank middle name should be compacted out, not leave a trailing space"
   end
 
-  test "keep_blank_values keeps a blank column instead of compacting it out when joining" do
+  test "compact: false keeps a blank column instead of compacting it out when joining" do
     mapping = {
       "columns" => [
-        { "column" => "Forename1", "mappings" => [{ "field" => "forenames", "order" => "1", "join" => " ", "keep_blank_values" => "1" }] },
-        { "column" => "Forename2", "mappings" => [{ "field" => "forenames", "order" => "2", "join" => " ", "keep_blank_values" => "1" }] }
+        { "column" => "Forename1", "mappings" => [{ "field" => "forenames", "order" => 1, "join" => " ", "compact" => false }] },
+        { "column" => "Forename2", "mappings" => [{ "field" => "forenames", "order" => 2, "join" => " ", "compact" => false }] }
       ]
     }
 
@@ -82,8 +82,8 @@ class MappingPreviewTest < ActiveSupport::TestCase
   test "zips two split lists from different columns into one field" do
     mapping = {
       "columns" => [
-        { "column" => "Codes", "mappings" => [{ "field" => "drugs", "zip_order" => "1", "split_char" => ";" }] },
-        { "column" => "Doses", "mappings" => [{ "field" => "drugs", "zip_order" => "2" }] }
+        { "column" => "Codes", "mappings" => [{ "field" => "drugs", "zip_order" => 1, "split_char" => ";" }] },
+        { "column" => "Doses", "mappings" => [{ "field" => "drugs", "zip_order" => 2 }] }
       ]
     }
 
@@ -93,10 +93,10 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal [%w[A10 5mg], %w[B20 10mg]], result.rows.first.fields["drugs"]
   end
 
-  test "decode_base64 decodes the raw value before any field mapping sees it" do
+  test "decode base64 decodes the raw value before any field mapping sees it" do
     mapping = {
       "columns" => [
-        { "column" => "Blob", "decode_base64" => "1", "mappings" => [{ "field" => "text" }] }
+        { "column" => "Blob", "decode" => [:base64], "mappings" => [{ "field" => "text" }] }
       ]
     }
     encoded = Base64.encode64("Hello NHS")
@@ -110,7 +110,7 @@ class MappingPreviewTest < ActiveSupport::TestCase
   test "do_not_capture skips a column entirely, even if it has field mappings" do
     mapping = {
       "columns" => [
-        { "column" => "Secret", "do_not_capture" => "1", "mappings" => [{ "field" => "secret" }] },
+        { "column" => "Secret", "do_not_capture" => true, "mappings" => [{ "field" => "secret" }] },
         { "column" => "Name", "mappings" => [{ "field" => "name" }] }
       ]
     }
@@ -120,15 +120,6 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_nil result.error
     assert_equal %w[name], result.columns
     assert_equal "Jane", result.rows.first.fields["name"]
-  end
-
-  test "coerces a String header_lines (as submitted by the form) into an Integer" do
-    mapping = MAPPING.merge("header_lines" => "1")
-
-    result = MappingPreview.call(source: "NHS Number,Date of Birth\n1234567890,04/07/1985\n", mapping: mapping)
-
-    assert_nil result.error
-    assert_equal 1, result.rows.size
   end
 
   test "surfaces a header mismatch as an error instead of raising" do
@@ -144,5 +135,20 @@ class MappingPreviewTest < ActiveSupport::TestCase
     result = MappingPreview.call(source: "a,b\n1,2\n", mapping: { "klass" => "Patient" })
 
     assert_includes result.error, "column"
+  end
+
+  test "transforms a non-tabular mapping using raw lines instead of CSV rows" do
+    mapping = {
+      "start_line_pattern" => /\A---\z/,
+      "end_in_a_record" => true,
+      "columns" => [
+        { "column" => "id", "non_tabular_cell" => { "lines" => 0, "capture" => /(\d+)/ }, "mappings" => [{ "field" => "id" }] }
+      ]
+    }
+
+    result = MappingPreview.call(source: "---\n42\n", mapping: mapping)
+
+    assert_nil result.error
+    assert_equal "42", result.rows.first.fields["id"]
   end
 end

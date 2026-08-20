@@ -1,10 +1,11 @@
+--- !ruby/object:NdrImport::Table
 klass: Patient
 header_lines: 1
 columns:
   - column: NHS Number
     mappings:
       - field: nhsnumber
-        clean: nhsnumber
+        clean: :nhsnumber
   - column: Surname
     mappings:
       - field: full_name

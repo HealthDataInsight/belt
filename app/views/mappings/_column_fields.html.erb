@@ -1,4 +1,5 @@
 <div data-column-index="<%= column_index %>">
+  <%= hidden_field_tag "mapping[columns][#{column_index}][standard_mapping]", column["standard_mapping"] %>
   <div class="flex items-center gap-2 mb-2">
     <%= text_field_tag "mapping[columns][#{column_index}][column]", column["column"],
           placeholder: "source column name, e.g. NHS Number",
@@ -26,6 +27,27 @@
         <%= check_box_tag "mapping[columns][#{column_index}][decode_word_doc]",
               "1", ActiveModel::Type::Boolean.new.cast(column["decode_word_doc"]) %>
         <span class="text-xs text-slate-500 dark:text-slate-400">...then extract text from a Word document</span>
+      </label>
+    </div>
+
+    <div class="mt-2 flex flex-wrap items-end gap-4">
+      <label class="flex flex-col gap-0.5">
+        <span class="text-xs text-slate-500 dark:text-slate-400">Non-tabular: line(s) from</span>
+        <%= number_field_tag "mapping[columns][#{column_index}][non_tabular_lines_from]",
+              column["non_tabular_lines_from"], min: 0, placeholder: "e.g. 0",
+              class: "w-20 text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+      </label>
+      <label class="flex flex-col gap-0.5">
+        <span class="text-xs text-slate-500 dark:text-slate-400">to (optional)</span>
+        <%= number_field_tag "mapping[columns][#{column_index}][non_tabular_lines_to]",
+              column["non_tabular_lines_to"], min: 0,
+              class: "w-20 text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+      </label>
+      <label class="flex-1 min-w-0 flex flex-col gap-0.5">
+        <span class="text-xs text-slate-500 dark:text-slate-400">Non-tabular: capture (regex, first group)</span>
+        <%= text_field_tag "mapping[columns][#{column_index}][non_tabular_capture]",
+              column["non_tabular_capture"], placeholder: "e.g. ^(\\d+)",
+              class: "w-full text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 font-mono" %>
       </label>
     </div>
   </details>

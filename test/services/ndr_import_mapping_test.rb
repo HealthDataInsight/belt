@@ -1,0 +1,214 @@
+require "test_helper"
+
+class NdrImportMappingTest < ActiveSupport::TestCase
+  test "build translates tabular form-shape fields into the real ndr_import shape" do
+    form_hash = {
+      "mapping_type" => "tabular",
+      "klass" => "Patient",
+      "header_lines" => "1",
+      "columns" => [
+        {
+          "column" => "Sex", "decode_base64" => "1",
+          "mappings" => [
+            { "field" => "sex", "clean" => "sex", "validates_presence" => "1", "map" => "M -> Male\nF -> Female" }
+          ]
+        }
+      ]
+    }
+
+    built = NdrImportMapping.build(form_hash)
+
+    assert_equal "Patient", built["klass"]
+    assert_equal 1, built["header_lines"]
+    column = built["columns"].first
+    assert_equal [:base64], column["decode"]
+    field = column["mappings"].first
+    assert_equal :sex, field["clean"]
+    assert_equal({ "presence" => true }, field["validates"])
+    assert_equal({ "M" => "Male", "F" => "Female" }, field["map"])
+  end
+
+  test "to_form_hash is the inverse of build for every form-supported field" do
+    ndr_hash = {
+      "klass" => "Patient",
+      "header_lines" => 1,
+      "columns" => [
+        {
+          "column" => "Sex", "decode" => [:base64],
+          "mappings" => [
+            { "field" => "sex", "clean" => :sex, "validates" => { "presence" => true }, "map" => { "M" => "Male" } }
+          ]
+        }
+      ]
+    }
+
+    form_hash = NdrImportMapping.to_form_hash(ndr_hash)
+
+    assert_equal "tabular", form_hash["mapping_type"]
+    column = form_hash["columns"].first
+    assert column["decode_base64"]
+    refute column["decode_word_doc"]
+    field = column["mappings"].first
+    assert_equal "sex", field["clean"]
+    assert field["validates_presence"]
+    assert_equal({ "M" => "Male" }, field["map"])
+  end
+
+  test "to_form_hash accepts decode/clean written as plain strings, without Ruby's symbol colon" do
+    ndr_hash = {
+      "columns" => [
+        { "column" => "Blob", "decode" => ["base64"], "mappings" => [{ "field" => "text", "clean" => "upcase" }] }
+      ]
+    }
+
+    form_hash = NdrImportMapping.to_form_hash(ndr_hash)
+
+    assert form_hash["columns"].first["decode_base64"]
+    assert_equal "upcase", form_hash["columns"].first["mappings"].first["clean"]
+  end
+
+  test "build falls back to a column's standard_mapping name when it has no column of its own" do
+    form_hash = NdrImportMapping.to_form_hash("columns" => [{ "standard_mapping" => "surname" }])
+
+    assert_equal "surname", form_hash["columns"].first["column"]
+  end
+
+  test "build compiles non-tabular line patterns and captures into real Regexp objects" do
+    form_hash = {
+      "mapping_type" => "non_tabular",
+      "start_line_pattern" => "^------$",
+      "end_in_a_record" => "1",
+      "columns" => [
+        {
+          "column" => "id", "non_tabular_lines_from" => "0", "non_tabular_capture" => "^(\\d+)",
+          "mappings" => [{ "field" => "id" }]
+        }
+      ]
+    }
+
+    built = NdrImportMapping.build(form_hash)
+
+    assert_instance_of Regexp, built["start_line_pattern"]
+    assert_equal "^------$", built["start_line_pattern"].source
+    assert built["end_in_a_record"]
+    cell = built["columns"].first["non_tabular_cell"]
+    assert_equal 0, cell["lines"]
+    assert_instance_of Regexp, cell["capture"]
+  end
+
+  test "build treats a from/to line range as a Range, and a single line as an Integer" do
+    single = NdrImportMapping.build_lines("2", "2")
+    range = NdrImportMapping.build_lines("2", "4")
+
+    assert_equal 2, single
+    assert_equal(2..4, range)
+  end
+
+  test "build omits a malformed regex instead of raising" do
+    form_hash = { "mapping_type" => "non_tabular", "start_line_pattern" => "(unterminated", "columns" => [] }
+
+    built = NdrImportMapping.build(form_hash)
+
+    assert_nil built["start_line_pattern"]
+  end
+
+  test "to_form_hash infers non_tabular from start_line_pattern's presence and round-trips lines/capture" do
+    ndr_hash = {
+      "start_line_pattern" => /^---$/,
+      "columns" => [
+        { "column" => "addr", "non_tabular_cell" => { "lines" => 1..3, "capture" => /(.*)/ }, "mappings" => [] }
+      ]
+    }
+
+    form_hash = NdrImportMapping.to_form_hash(ndr_hash)
+
+    assert_equal "non_tabular", form_hash["mapping_type"]
+    column = form_hash["columns"].first
+    assert_equal 1, column["non_tabular_lines_from"]
+    assert_equal 3, column["non_tabular_lines_to"]
+    assert_equal "(.*)", column["non_tabular_capture"]
+  end
+
+  test "build preserves baseline fields the form has no field for, when unedited" do
+    baseline = {
+      "klass" => "PathologyRecord",
+      "canonical_name" => "TODO",
+      "filename_pattern" => /.*/i,
+      "columns" => [
+        { "column" => "a", "mappings" => [{ "field" => "a", "replace" => { /x/ => "y" } }] }
+      ]
+    }
+    form_hash = NdrImportMapping.to_form_hash(baseline)
+    form_hash["mapping_type"] = "tabular"
+
+    built = NdrImportMapping.build(form_hash, baseline: baseline)
+
+    assert_equal "TODO", built["canonical_name"]
+    assert_equal(/.*/i, built["filename_pattern"])
+    assert_equal({ /x/ => "y" }, built["columns"].first["mappings"].first["replace"])
+  end
+
+  test "build preserves a column's dynamic RegexpRange lines and capture flags when unedited" do
+    cell = { "lines" => RegexpRange.new(/\AHRE\z/, /\AHSN\z/, true), "capture" => /\A(?:HRE)?(.*)\z/i, "join" => "\n" }
+    baseline_column = { "column" => "fulltextreport", "non_tabular_cell" => cell, "mappings" => [{ "field" => "fulltextreport" }] }
+    baseline = { "start_line_pattern" => /---/, "columns" => [baseline_column] }
+    form_hash = NdrImportMapping.to_form_hash(baseline)
+
+    built = NdrImportMapping.build(form_hash, baseline: baseline)
+
+    assert_equal cell, built["columns"].first["non_tabular_cell"]
+  end
+
+  test "build overrides a baseline regex when the submitted text actually differs" do
+    baseline = { "start_line_pattern" => /\Aold\z/i, "columns" => [] }
+    form_hash = { "mapping_type" => "non_tabular", "start_line_pattern" => "\\Anew\\z" }
+
+    built = NdrImportMapping.build(form_hash, baseline: baseline)
+
+    assert_equal(/\Anew\z/, built["start_line_pattern"])
+  end
+
+  test "build clears a baseline boolean when its checkbox is unchecked" do
+    baseline_column = { "column" => "Secret", "do_not_capture" => true, "mappings" => [] }
+    baseline = { "columns" => [baseline_column] }
+    form_hash = NdrImportMapping.to_form_hash(baseline)
+    form_hash["columns"].first["do_not_capture"] = false
+
+    built = NdrImportMapping.build(form_hash, baseline: baseline)
+
+    refute built["columns"].first.key?("do_not_capture")
+  end
+
+  test "build matches submitted columns to baseline by param key, not position, so removing a middle column doesn't misattribute the rest" do
+    baseline = {
+      "columns" => [
+        { "column" => "A", "mappings" => [{ "field" => "a", "replace" => "A-marker" }] },
+        { "column" => "B", "mappings" => [{ "field" => "b", "replace" => "B-marker" }] },
+        { "column" => "C", "mappings" => [{ "field" => "c", "replace" => "C-marker" }] }
+      ]
+    }
+    # Column "1" (B) removed client-side -- the remaining columns keep their original keys.
+    form_hash = {
+      "columns" => {
+        "0" => { "column" => "A", "mappings" => { "0" => { "field" => "a" } } },
+        "2" => { "column" => "C", "mappings" => { "0" => { "field" => "c" } } }
+      }
+    }
+
+    built = NdrImportMapping.build(form_hash, baseline: baseline)
+
+    assert_equal 2, built["columns"].size
+    assert_equal "A-marker", built["columns"][0]["mappings"].first["replace"]
+    assert_equal "C-marker", built["columns"][1]["mappings"].first["replace"]
+  end
+
+  test "build drops stale fields from the other mapping type when mapping_type switches" do
+    baseline = { "start_line_pattern" => /---/, "end_in_a_record" => true, "columns" => [] }
+    form_hash = { "mapping_type" => "tabular", "klass" => "Foo", "header_lines" => "1" }
+
+    built = NdrImportMapping.build(form_hash, baseline: baseline)
+
+    refute built.key?("start_line_pattern")
+    refute built.key?("end_in_a_record")
+  end
+end
