@@ -1,5 +1,7 @@
 <%= turbo_frame_tag "output", class: "flex h-full flex-col bg-white dark:bg-slate-900" do %>
-  <% if @result.error.present? %>
+  <% if @result.nil? %>
+    <p class="p-4 text-sm text-slate-500 dark:text-slate-400">Click Run to see output.</p>
+  <% elsif @result.error.present? %>
     <div class="p-4 overflow-auto">
       <p class="text-sm font-semibold text-red-700 dark:text-red-400 mb-1">Mapping error</p>
       <pre class="whitespace-pre-wrap font-mono text-sm text-red-700 dark:text-red-400"><%= @result.error %></pre>

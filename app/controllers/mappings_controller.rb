@@ -14,7 +14,7 @@ class MappingsController < ApplicationController
     @source = @example ? File.read(EXAMPLES_DIR.join("#{@example}.txt")) : ""
     @mapping = @example ? load_mapping(@example) : { "columns" => [] }
     @delimiter = ","
-    @result = run_preview(@source, @mapping, @delimiter)
+    @result = nil
   end
 
   def preview
