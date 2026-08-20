@@ -65,7 +65,7 @@
         <%= f.submit "Run", class: "hdi-button", style: "margin-top: 0; margin-bottom: 0" %>
       </div>
 
-      <p id="yaml_error" class="px-3 py-1 text-xs text-red-600 dark:text-red-400 empty:hidden"><%= @yaml_error %></p>
+      <div id="yaml_error"><%= render "yaml_error", yaml_error: @yaml_error %></div>
 
       <div id="active_tab_form_panel" class="flex-1 min-h-0 overflow-auto p-3" role="tabpanel"
            aria-labelledby="active_tab_form_tab" data-tabs-target="tabPanel">

@@ -3,7 +3,7 @@
 <% end %>
 
 <%= turbo_stream.update "yaml_error" do %>
-  <%= @yaml_error %>
+  <%= render "yaml_error", yaml_error: @yaml_error %>
 <% end %>
 
 <% if @active_tab == "yaml" %>
