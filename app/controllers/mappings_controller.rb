@@ -1,21 +1,5 @@
 class MappingsController < ApplicationController
-  DEFAULT_SOURCE = <<~CSV
-    NHS Number,Surname,Forename,Date of Birth
-    111 111 1111,RG9l,Jane,04/07/1985
-    987-654-3210,U21pdGg=,John,23/12/1990
-    2345678909,Rm9zc2ls,Naomi,17/11/1978
-  CSV
-
-  DEFAULT_MAPPING = {
-    "klass" => "Patient",
-    "header_lines" => 1,
-    "columns" => [
-      { "column" => "NHS Number", "mappings" => [{ "field" => "nhsnumber", "clean" => "nhsnumber" }] },
-      { "column" => "Surname", "decode_base64" => true, "mappings" => [{ "field" => "full_name", "order" => 2, "join" => " " }] },
-      { "column" => "Forename", "mappings" => [{ "field" => "full_name", "order" => 1, "join" => " " }] },
-      { "column" => "Date of Birth", "mappings" => [{ "field" => "date_of_birth", "format" => "dd/mm/yyyy" }] }
-    ]
-  }.freeze
+  EXAMPLES_DIR = Rails.root.join("examples")
 
   # Every named cleaning strategy ndr_import's String#clean supports (ndr_support gem).
   CLEAN_METHODS = %w[
@@ -25,18 +9,55 @@ class MappingsController < ApplicationController
   ].freeze
 
   def show
-    @source = DEFAULT_SOURCE
-    @mapping = DEFAULT_MAPPING
+    @examples = example_names
+    @example = params[:example].presence_in(@examples) || @examples.first
+    if @example
+      @source = File.read(EXAMPLES_DIR.join("#{@example}.txt"))
+      # Show the file's own bytes verbatim -- e.g. non-tabular examples are shipped as a real,
+      # `!ruby/object:`-tagged NdrImport::NonTabular::Table, which is exactly what you'd want to
+      # copy back out for real use. This "pristine view" only survives untouched: switching to
+      # the Form tab (even without editing anything) re-derives the YAML from the form fields,
+      # which can't represent everything a hand-authored mapping file can (see NdrImportMapping).
+      @mapping_yaml = File.read(EXAMPLES_DIR.join("#{@example}.yml"))
+      @mapping = NdrImportMapping.to_form_hash(load_mapping(@example))
+    else
+      @source = ""
+      @mapping_yaml = YAML.dump("columns" => [])
+      @mapping = NdrImportMapping.to_form_hash("columns" => [])
+    end
     @delimiter = ","
-    @result = run_preview(@source, @mapping, @delimiter)
+    @active_tab = "form"
+    @yaml_error = nil
+    @result = nil
   end
 
   def preview
     @source = params[:source].to_s
     @delimiter = params[:delimiter].presence || ","
-    @result = run_preview(@source, build_mapping(mapping_params), @delimiter)
+    @active_tab = params[:active_tab] == "yaml" ? "yaml" : "form"
+    @yaml_error = nil
 
-    render partial: "output"
+    # Both panes always submit together, so params[:mapping_yaml] is the mapping as it stood
+    # before this request -- the baseline NdrImportMapping.build patches form edits onto, so
+    # that whatever the form has no field for (object tags, canonical_name, a RegexpRange,
+    # regex flags, ...) survives a form-tab save untouched instead of being silently dropped.
+    baseline = parse_yaml_mapping(params[:mapping_yaml])
+    @yaml_error = nil if @active_tab == "form"
+
+    if @active_tab == "yaml" && baseline
+      @mapping = baseline
+      @mapping_yaml = params[:mapping_yaml].to_s
+    else
+      @mapping = NdrImportMapping.build(mapping_params, baseline: baseline || {})
+      @mapping_yaml = @active_tab == "yaml" ? params[:mapping_yaml].to_s : YAML.dump(@mapping)
+    end
+
+    @result = run_preview(@source, @mapping, @delimiter)
+
+    respond_to do |format|
+      format.turbo_stream
+      format.html { render partial: "output" }
+    end
   end
 
   private
@@ -49,38 +70,61 @@ class MappingsController < ApplicationController
     return {} unless params[:mapping]
 
     params.require(:mapping).permit(
-      :klass, :header_lines,
-      columns: [:column, :do_not_capture, :decode_base64, :decode_word_doc, mappings: [
-        :field, :clean, :format, :time, :match, :daysafter, :validates_presence, :priority, :map,
-        :order, :join, :keep_blank_values, :zip_order, :split_char
-      ]]
+      :mapping_type, :klass, :header_lines,
+      :start_line_pattern, :end_line_pattern, :start_in_a_record, :end_in_a_record,
+      columns: [
+        :column, :standard_mapping, :do_not_capture, :decode_base64, :decode_word_doc,
+        :non_tabular_lines_from, :non_tabular_lines_to, :non_tabular_capture,
+        mappings: [
+          :field, :clean, :format, :time, :match, :daysafter, :validates_presence, :priority, :map,
+          :order, :join, :keep_blank_values, :zip_order, :split_char
+        ]
+      ]
     )
   end
 
-  # Column/field-mapping fields are submitted as `columns[3][mappings][1][field]`, so removed and
-  # newly-added rows leave gaps in the indices — permit keeps that as a Hash keyed by those index
-  # strings rather than a real Array, so `.values` is how we get the rows back in form order.
-  def build_mapping(raw)
-    {
-      "klass" => raw[:klass],
-      "header_lines" => raw[:header_lines],
-      "columns" => as_list(raw[:columns]).filter_map do |column|
-        next if column[:column].blank?
-
-        {
-          "column" => column[:column],
-          "do_not_capture" => column[:do_not_capture],
-          "decode_base64" => column[:decode_base64],
-          "decode_word_doc" => column[:decode_word_doc],
-          "mappings" => as_list(column[:mappings]).select { |fm| fm[:field].present? }
-        }
-      end
-    }
+  # Example basename, e.g. "01_simple.csv" for "01_simple.csv.txt" + "01_simple.csv.yml".
+  def example_names
+    Dir.glob(EXAMPLES_DIR.join("*.txt")).map { |path| File.basename(path, ".txt") }.sort
   end
 
-  def as_list(value)
-    return [] if value.blank?
+  # Example YAMLs are trusted fixtures shipped with the app, not user input, so it's fine to
+  # load the real Regexp/Range/NdrImport::NonTabular::Table objects some of them contain --
+  # YAML.safe_load rejects those by default.
+  def load_mapping(example)
+    normalize_loaded_mapping(YAML.unsafe_load_file(EXAMPLES_DIR.join("#{example}.yml")))
+  end
 
-    value.respond_to?(:values) ? value.values : Array(value)
+  # Parses YAML submitted from the YAML tab. Unlike the trusted example fixtures above, this is
+  # live user input, so permitted_classes is a closed, explicit list rather than plain unsafe
+  # loading: Symbol/Regexp/Range/RegexpRange are simple value objects safe to allocate directly;
+  # NdrImport::Table/NonTabular::Table are included too so pasting in a real, `!ruby/object:`-
+  # tagged mapping file (like the shipped non-tabular example) round-trips. Neither class defines
+  # a custom init_with/yaml_initialize, so Psych allocates them and sets their ivars directly --
+  # #initialize (and NonTabular::Table's guarded tablename_pattern= etc) never runs -- and
+  # normalize_loaded_mapping only ever reads attribute values off the result, never calls
+  # anything on the instance itself, so there's no behavioural code path a crafted YAML could hit.
+  def parse_yaml_mapping(yaml_text)
+    parsed = YAML.safe_load(
+      yaml_text.to_s,
+      permitted_classes: [Symbol, Regexp, Range, RegexpRange, NdrImport::Table, NdrImport::NonTabular::Table]
+    )
+    normalized = normalize_loaded_mapping(parsed)
+    return nil unless normalized.is_a?(Hash)
+
+    normalized
+  rescue Psych::Exception => e
+    @yaml_error = "Invalid YAML: #{e.message}"
+    nil
+  end
+
+  # A loaded/parsed mapping can be a plain Hash, an Array wrapping one (ndr_import mapping files
+  # can define more than one table per file; this app only ever uses the first), or a real
+  # NdrImport::Table instance (when the YAML used a `!ruby/object:...` tag) -- reduce all three
+  # to the same plain "ndr_import shape" Hash the rest of the app deals in, mirroring
+  # NdrImport::Table#encode_with (the gem's own instance -> Hash serialisation).
+  def normalize_loaded_mapping(loaded)
+    loaded = loaded.first if loaded.is_a?(Array)
+    loaded.is_a?(NdrImport::Table) ? NdrImportMapping.hash_from_table(loaded) : loaded
   end
 end

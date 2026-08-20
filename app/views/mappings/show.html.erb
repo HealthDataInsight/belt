@@ -1,66 +1,79 @@
 <div class="h-screen flex flex-col">
   <header class="shrink-0 flex items-center gap-3 px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-xs">
     <%= image_tag "health-data-insight-logo.png", alt: "Health Data Insight", class: "h-8 w-auto" %>
-    <h1 class="text-sm font-semibold text-slate-700 dark:text-slate-200">ETL Mapping Prototyper</h1>
+    <h1 class="text-sm font-semibold leading-none text-slate-700 dark:text-slate-200 -translate-y-[3px]">ETL Mapping Prototyper</h1>
+
+    <%= form_with url: root_path, method: :get, class: "ml-auto",
+          data: { controller: "auto-submit", action: "input->auto-submit#submit" } do %>
+      <%= select_tag :example,
+            options_for_select(@examples.map { |name| [example_label(name), name] }, @example),
+            class: "hdi-select" %>
+    <% end %>
   </header>
 
   <%= form_with url: preview_path, method: :post,
-        data: { turbo_frame: "output", controller: "auto-submit", action: "input->auto-submit#submit" },
-        class: "flex-[2] flex min-h-0" do |f| %>
+        data: { controller: "auto-submit mapping-tabs", action: "input->auto-submit#submit" },
+        class: "flex-[3] flex min-h-0" do |f| %>
+    <%= hidden_field_tag :example, @example %>
+
     <section class="w-1/2 flex flex-col min-h-0 border-r border-slate-300 dark:border-slate-700">
-      <div class="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
-        <h2 class="text-sm font-medium text-slate-600 dark:text-slate-300">Source data</h2>
-        <%= f.select :delimiter,
-              options_for_select([["Comma", ","], ["Tab", "\t"], ["Pipe", "|"], ["Semicolon", ";"]], @delimiter),
-              {}, class: "hdi-select" %>
+      <%# min-h-[57px] matches the "Form | YAML ... Run" header's actual height (a 40px
+          hdi-button plus this same py-2/border), so this side stays the same height even
+          with nothing but text in it. %>
+      <div class="flex items-center min-h-[57px] px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
+        <h2 class="text-sm font-medium leading-none text-slate-600 dark:text-slate-300 -translate-y-[3px]">Source data</h2>
       </div>
       <%= f.text_area :source, value: @source, spellcheck: false,
-            class: "flex-1 min-h-0 w-full p-3 font-mono text-sm resize-none focus:outline-none" %>
+            class: "flex-1 min-h-0 w-full p-3 font-mono text-sm resize-none border-0 focus:outline-none" %>
     </section>
 
-    <section class="w-1/2 flex flex-col min-h-0" data-controller="mapping-builder"
-              data-mapping-builder-column-index-value="<%= @mapping["columns"].size %>">
-      <div class="flex-1 min-h-0 overflow-auto p-3">
-        <div class="flex items-center gap-4 pb-3">
-          <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
-            Record type
-            <%= text_field_tag "mapping[klass]", @mapping["klass"], placeholder: "Patient",
-                  class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
-          </label>
-          <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
-            Header rows
-            <%= number_field_tag "mapping[header_lines]", @mapping["header_lines"], min: 0,
-                  class: "w-16 text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
-          </label>
+    <section class="w-1/2 flex flex-col min-h-0" data-controller="tabs">
+      <%# Plain text links rather than boxed tabs, separated by "|"; the active one is bold
+          (see the <style> block below -- the design system's "tabs" controller, already
+          loaded via hdi.js, is the thing toggling that "selected" class, so the rule has to
+          key off it). Still real <button>s, not form fields, so switching tabs never submits
+          anything or re-runs the mapping -- it's a pure view toggle. The hidden active_tab
+          field is what actually gets submitted; each tab button also updates it via
+          mapping-tabs#markActive, so whichever pane the next real edit happens in is
+          correctly reported as the source of truth. Run lives in this same header (not inside
+          the Form panel) since it needs to work no matter which tab is showing. %>
+      <%= hidden_field_tag :active_tab, "form", data: { "mapping-tabs-target": "activeTabField" } %>
+      <%# .hdi-tabs__tab--selected also carries the design system's own border/background/margin
+          (it's a boxed-tab look) -- kept only because the gem's "tabs" controller hardcodes
+          toggling that exact class name, so it has to be neutralised back to a plain link here. %>
+      <style>
+        .yaml-form-tab.hdi-tabs__tab--selected {
+          font-weight: 700;
+          margin-bottom: 0;
+          border: 0;
+          background-color: transparent;
+          color: inherit;
+        }
+      </style>
+      <div class="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
+        <div class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300" role="tablist">
+          <button type="button" id="active_tab_form_tab" class="yaml-form-tab hdi-tabs__tab--selected border-0 bg-transparent p-0 hover:underline cursor-pointer" role="tab"
+                  aria-selected="true" aria-controls="active_tab_form_panel"
+                  data-tabs-target="tabButton" data-mapping-tabs-tab-param="form"
+                  data-action="tabs#show mapping-tabs#markActive">Form</button>
+          <span aria-hidden="true" class="text-slate-400 dark:text-slate-600">|</span>
+          <button type="button" id="active_tab_yaml_tab" class="yaml-form-tab border-0 bg-transparent p-0 hover:underline cursor-pointer" role="tab"
+                  aria-selected="false" aria-controls="active_tab_yaml_panel"
+                  data-tabs-target="tabButton" data-mapping-tabs-tab-param="yaml"
+                  data-action="tabs#show mapping-tabs#markActive">YAML</button>
         </div>
-        <hr class="border-slate-200 dark:border-slate-700">
+        <%= f.submit "Run", class: "hdi-button", style: "margin-top: 0; margin-bottom: 0" %>
+      </div>
 
-        <div class="flex items-center justify-between gap-2 py-2">
-          <div class="flex items-center gap-1">
-            <button type="button" data-action="mapping-builder#previous"
-                    class="text-slate-500 dark:text-slate-400 hover:text-hdi-indigo dark:hover:text-indigo-300 px-2 cursor-pointer text-lg" title="Previous column">&larr;</button>
-            <span data-mapping-builder-target="position" class="text-xs font-medium text-slate-500 dark:text-slate-400"></span>
-            <button type="button" data-action="mapping-builder#next"
-                    class="text-slate-500 dark:text-slate-400 hover:text-hdi-indigo dark:hover:text-indigo-300 px-2 cursor-pointer text-lg" title="Next column">&rarr;</button>
-          </div>
-          <button type="button" data-action="mapping-builder#addColumn"
-                  class="text-sm font-medium text-hdi-indigo dark:text-indigo-300 hover:underline cursor-pointer">+ Add column</button>
-          <%= f.submit "Run", class: "hdi-button", style: "margin-top: 0; margin-bottom: 0" %>
-        </div>
-        <hr class="border-slate-200 dark:border-slate-700 mb-3">
+      <div id="yaml_error"><%= render "yaml_error", yaml_error: @yaml_error %></div>
 
-        <div data-mapping-builder-target="columnsList">
-          <% @mapping["columns"].each_with_index do |column, column_index| %>
-            <%= render "column_fields", column_index: column_index, column: column %>
-          <% end %>
-        </div>
-
-        <template data-mapping-builder-target="columnTemplate">
-          <%= render "column_fields", column_index: "__COLUMN__", column: {} %>
-        </template>
-        <template data-mapping-builder-target="fieldTemplate">
-          <%= render "field_mapping_fields", column_index: "__COLUMN__", field_index: "__FIELD__", field_mapping: {} %>
-        </template>
+      <div id="active_tab_form_panel" class="flex-1 min-h-0 overflow-auto p-3" role="tabpanel"
+           aria-labelledby="active_tab_form_tab" data-tabs-target="tabPanel">
+        <%= render "mapping_fields", mapping: @mapping, delimiter: @delimiter %>
+      </div>
+      <div id="active_tab_yaml_panel" class="hdi-tabs__panel--hidden flex-1 min-h-0" role="tabpanel"
+           aria-labelledby="active_tab_yaml_tab" data-tabs-target="tabPanel">
+        <%= render "yaml_pane", mapping_yaml: @mapping_yaml %>
       </div>
     </section>
   <% end %>

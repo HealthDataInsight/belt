@@ -13,4 +13,9 @@ module MappingsHelper
 
     map.map { |from, to| "#{from} -> #{to}" }.join("\n")
   end
+
+  # "01_simple.csv" -> "Simple", for the examples dropdown.
+  def example_label(name)
+    name.sub(/\A\d+_/, "")
+  end
 end

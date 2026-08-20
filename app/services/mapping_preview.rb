@@ -1,7 +1,9 @@
-# Runs pasted source data through an ndr_import mapping assembled from form input (see
-# MappingsController#build_mapping). Column/field-mapping values arrive as plain strings
-# (form fields don't have types), so this is also where they're coerced into what
-# NdrImport::Table actually expects (e.g. `clean` needs a Symbol, not a String).
+# Runs pasted source data through an already-built ndr_import mapping (the real gem shape --
+# see NdrImportMapping and MappingsController#preview, which build it before calling here).
+# Supports both of ndr_import's table types: tabular (delimited source data, NdrImport::Table)
+# and non-tabular (free-text records delimited by a start/end line pattern,
+# NdrImport::NonTabular::Table) -- told apart by whether "start_line_pattern" is present, the
+# one field the gem itself requires for non-tabular mappings.
 class MappingPreview
   Row = Struct.new(:index, :klass, :fields, keyword_init: true)
   Result = Struct.new(:columns, :rows, :error, keyword_init: true)
@@ -29,7 +31,7 @@ class MappingPreview
 
   def build_rows
     table = build_table
-    lines = CSV.parse(@source, col_sep: @delimiter)
+    lines = non_tabular? ? @source.split("\n") : CSV.parse(@source, col_sep: @delimiter)
 
     table.transform(lines).map do |klass, fields, index|
       Row.new(index: index, klass: klass, fields: fields.except(:rawtext))
@@ -37,78 +39,28 @@ class MappingPreview
   end
 
   def build_table
-    columns = fetch(@mapping, :columns)
-    raise "Add at least one column with a field to map it to" if columns.blank?
+    raise "Add at least one column with a field to map it to" if Array(@mapping["columns"]).blank?
 
-    NdrImport::Table.new(
-      "klass" => fetch(@mapping, :klass).presence || DEFAULT_KLASS,
-      "header_lines" => fetch(@mapping, :header_lines).presence&.to_i || DEFAULT_HEADER_LINES,
-      "footer_lines" => 0,
-      "columns" => columns.map { |column| build_column(column) }
-    )
-  end
-
-  def build_column(column)
-    built = {
-      "column" => fetch(column, :column),
-      "mappings" => Array(fetch(column, :mappings)).map { |field_mapping| build_field_mapping(field_mapping) }
-    }
-    built["do_not_capture"] = true if truthy?(fetch(column, :do_not_capture))
-
-    # Order matters: a base64-encoded Word document must be decoded from base64 before its
-    # bytes can be read as a document, so :word_doc can only ever come after :base64.
-    decode = []
-    decode << :base64 if truthy?(fetch(column, :decode_base64))
-    decode << :word_doc if truthy?(fetch(column, :decode_word_doc))
-    built["decode"] = decode if decode.present?
-
-    built
-  end
-
-  def build_field_mapping(field_mapping)
-    mapping = { "field" => fetch(field_mapping, :field) }
-    mapping["format"] = fetch(field_mapping, :format) if fetch(field_mapping, :format).present?
-    mapping["time"] = true if truthy?(fetch(field_mapping, :time))
-    mapping["clean"] = fetch(field_mapping, :clean).to_sym if fetch(field_mapping, :clean).present?
-    mapping["match"] = fetch(field_mapping, :match) if fetch(field_mapping, :match).present?
-    mapping["daysafter"] = fetch(field_mapping, :daysafter) if fetch(field_mapping, :daysafter).present?
-    mapping["validates"] = { "presence" => true } if truthy?(fetch(field_mapping, :validates_presence))
-    mapping["priority"] = fetch(field_mapping, :priority).to_i if fetch(field_mapping, :priority).presence
-
-    if fetch(field_mapping, :order).presence
-      mapping["order"] = fetch(field_mapping, :order).to_i
-      # Not blank?-guarded: a join separator can legitimately be a single space, which
-      # ActiveSupport treats as blank. Whether to join at all is decided by `order`, above.
-      mapping["join"] = fetch(field_mapping, :join).to_s
-      mapping["compact"] = false if truthy?(fetch(field_mapping, :keep_blank_values))
+    if non_tabular?
+      NdrImport::NonTabular::Table.new(
+        "klass" => @mapping["klass"] || DEFAULT_KLASS,
+        "start_line_pattern" => @mapping["start_line_pattern"],
+        "end_line_pattern" => @mapping["end_line_pattern"],
+        "start_in_a_record" => @mapping["start_in_a_record"],
+        "end_in_a_record" => @mapping["end_in_a_record"],
+        "columns" => @mapping["columns"]
+      )
+    else
+      NdrImport::Table.new(
+        "klass" => @mapping["klass"] || DEFAULT_KLASS,
+        "header_lines" => @mapping["header_lines"] || DEFAULT_HEADER_LINES,
+        "footer_lines" => @mapping["footer_lines"] || 0,
+        "columns" => @mapping["columns"]
+      )
     end
-
-    if fetch(field_mapping, :zip_order).presence
-      mapping["zip_order"] = fetch(field_mapping, :zip_order).to_i
-      mapping["split_char"] = fetch(field_mapping, :split_char) if fetch(field_mapping, :split_char).present?
-    end
-
-    map = parse_map(fetch(field_mapping, :map))
-    mapping["map"] = map if map.present?
-
-    mapping
   end
 
-  # The map textarea holds one "from -> to" replacement per line.
-  def parse_map(text)
-    return {} if text.blank?
-
-    text.to_s.each_line.filter_map do |line|
-      from, to = line.split("->", 2).map { |part| part.to_s.strip }
-      [from, to] if from.present?
-    end.to_h
-  end
-
-  def truthy?(value)
-    ActiveModel::Type::Boolean.new.cast(value)
-  end
-
-  def fetch(hash, key)
-    hash[key] || hash[key.to_s]
+  def non_tabular?
+    @mapping.key?("start_line_pattern")
   end
 end

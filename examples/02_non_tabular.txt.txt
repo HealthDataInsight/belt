@@ -1,0 +1,88 @@
+|..........................................................................     
+99E999999      Mouse,Mickey                          9999999                      
+               01/01/1900                              F                        
+30 MAIN ROAD                                                    
+London                                                                          
+England                                               999-999-9999                          
+ZZ6  8ZZ                                                                        
+D Smith                                               Dermatology Main OPD      
+
+Received:      01/01/14               Date Authorised: 03/01/14                 
+
+Snomed codes:  T29000,M90503                                                    
+HTI0  /n TITL  Histology Report   HAPN  GI Cons                                 
+HREN                                                                            
+HISTOLOGY REPORT                                                                
+
+SPECIMEN                                                                        
+
+Specimen text goes here.                                                        
+
+CLINICAL HISTORY                                                                
+
+Clicnal history text goes here                                                  
+
+MACROSCOPIC DESCRIPTION                                                         
+
+Macroscopic description text goes here                                          
+
+HISTOLOGY                                                                       
+
+Histology text goes here.                                                           
+
+CONCLUSION                                                                      
+
+Conclusion goes here                                                            
+
+HSNN  T29000,M90503   HRCN  Dr. Buzz Lightyear   HJP0                           
+HABN  16/07/2014 12:00 Dr. Buzz Lightyear   HIN0                                
+STAT  Printed     01/01/14 12:00   .  AUTHORISED  01/01/14 12:00                
+.  Typed 2     01/01/14 12:00   .  Typed 2     01/01/14 12:00                   
+.  Printed     01/01/14 12:00   .  Embedded    01/01/14 12:00                   
+.  QC Bench    01/01/14 12:00   .  Typed 2     01/01/14 12:00                   
+.  Typed 2     01/01/14 12:00   .  Typed       01/01/14 12:00                   
+.  Booked in   01/01/14 12:00   ALSO  3                                     
+|..........................................................................     
+88E888888      DUCK,Donald                           88888888                      
+               01/01/1900                              F                        
+10 MAIN ROAD                                                    
+London                                                                          
+England                                               888-888-8888                          
+ZZ6  8ZZ                                                                        
+D Smyth                                               Dermatology Main OPD      
+
+Received:      01/01/14               Date Authorised: 04/01/14                 
+
+Snomed codes:  T29000,M90503                                                    
+HTI0  /n TITL  Histology Report   HAPN  GI Cons                                 
+HREN                                                                            
+HISTOLOGY REPORT                                                                
+
+SPECIMEN                                                                        
+
+Specimen text goes here.                                                        
+
+CLINICAL HISTORY                                                                
+
+Clicnal history text goes here                                                  
+
+MACROSCOPIC DESCRIPTION                                                         
+
+Macroscopic description text goes here                                          
+
+HISTOLOGY                                                                       
+
+Histology text goes here.                                                           
+
+CONCLUSION                                                                      
+
+Conclusion text goes here.                                                            
+
+HSNN  T29000,M90503   HRCN  Dr. Potato Head   HJP0                           
+HABN  16/07/2014 12:00 Dr. Potato Head   HIN0                                
+STAT  Printed     01/01/14 12:00   .  AUTHORISED  01/01/14 12:00                
+.  Typed 2     01/01/14 12:00   .  Typed 2     01/01/14 12:00                   
+.  Printed     01/01/14 12:00   .  Embedded    01/01/14 12:00                   
+.  QC Bench    01/01/14 12:00   .  Typed 2     01/01/14 12:00                   
+.  Typed 2     01/01/14 12:00   .  Typed       01/01/14 12:00                   
+.  Booked in   01/01/14 12:00   ALSO  3                        

@@ -5,6 +5,14 @@
           class: "flex-1 min-w-0 text-base font-semibold text-slate-800 dark:text-slate-100 bg-transparent border-0 border-b
                   border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-hdi-indigo focus:ring-0
                   px-0 py-1 placeholder:font-normal placeholder:text-slate-400" %>
+    <%# A named, reusable field mapping (defined once in config/mappings/standard_mappings.yml,
+        e.g. "surname"/"nhsnumber") -- works the same for a tabular or non-tabular column, since
+        it's just this column's own field-mappings/cleaning merged in from the registry rather
+        than typed out by hand. Independent of "column" above: you can use one, the other, or
+        both (e.g. keep your own field mappings but borrow a standard one's cleaning too). %>
+    <%= select_tag "mapping[columns][#{column_index}][standard_mapping]",
+          options_for_select([["No standard mapping", ""]] + NdrImport::StandardMappings.mappings.keys.map { |k| [k, k] }, column["standard_mapping"]),
+          class: "hdi-select text-sm", title: "Standard mapping" %>
     <button type="button" data-action="mapping-builder#removeColumn"
             class="text-slate-400 hover:text-red-600 dark:hover:text-red-400 px-1 cursor-pointer" title="Remove column">&times;</button>
   </div>
@@ -28,9 +36,31 @@
         <span class="text-xs text-slate-500 dark:text-slate-400">...then extract text from a Word document</span>
       </label>
     </div>
+
+    <div data-mapping-tabs-target="panel" data-tabs-group="mapping_type" data-tab="non_tabular"
+         class="<%= "hidden" unless mapping_type == "non_tabular" %> mt-2 flex flex-wrap items-end gap-4">
+      <label class="flex flex-col gap-0.5">
+        <span class="text-xs text-slate-500 dark:text-slate-400">Non-tabular: line(s) from</span>
+        <%= number_field_tag "mapping[columns][#{column_index}][non_tabular_lines_from]",
+              column["non_tabular_lines_from"], min: 0, placeholder: "e.g. 0",
+              class: "w-20 text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+      </label>
+      <label class="flex flex-col gap-0.5">
+        <span class="text-xs text-slate-500 dark:text-slate-400">to (optional)</span>
+        <%= number_field_tag "mapping[columns][#{column_index}][non_tabular_lines_to]",
+              column["non_tabular_lines_to"], min: 0,
+              class: "w-20 text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+      </label>
+      <label class="flex-1 min-w-0 flex flex-col gap-0.5">
+        <span class="text-xs text-slate-500 dark:text-slate-400">Non-tabular: capture (regex, first group)</span>
+        <%= text_field_tag "mapping[columns][#{column_index}][non_tabular_capture]",
+              column["non_tabular_capture"], placeholder: "e.g. ^(\\d+)",
+              class: "w-full text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 font-mono" %>
+      </label>
+    </div>
   </details>
 
-  <div class="hdi-card mb-2">
+  <div class="hdi-card mb-2 <%= "hidden" if Array(column["mappings"]).empty? %>" data-fields-card>
     <div class="hdi-card__content" data-fields-list>
       <% Array(column["mappings"]).each_with_index do |field_mapping, field_index| %>
         <%= render "field_mapping_fields", column_index: column_index, field_index: field_index, field_mapping: field_mapping %>

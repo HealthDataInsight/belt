@@ -9,4 +9,12 @@ export default class extends Controller {
     clearTimeout(this.timeout)
     this.timeout = setTimeout(() => this.element.requestSubmit(), this.delayValue)
   }
+
+  // Editing YAML directly is often mid-syntax (an unclosed quote, a half-typed key) --
+  // auto-running on every keystroke would surface transient parse errors and rebuild the
+  // form from broken YAML. Bound on the yaml textarea itself so it runs before the event
+  // bubbles up to this controller's form-level submit listener.
+  ignore(event) {
+    event.stopPropagation()
+  }
 }

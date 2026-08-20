@@ -1,0 +1,22 @@
+--- !ruby/object:NdrImport::Table
+klass: Patient
+header_lines: 1
+columns:
+  - column: NHS Number
+    mappings:
+      - field: nhsnumber
+        clean: :nhsnumber
+  - column: Surname
+    mappings:
+      - field: full_name
+        order: 2
+        join: " "
+  - column: Forename
+    mappings:
+      - field: full_name
+        order: 1
+        join: " "
+  - column: Date of Birth
+    mappings:
+      - field: date_of_birth
+        format: dd/mm/yyyy
