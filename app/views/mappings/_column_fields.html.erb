@@ -30,7 +30,8 @@
       </label>
     </div>
 
-    <div class="mt-2 flex flex-wrap items-end gap-4">
+    <div data-mapping-tabs-target="panel" data-tabs-group="mapping_type" data-tab="non_tabular"
+         class="<%= "hidden" unless mapping_type == "non_tabular" %> mt-2 flex flex-wrap items-end gap-4">
       <label class="flex flex-col gap-0.5">
         <span class="text-xs text-slate-500 dark:text-slate-400">Non-tabular: line(s) from</span>
         <%= number_field_tag "mapping[columns][#{column_index}][non_tabular_lines_from]",

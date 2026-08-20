@@ -67,12 +67,12 @@
 
   <div data-mapping-builder-target="columnsList">
     <% Array(mapping["columns"]).each_with_index do |column, column_index| %>
-      <%= render "column_fields", column_index: column_index, column: column %>
+      <%= render "column_fields", column_index: column_index, column: column, mapping_type: mapping["mapping_type"] %>
     <% end %>
   </div>
 
   <template data-mapping-builder-target="columnTemplate">
-    <%= render "column_fields", column_index: "__COLUMN__", column: {} %>
+    <%= render "column_fields", column_index: "__COLUMN__", column: {}, mapping_type: mapping["mapping_type"] %>
   </template>
   <template data-mapping-builder-target="fieldTemplate">
     <%= render "field_mapping_fields", column_index: "__COLUMN__", field_index: "__FIELD__", field_mapping: {} %>
