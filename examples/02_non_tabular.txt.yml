@@ -2,7 +2,7 @@
 - !ruby/object:NdrImport::NonTabular::Table
   canonical_name: TODO
   filename_pattern: !ruby/regexp /.*/i
-  klass: EBaseRecord
+  klass: PathologyRecord
   start_line_pattern: !ruby/regexp /\A(\|\.{10,})\z/
   end_in_a_record: true
   columns:
