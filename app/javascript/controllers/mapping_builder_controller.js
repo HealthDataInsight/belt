@@ -30,6 +30,7 @@ export default class extends Controller {
       .replaceAll("__COLUMN__", columnEl.dataset.columnIndex)
       .replaceAll("__FIELD__", index)
     columnEl.querySelector("[data-fields-list]").insertAdjacentHTML("beforeend", html)
+    columnEl.querySelector("[data-fields-card]").classList.remove("hidden")
   }
 
   removeColumn(event) {
@@ -40,7 +41,9 @@ export default class extends Controller {
   }
 
   removeField(event) {
+    const columnEl = event.currentTarget.closest("[data-column-index]")
     event.currentTarget.closest("[data-field-index]").remove()
+    columnEl.querySelector("[data-fields-card]").classList.toggle("hidden", columnEl.querySelector("[data-fields-list]").children.length === 0)
     this.dispatchChange()
   }
 

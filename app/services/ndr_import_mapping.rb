@@ -135,7 +135,7 @@ class NdrImportMapping
     return fetch(column, :column) if baseline_column["column"].present? || standard_mapping.blank?
 
     submitted = fetch(column, :column)
-    submitted == standard_mapping ? nil : submitted
+    submitted.blank? || submitted == standard_mapping ? nil : submitted
   end
 
   def self.column_to_form(column, non_tabular:)
