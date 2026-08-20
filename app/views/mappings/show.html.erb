@@ -1,7 +1,7 @@
 <div class="h-screen flex flex-col">
   <header class="shrink-0 flex items-center gap-3 px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 shadow-xs">
     <%= image_tag "health-data-insight-logo.png", alt: "Health Data Insight", class: "h-8 w-auto" %>
-    <h1 class="text-sm font-semibold text-slate-700 dark:text-slate-200">ETL Mapping Prototyper</h1>
+    <h1 class="text-sm font-semibold leading-none text-slate-700 dark:text-slate-200 -translate-y-[3px]">ETL Mapping Prototyper</h1>
 
     <%= form_with url: root_path, method: :get, class: "ml-auto",
           data: { controller: "auto-submit", action: "input->auto-submit#submit" } do %>
@@ -21,7 +21,7 @@
           hdi-button plus this same py-2/border), so this side stays the same height even
           with nothing but text in it. %>
       <div class="flex items-center min-h-[57px] px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
-        <h2 class="text-sm font-medium text-slate-600 dark:text-slate-300">Source data</h2>
+        <h2 class="text-sm font-medium leading-none text-slate-600 dark:text-slate-300 -translate-y-[3px]">Source data</h2>
       </div>
       <%= f.text_area :source, value: @source, spellcheck: false,
             class: "flex-1 min-h-0 w-full p-3 font-mono text-sm resize-none border-0 focus:outline-none" %>
