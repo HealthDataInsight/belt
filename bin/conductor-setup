@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Conductor workspace setup: ensures the pinned Ruby is installed (via mise,
+# if present) and delegates to the app's own idempotent bin/setup.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+ruby_version_pin="$(sed 's/^ruby-//' .ruby-version)"
+
+if command -v mise >/dev/null 2>&1; then
+  mise install "ruby@${ruby_version_pin}"
+  exec mise exec "ruby@${ruby_version_pin}" -- bin/setup --skip-server
+else
+  exec bin/setup --skip-server
+fi

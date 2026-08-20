@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html data-theme="light">
+  <head>
+    <title><%= content_for(:title) || "ETL Mapping Prototyper" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="App">
+    <meta name="mobile-web-app-capable" content="yes">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= yield :head %>
+
+    <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
+    <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
+
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+
+    <%# Precompiled HDI design system CSS (design_system-hdi gem, via dartsass) %>
+    <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+
+    <%# Runtime Tailwind JIT, catching utility classes this app uses that hdi-frontend's own
+        build never scanned (its build only includes classes from its own templates). %>
+    <script src="/design_system/static/tailwind-4.1.6/index.js"></script>
+    <style type="text/tailwindcss">
+      @theme {
+        --color-hdi-violet: #473191;
+      }
+    </style>
+
+    <%= javascript_importmap_tags %>
+    <script type="module" src="/design_system/static/hdi-frontend-0.12.0/hdi.js"></script>
+  </head>
+
+  <body class="h-screen overflow-hidden bg-slate-100 dark:bg-slate-950" data-ds-brand="hdi">
+    <%= yield %>
+  </body>
+</html>
