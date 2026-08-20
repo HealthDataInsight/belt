@@ -21,6 +21,12 @@
       <%= number_field_tag "mapping[header_lines]", mapping["header_lines"], min: 0,
             class: "w-16 text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
     </label>
+    <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
+      Delimiter
+      <%= select_tag :delimiter,
+            options_for_select([["Comma", ","], ["Tab", "\t"], ["Pipe", "|"], ["Semicolon", ";"]], delimiter),
+            class: "hdi-select", style: "margin-bottom: 0" %>
+    </label>
   </div>
 
   <div data-mapping-tabs-target="panel" data-tabs-group="mapping_type" data-tab="non_tabular"

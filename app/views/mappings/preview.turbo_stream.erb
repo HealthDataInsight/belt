@@ -10,7 +10,7 @@
   <%# Resync the form pane from the parsed YAML -- never touched while the YAML tab itself
       is active, since that's the pane currently being typed into. %>
   <%= turbo_stream.replace "mapping_fields" do %>
-    <%= render "mapping_fields", mapping: NdrImportMapping.to_form_hash(@mapping) %>
+    <%= render "mapping_fields", mapping: NdrImportMapping.to_form_hash(@mapping), delimiter: @delimiter %>
   <% end %>
 <% else %>
   <%# Resync the YAML pane from the form fields -- never touched while the Form tab itself

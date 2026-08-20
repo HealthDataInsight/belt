@@ -17,14 +17,11 @@
     <%= hidden_field_tag :example, @example %>
 
     <section class="w-1/2 flex flex-col min-h-0 border-r border-slate-300 dark:border-slate-700">
-      <div class="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
+      <%# min-h-[57px] matches the "Form | YAML ... Run" header's actual height (a 40px
+          hdi-button plus this same py-2/border), so this side stays the same height even
+          with nothing but text in it. %>
+      <div class="flex items-center min-h-[57px] px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
         <h2 class="text-sm font-medium text-slate-600 dark:text-slate-300">Source data</h2>
-        <div data-mapping-tabs-target="panel" data-tabs-group="mapping_type" data-tab="tabular"
-             class="<%= "hidden" if @mapping["mapping_type"] == "non_tabular" %>">
-          <%= f.select :delimiter,
-                options_for_select([["Comma", ","], ["Tab", "\t"], ["Pipe", "|"], ["Semicolon", ";"]], @delimiter),
-                {}, class: "hdi-select" %>
-        </div>
       </div>
       <%= f.text_area :source, value: @source, spellcheck: false,
             class: "flex-1 min-h-0 w-full p-3 font-mono text-sm resize-none border-0 focus:outline-none" %>
@@ -72,7 +69,7 @@
 
       <div id="active_tab_form_panel" class="flex-1 min-h-0 overflow-auto p-3" role="tabpanel"
            aria-labelledby="active_tab_form_tab" data-tabs-target="tabPanel">
-        <%= render "mapping_fields", mapping: @mapping %>
+        <%= render "mapping_fields", mapping: @mapping, delimiter: @delimiter %>
       </div>
       <div id="active_tab_yaml_panel" class="hdi-tabs__panel--hidden flex-1 min-h-0" role="tabpanel"
            aria-labelledby="active_tab_yaml_tab" data-tabs-target="tabPanel">
