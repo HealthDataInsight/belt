@@ -49,10 +49,20 @@ class MappingPreview
   end
 
   def build_column(column)
-    {
+    built = {
       "column" => fetch(column, :column),
       "mappings" => Array(fetch(column, :mappings)).map { |field_mapping| build_field_mapping(field_mapping) }
     }
+    built["do_not_capture"] = true if truthy?(fetch(column, :do_not_capture))
+
+    # Order matters: a base64-encoded Word document must be decoded from base64 before its
+    # bytes can be read as a document, so :word_doc can only ever come after :base64.
+    decode = []
+    decode << :base64 if truthy?(fetch(column, :decode_base64))
+    decode << :word_doc if truthy?(fetch(column, :decode_word_doc))
+    built["decode"] = decode if decode.present?
+
+    built
   end
 
   def build_field_mapping(field_mapping)

@@ -50,7 +50,7 @@ class MappingsController < ApplicationController
 
     params.require(:mapping).permit(
       :klass, :header_lines,
-      columns: [:column, mappings: [
+      columns: [:column, :do_not_capture, :decode_base64, :decode_word_doc, mappings: [
         :field, :clean, :format, :time, :match, :daysafter, :validates_presence, :priority, :map,
         :order, :join, :keep_blank_values, :zip_order, :split_char
       ]]
@@ -67,7 +67,13 @@ class MappingsController < ApplicationController
       "columns" => as_list(raw[:columns]).filter_map do |column|
         next if column[:column].blank?
 
-        { "column" => column[:column], "mappings" => as_list(column[:mappings]).select { |fm| fm[:field].present? } }
+        {
+          "column" => column[:column],
+          "do_not_capture" => column[:do_not_capture],
+          "decode_base64" => column[:decode_base64],
+          "decode_word_doc" => column[:decode_word_doc],
+          "mappings" => as_list(column[:mappings]).select { |fm| fm[:field].present? }
+        }
       end
     }
   end

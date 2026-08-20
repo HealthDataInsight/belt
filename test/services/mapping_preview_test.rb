@@ -93,6 +93,35 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal [%w[A10 5mg], %w[B20 10mg]], result.rows.first.fields["drugs"]
   end
 
+  test "decode_base64 decodes the raw value before any field mapping sees it" do
+    mapping = {
+      "columns" => [
+        { "column" => "Blob", "decode_base64" => "1", "mappings" => [{ "field" => "text" }] }
+      ]
+    }
+    encoded = Base64.encode64("Hello NHS")
+
+    result = MappingPreview.call(source: "Blob\n#{encoded}", mapping: mapping, delimiter: ",")
+
+    assert_nil result.error
+    assert_equal "Hello NHS", result.rows.first.fields["text"]
+  end
+
+  test "do_not_capture skips a column entirely, even if it has field mappings" do
+    mapping = {
+      "columns" => [
+        { "column" => "Secret", "do_not_capture" => "1", "mappings" => [{ "field" => "secret" }] },
+        { "column" => "Name", "mappings" => [{ "field" => "name" }] }
+      ]
+    }
+
+    result = MappingPreview.call(source: "Secret,Name\nshh,Jane\n", mapping: mapping, delimiter: ",")
+
+    assert_nil result.error
+    assert_equal %w[name], result.columns
+    assert_equal "Jane", result.rows.first.fields["name"]
+  end
+
   test "coerces a String header_lines (as submitted by the form) into an Integer" do
     mapping = MAPPING.merge("header_lines" => "1")
 
