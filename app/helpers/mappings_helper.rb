@@ -16,6 +16,6 @@ module MappingsHelper
 
   # "01_simple.csv" -> "Simple", for the examples dropdown.
   def example_label(name)
-    name.sub(/\A\d+_/, "").sub(/\.csv\z/, "").tr("_", " ").capitalize
+    name.sub(/\A\d+_/, "")
   end
 end
