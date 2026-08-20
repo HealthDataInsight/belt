@@ -29,7 +29,10 @@ class MappingPreview
 
   def build_rows
     table = build_table
-    lines = CSV.parse(@source, col_sep: @delimiter)
+
+    # A non-tabular table (loaded straight from an example's YAML) parses raw report text by
+    # line pattern, not delimited columns, so it transforms whole lines rather than CSV rows.
+    lines = table.is_a?(NdrImport::NonTabular::Table) ? @source.each_line : CSV.parse(@source, col_sep: @delimiter)
 
     table.transform(lines).map do |klass, fields, index|
       Row.new(index: index, klass: klass, fields: fields.except(:rawtext))
@@ -37,6 +40,8 @@ class MappingPreview
   end
 
   def build_table
+    return @mapping if @mapping.is_a?(NdrImport::Table)
+
     columns = fetch(@mapping, :columns)
     raise "Add at least one column with a field to map it to" if columns.blank?
 
