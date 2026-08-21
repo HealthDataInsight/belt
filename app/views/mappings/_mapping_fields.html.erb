@@ -30,25 +30,29 @@
   </div>
 
   <div data-mapping-tabs-target="panel" data-tabs-group="mapping_type" data-tab="non_tabular"
-       class="<%= "hidden" unless mapping["mapping_type"] == "non_tabular" %> flex flex-wrap items-center gap-4 pb-3">
-    <label class="flex flex-col gap-0.5">
-      <span class="text-xs text-slate-500 dark:text-slate-400">Start line pattern (regex)</span>
-      <%= text_field_tag "mapping[start_line_pattern]", mapping["start_line_pattern"], placeholder: "e.g. ^------$",
-            class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 font-mono" %>
-    </label>
-    <label class="flex flex-col gap-0.5">
-      <span class="text-xs text-slate-500 dark:text-slate-400">End line pattern (regex, optional)</span>
-      <%= text_field_tag "mapping[end_line_pattern]", mapping["end_line_pattern"],
-            class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 font-mono" %>
-    </label>
-    <label class="flex items-center gap-1.5">
-      <%= check_box_tag "mapping[start_in_a_record]", "1", ActiveModel::Type::Boolean.new.cast(mapping["start_in_a_record"]) %>
-      <span class="text-xs text-slate-500 dark:text-slate-400">Data starts already inside a record</span>
-    </label>
-    <label class="flex items-center gap-1.5">
-      <%= check_box_tag "mapping[end_in_a_record]", "1", ActiveModel::Type::Boolean.new.cast(mapping["end_in_a_record"]) %>
-      <span class="text-xs text-slate-500 dark:text-slate-400">Data ends still inside a record</span>
-    </label>
+       class="<%= "hidden" unless mapping["mapping_type"] == "non_tabular" %> flex flex-col gap-2 pb-3">
+    <div class="flex flex-wrap items-center gap-4">
+      <label class="flex flex-col gap-0.5">
+        <span class="text-xs text-slate-500 dark:text-slate-400">Start line pattern (regex)</span>
+        <%= text_field_tag "mapping[start_line_pattern]", mapping["start_line_pattern"], placeholder: "e.g. ^------$",
+              class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 font-mono" %>
+      </label>
+      <label class="flex flex-col gap-0.5">
+        <span class="text-xs text-slate-500 dark:text-slate-400">End line pattern (regex, optional)</span>
+        <%= text_field_tag "mapping[end_line_pattern]", mapping["end_line_pattern"],
+              class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 font-mono" %>
+      </label>
+    </div>
+    <div class="flex flex-wrap items-center gap-4">
+      <label class="flex items-center gap-1.5">
+        <%= check_box_tag "mapping[start_in_a_record]", "1", ActiveModel::Type::Boolean.new.cast(mapping["start_in_a_record"]) %>
+        <span class="text-xs text-slate-500 dark:text-slate-400">Data starts already inside a record</span>
+      </label>
+      <label class="flex items-center gap-1.5">
+        <%= check_box_tag "mapping[end_in_a_record]", "1", ActiveModel::Type::Boolean.new.cast(mapping["end_in_a_record"]) %>
+        <span class="text-xs text-slate-500 dark:text-slate-400">Data ends still inside a record</span>
+      </label>
+    </div>
   </div>
   <hr class="border-slate-200 dark:border-slate-700">
 
