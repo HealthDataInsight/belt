@@ -1,9 +1,10 @@
 # Runs pasted source data through an already-built ndr_import mapping (the real gem shape --
 # see NdrImportMapping and MappingsController#preview, which build it before calling here).
-# Supports both of ndr_import's table types: tabular (delimited source data, NdrImport::Table)
-# and non-tabular (free-text records delimited by a start/end line pattern,
-# NdrImport::NonTabular::Table) -- told apart by whether "start_line_pattern" is present, the
-# one field the gem itself requires for non-tabular mappings.
+# Supports three of ndr_import's table types: tabular (delimited source data, NdrImport::Table),
+# fixed-width (raw lines unpacked by column width, NdrImport::FixedWidth::Table), and non-tabular
+# (free-text records delimited by a start/end line pattern, NdrImport::NonTabular::Table) --
+# told apart by whether "start_line_pattern" is present (the one field the gem itself requires
+# for non-tabular mappings) or any column carries an "unpack_pattern".
 class MappingPreview
   Row = Struct.new(:index, :klass, :fields, keyword_init: true)
   Result = Struct.new(:columns, :rows, :error, keyword_init: true)
@@ -31,7 +32,7 @@ class MappingPreview
 
   def build_rows
     table = build_table
-    lines = non_tabular? ? @source.split("\n") : CSV.parse(@source, col_sep: @delimiter)
+    lines = non_tabular? || fixed_width? ? @source.split("\n") : CSV.parse(@source, col_sep: @delimiter)
 
     table.transform(lines).map do |klass, fields, index|
       Row.new(index: index, klass: klass, fields: fields.except(:rawtext))
@@ -50,6 +51,15 @@ class MappingPreview
         "end_in_a_record" => @mapping["end_in_a_record"],
         "columns" => @mapping["columns"]
       )
+    elsif fixed_width?
+      # No header_lines: consume_header_line assumes a pre-split column array, which a raw
+      # fixed-width line isn't -- every real fixed-width mapping in the wild uses header_lines: 0.
+      NdrImport::FixedWidth::Table.new(
+        "klass" => @mapping["klass"] || DEFAULT_KLASS,
+        "header_lines" => 0,
+        "footer_lines" => @mapping["footer_lines"] || 0,
+        "columns" => @mapping["columns"]
+      )
     else
       NdrImport::Table.new(
         "klass" => @mapping["klass"] || DEFAULT_KLASS,
@@ -62,5 +72,9 @@ class MappingPreview
 
   def non_tabular?
     @mapping.key?("start_line_pattern")
+  end
+
+  def fixed_width?
+    NdrImportMapping.fixed_width?(@mapping)
   end
 end

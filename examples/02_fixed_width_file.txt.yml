@@ -1,0 +1,25 @@
+--- !ruby/object:NdrImport::FixedWidth::Table
+klass: HospitalEpisode
+header_lines: 0
+columns:
+  - column: providercode
+    unpack_pattern: a5
+    mappings:
+      - field: providercode
+  - standard_mapping: surname
+    unpack_pattern: a10
+  - standard_mapping: forenames
+    unpack_pattern: a10
+  - column: dateofbirth
+    unpack_pattern: a10
+    mappings:
+      - field: dateofbirth
+        format: '%d/%m/%Y'
+  - column: address
+    unpack_pattern: a45
+    mappings:
+      - field: address
+  - standard_mapping: postcode
+    unpack_pattern: a8
+  - column: admissionmethod
+    unpack_pattern: a2

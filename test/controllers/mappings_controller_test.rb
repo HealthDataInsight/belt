@@ -51,6 +51,40 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'value="^---$"', response.body
   end
 
+  test "a yaml-tab request with a column's unpack_pattern switches the rebuilt fields' mapping_type to fixed_width" do
+    yaml = <<~YAML
+      klass: Patient
+      columns:
+      - column: code
+        unpack_pattern: a5
+        mappings:
+        - field: code
+    YAML
+
+    post preview_path, params: { active_tab: "yaml", source: "RGT01\n", mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match(/<option selected="selected" value="fixed_width">/, response.body)
+    assert_match 'value="a5"', response.body
+  end
+
+  test "a form-tab fixed-width preview unpacks each raw line at its column widths" do
+    post preview_path, params: {
+      active_tab: "form", source: "RGT01Mouse     \n",
+      mapping: {
+        mapping_type: "fixed_width", klass: "Patient",
+        columns: {
+          "0" => { column: "code", unpack_pattern: "a5", mappings: { "0" => { field: "code" } } },
+          "1" => { column: "name", unpack_pattern: "a10", mappings: { "0" => { field: "name" } } }
+        }
+      }
+    }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match "RGT01", response.body
+    assert_match "Mouse", response.body
+  end
+
   test "a yaml-tab request with invalid YAML surfaces an error instead of crashing" do
     post preview_path, params: { active_tab: "yaml", source: "A\n1\n", mapping_yaml: "not: valid: yaml: [" },
                         headers: TURBO_STREAM_HEADERS

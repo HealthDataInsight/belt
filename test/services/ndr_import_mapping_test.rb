@@ -73,6 +73,34 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     assert_equal "surname", form_hash["columns"].first["column"]
   end
 
+  test "build carries a fixed-width column's unpack_pattern through" do
+    form_hash = {
+      "mapping_type" => "fixed_width",
+      "klass" => "Patient",
+      "columns" => [
+        { "column" => "code", "unpack_pattern" => "a5", "mappings" => [{ "field" => "code" }] }
+      ]
+    }
+
+    built = NdrImportMapping.build(form_hash)
+
+    assert_equal "a5", built["columns"].first["unpack_pattern"]
+  end
+
+  test "to_form_hash infers fixed_width from a column's unpack_pattern" do
+    ndr_hash = {
+      "klass" => "Patient",
+      "columns" => [
+        { "column" => "code", "unpack_pattern" => "a5", "mappings" => [{ "field" => "code" }] }
+      ]
+    }
+
+    form_hash = NdrImportMapping.to_form_hash(ndr_hash)
+
+    assert_equal "fixed_width", form_hash["mapping_type"]
+    assert_equal "a5", form_hash["columns"].first["unpack_pattern"]
+  end
+
   test "build compiles non-tabular line patterns and captures into real Regexp objects" do
     form_hash = {
       "mapping_type" => "non_tabular",
