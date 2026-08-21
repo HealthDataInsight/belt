@@ -18,12 +18,13 @@
 class NdrImportMapping
   def self.build(raw, baseline: {})
     baseline = baseline.is_a?(Hash) ? baseline.dup : {}
-    if fetch(raw, :mapping_type).to_s == "non_tabular"
+    mapping_type = fetch(raw, :mapping_type).to_s
+    if mapping_type == "non_tabular"
       baseline.delete("header_lines")
       build_non_tabular(raw, baseline)
     else
       %w[start_line_pattern end_line_pattern start_in_a_record end_in_a_record].each { |key| baseline.delete(key) }
-      build_tabular(raw, baseline)
+      build_tabular(raw, baseline, fixed_width: mapping_type == "fixed_width")
     end
   end
 
@@ -31,8 +32,15 @@ class NdrImportMapping
     if mapping.is_a?(Hash) && mapping.key?("start_line_pattern")
       non_tabular_to_form(mapping)
     else
-      tabular_to_form(mapping)
+      tabular_to_form(mapping, fixed_width: mapping.is_a?(Hash) && fixed_width?(mapping))
     end
+  end
+
+  # A fixed-width mapping has the exact same top-level shape as a plain tabular one (no field of
+  # its own to key off, unlike non-tabular's "start_line_pattern") -- told apart only by whether
+  # any of its columns carry an `unpack_pattern`.
+  def self.fixed_width?(mapping)
+    Array(mapping["columns"]).any? { |column| column["unpack_pattern"].present? }
   end
 
   # A loaded example can round-trip as a real NdrImport::Table/NonTabular::Table instance
@@ -46,11 +54,11 @@ class NdrImportMapping
     end
   end
 
-  def self.build_tabular(raw, baseline)
+  def self.build_tabular(raw, baseline, fixed_width: false)
     baseline.merge(
       "klass" => fetch(raw, :klass).presence,
       "header_lines" => fetch(raw, :header_lines).presence&.to_i,
-      "columns" => build_columns(raw, baseline, non_tabular: false)
+      "columns" => build_columns(raw, baseline, non_tabular: false, fixed_width: fixed_width)
     ).compact
   end
 
@@ -65,12 +73,12 @@ class NdrImportMapping
     ).compact
   end
 
-  def self.tabular_to_form(mapping)
+  def self.tabular_to_form(mapping, fixed_width: false)
     {
-      "mapping_type" => "tabular",
+      "mapping_type" => fixed_width ? "fixed_width" : "tabular",
       "klass" => mapping["klass"],
       "header_lines" => mapping["header_lines"],
-      "columns" => Array(mapping["columns"]).map { |column| column_to_form(column, non_tabular: false) }
+      "columns" => Array(mapping["columns"]).map { |column| column_to_form(column, non_tabular: false, fixed_width: fixed_width) }
     }
   end
 
@@ -91,16 +99,16 @@ class NdrImportMapping
   # added or removed around it -- see MappingsController's column/field-mapping index comment),
   # so a removed column's data doesn't bleed into whichever column now happens to sit at its
   # old position. A key beyond baseline's length is a brand new column: no baseline to patch.
-  def self.build_columns(raw, baseline, non_tabular:)
+  def self.build_columns(raw, baseline, non_tabular:, fixed_width: false)
     baseline_columns = Array(baseline["columns"])
     as_pairs(fetch(raw, :columns)).filter_map do |key, column|
       next if fetch(column, :column).blank? && fetch(column, :standard_mapping).blank?
 
-      build_column(column, baseline_columns[key.to_i] || {}, non_tabular: non_tabular)
+      build_column(column, baseline_columns[key.to_i] || {}, non_tabular: non_tabular, fixed_width: fixed_width)
     end
   end
 
-  def self.build_column(column, baseline_column, non_tabular:)
+  def self.build_column(column, baseline_column, non_tabular:, fixed_width: false)
     cell = non_tabular ? patch_non_tabular_cell(column, baseline_column["non_tabular_cell"]) : nil
     return nil if non_tabular && cell.nil?
 
@@ -127,6 +135,7 @@ class NdrImportMapping
       "mappings" => (mappings.presence unless mappings.empty? && baseline_column["mappings"].blank?)
     )
     built["non_tabular_cell"] = cell if non_tabular
+    built["unpack_pattern"] = fetch(column, :unpack_pattern).presence if fixed_width
 
     built.compact
   end
@@ -138,7 +147,7 @@ class NdrImportMapping
     submitted.blank? || submitted == standard_mapping ? nil : submitted
   end
 
-  def self.column_to_form(column, non_tabular:)
+  def self.column_to_form(column, non_tabular:, fixed_width: false)
     decode = Array(column["decode"]).map(&:to_s)
     form = {
       # A column defined via `standard_mapping:` instead of `column:` has no name of its own —
@@ -152,6 +161,7 @@ class NdrImportMapping
       "mappings" => Array(column["mappings"]).map { |field_mapping| field_mapping_to_form(field_mapping) }
     }
     form.merge!(non_tabular_cell_to_form(column["non_tabular_cell"])) if non_tabular
+    form["unpack_pattern"] = column["unpack_pattern"] if fixed_width
 
     form
   end

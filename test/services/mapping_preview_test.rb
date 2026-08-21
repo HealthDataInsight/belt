@@ -137,6 +137,22 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_includes result.error, "column"
   end
 
+  test "transforms a fixed-width mapping by unpacking each raw line at its column widths" do
+    mapping = {
+      "klass" => "Patient",
+      "columns" => [
+        { "column" => "code", "unpack_pattern" => "a5", "mappings" => [{ "field" => "code" }] },
+        { "column" => "name", "unpack_pattern" => "a10", "mappings" => [{ "field" => "name" }] }
+      ]
+    }
+
+    result = MappingPreview.call(source: "RGT01Mouse     \n", mapping: mapping)
+
+    assert_nil result.error
+    assert_equal "RGT01", result.rows.first.fields["code"]
+    assert_equal "Mouse", result.rows.first.fields["name"]
+  end
+
   test "transforms a non-tabular mapping using raw lines instead of CSV rows" do
     mapping = {
       "start_line_pattern" => /\A---\z/,

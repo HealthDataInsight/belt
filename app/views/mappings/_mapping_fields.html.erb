@@ -4,7 +4,7 @@
     <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
       Mapping type
       <%= select_tag "mapping[mapping_type]",
-            options_for_select([["Tabular", "tabular"], ["Non-tabular", "non_tabular"]], mapping["mapping_type"]),
+            options_for_select([["Tabular", "tabular"], ["Fixed-width", "fixed_width"], ["Non-tabular", "non_tabular"]], mapping["mapping_type"]),
             data: { action: "change->mapping-tabs#show", tabs_group: "mapping_type" }, class: "hdi-select" %>
     </label>
     <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
@@ -15,7 +15,7 @@
   </div>
 
   <div data-mapping-tabs-target="panel" data-tabs-group="mapping_type" data-tab="tabular"
-       class="<%= "hidden" if mapping["mapping_type"] == "non_tabular" %> flex items-center gap-4 pb-3">
+       class="<%= "hidden" unless mapping["mapping_type"] == "tabular" %> flex items-center gap-4 pb-3">
     <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
       Header rows
       <%= number_field_tag "mapping[header_lines]", mapping["header_lines"], min: 0,
@@ -28,6 +28,11 @@
             class: "hdi-select", style: "margin-bottom: 0" %>
     </label>
   </div>
+
+  <%# Fixed-width has no options here: header consumption assumes pre-split column arrays, which
+      a raw fixed-width line isn't, so header_lines must stay 0 (MappingPreview's fixed-width
+      branch hardcodes this) -- and there's no field delimiter, columns are sliced by each
+      column's own unpack_pattern width instead. %>
 
   <div data-mapping-tabs-target="panel" data-tabs-group="mapping_type" data-tab="non_tabular"
        class="<%= "hidden" unless mapping["mapping_type"] == "non_tabular" %> flex flex-col gap-2 pb-3">

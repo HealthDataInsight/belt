@@ -74,7 +74,7 @@ class MappingsController < ApplicationController
       :start_line_pattern, :end_line_pattern, :start_in_a_record, :end_in_a_record,
       columns: [
         :column, :standard_mapping, :do_not_capture, :decode_base64, :decode_word_doc,
-        :non_tabular_lines_from, :non_tabular_lines_to, :non_tabular_capture,
+        :non_tabular_lines_from, :non_tabular_lines_to, :non_tabular_capture, :unpack_pattern,
         mappings: [
           :field, :clean, :format, :time, :match, :daysafter, :validates_presence, :priority, :map,
           :order, :join, :keep_blank_values, :zip_order, :split_char
@@ -98,16 +98,20 @@ class MappingsController < ApplicationController
   # Parses YAML submitted from the YAML tab. Unlike the trusted example fixtures above, this is
   # live user input, so permitted_classes is a closed, explicit list rather than plain unsafe
   # loading: Symbol/Regexp/Range/RegexpRange are simple value objects safe to allocate directly;
-  # NdrImport::Table/NonTabular::Table are included too so pasting in a real, `!ruby/object:`-
-  # tagged mapping file (like the shipped non-tabular example) round-trips. Neither class defines
-  # a custom init_with/yaml_initialize, so Psych allocates them and sets their ivars directly --
-  # #initialize (and NonTabular::Table's guarded tablename_pattern= etc) never runs -- and
-  # normalize_loaded_mapping only ever reads attribute values off the result, never calls
-  # anything on the instance itself, so there's no behavioural code path a crafted YAML could hit.
+  # NdrImport::Table/FixedWidth::Table/NonTabular::Table are included too so pasting in a real,
+  # `!ruby/object:`-tagged mapping file (like the shipped examples) round-trips. None of these
+  # classes define a custom init_with/yaml_initialize, so Psych allocates them and sets their
+  # ivars directly -- #initialize (and NonTabular::Table's guarded tablename_pattern= etc) never
+  # runs -- and normalize_loaded_mapping only ever reads attribute values off the result, never
+  # calls anything on the instance itself, so there's no behavioural code path a crafted YAML
+  # could hit.
   def parse_yaml_mapping(yaml_text)
     parsed = YAML.safe_load(
       yaml_text.to_s,
-      permitted_classes: [Symbol, Regexp, Range, RegexpRange, NdrImport::Table, NdrImport::NonTabular::Table]
+      permitted_classes: [
+        Symbol, Regexp, Range, RegexpRange,
+        NdrImport::Table, NdrImport::FixedWidth::Table, NdrImport::NonTabular::Table
+      ]
     )
     normalized = normalize_loaded_mapping(parsed)
     return nil unless normalized.is_a?(Hash)
