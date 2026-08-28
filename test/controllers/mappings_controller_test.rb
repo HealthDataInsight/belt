@@ -120,4 +120,49 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/<span[^>]*>1<\/span>/, response.body)
     assert_match(/<mark[^>]*class="captured-mark"[^>]*>42<\/mark>/, response.body)
   end
+
+  test "dropping a zip file onto the source panel unpacks its first entry as plain text" do
+    file = fixture_file_upload("source.zip", "application/zip")
+
+    post unpack_path, params: { file: file }
+
+    assert_response :success
+    assert_equal "A,B\n1,2\n", response.body
+  end
+
+  test "dropping a 7z file onto the source panel unpacks its first entry as plain text" do
+    file = fixture_file_upload("source.7z", "application/x-7z-compressed")
+
+    post unpack_path, params: { file: file }
+
+    assert_response :success
+    assert_equal "A,B\n1,2\n", response.body
+  end
+
+  test "dropping a corrupt zip file surfaces an unpack error instead of crashing" do
+    file = fixture_file_upload("source.zip", "application/zip")
+    File.write(file.path, "not a zip file")
+
+    post unpack_path, params: { file: file }
+
+    assert_response :unprocessable_entity
+    assert_match "Couldn't unpack", response.body
+  end
+
+  test "selecting New in the examples dropdown loads a blank canvas" do
+    get root_path, params: { example: "" }
+
+    assert_response :success
+    assert_select "option[value=''][selected]", "New"
+    assert_select "textarea#source" do |textareas|
+      assert_equal "", textareas.first.text.strip
+    end
+  end
+
+  test "New is the default on first load, with no example param" do
+    get root_path
+
+    assert_response :success
+    assert_select "option[value=''][selected]", "New"
+  end
 end

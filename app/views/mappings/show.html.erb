@@ -6,7 +6,7 @@
     <%= form_with url: root_path, method: :get, class: "ml-auto",
           data: { controller: "auto-submit", action: "input->auto-submit#submit" } do %>
       <%= select_tag :example,
-            options_for_select(@examples.map { |name| [example_label(name), name] }, @example),
+            options_for_select([["New", ""]] + @examples.map { |name| [example_label(name), name] }, @example.to_s),
             class: "hdi-select" %>
     <% end %>
   </header>
@@ -16,7 +16,9 @@
         class: "flex-[3] flex min-h-0" do |f| %>
     <%= hidden_field_tag :example, @example %>
 
-    <section class="w-1/2 flex flex-col min-h-0 border-r border-slate-300 dark:border-slate-700" data-controller="tabs">
+    <section class="w-1/2 flex flex-col min-h-0 border-r border-slate-300 dark:border-slate-700"
+              data-controller="tabs source-dropzone" data-source-dropzone-url-value="<%= unpack_path %>"
+              data-action="dragover->source-dropzone#dragover dragleave->source-dropzone#dragleave drop->source-dropzone#drop">
       <%# min-h-[57px] matches the "Form | YAML ... Run" header's actual height (a 40px
           hdi-button plus this same py-2/border), so this side stays the same height even
           with nothing but text in it. Mirrors the Form/YAML tabs opposite: same neutralized
@@ -34,6 +36,8 @@
       </div>
       <div id="source_panel" class="flex-1 min-h-0 flex flex-col" role="tabpanel" aria-labelledby="source_tab" data-tabs-target="tabPanel">
         <%= f.text_area :source, value: @source, spellcheck: false,
+              placeholder: "Drop a source file here, or paste/type source data",
+              data: { "source-dropzone-target": "source" },
               class: "flex-1 min-h-0 w-full p-3 font-mono text-sm resize-none border-0 focus:outline-none" %>
       </div>
       <div id="captured_panel" class="hdi-tabs__panel--hidden flex-1 min-h-0 flex flex-col" role="tabpanel" aria-labelledby="captured_tab" data-tabs-target="tabPanel">
