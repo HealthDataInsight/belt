@@ -20,8 +20,10 @@ module NdrImport
             basename = ::File.basename(entry.path)
             next unless entry.file? && basename.match(@pattern)
 
+            unzipped_filename = destination.join(basename)
             szr.extract([ entry ], destination)
-            unzipped_files(destination.join(basename), &block)
+
+            unzipped_files(unzipped_filename, &block)
           end
         end
       end
