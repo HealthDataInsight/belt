@@ -4,8 +4,16 @@ import { Controller } from "@hotwired/stimulus"
 // styled in show.html.erb). Clicking an output column header selects every instance of that
 // column; clicking a single cell narrows to just that row's instance(s) and scrolls the
 // Captured pane so it's visible. Clicking the same selection again clears it back to all-dim.
+// Running the mapping (submitting the form, whether via the Run button or auto-submit) switches
+// straight to the Captured tab, so fresh highlights are visible without an extra click.
 export default class extends Controller {
   static targets = ["mark", "capturedTabButton"]
+
+  showCaptured() {
+    if (this.hasCapturedTabButtonTarget && this.capturedTabButtonTarget.getAttribute("aria-selected") !== "true") {
+      this.capturedTabButtonTarget.click()
+    }
+  }
 
   selectColumn({ params: { column } }) {
     this.select(column, null, false)
@@ -35,9 +43,7 @@ export default class extends Controller {
   }
 
   reveal(mark) {
-    if (this.hasCapturedTabButtonTarget && this.capturedTabButtonTarget.getAttribute("aria-selected") !== "true") {
-      this.capturedTabButtonTarget.click()
-    }
+    this.showCaptured()
     mark.scrollIntoView({ block: "center" })
   }
 }

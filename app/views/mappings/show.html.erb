@@ -12,7 +12,7 @@
   </header>
 
   <%= form_with url: preview_path, method: :post,
-        data: { controller: "auto-submit mapping-tabs", action: "input->auto-submit#submit" },
+        data: { controller: "auto-submit mapping-tabs", action: "input->auto-submit#submit submit->source-highlight#showCaptured" },
         class: "flex-[3] flex min-h-0" do |f| %>
     <%= hidden_field_tag :example, @example %>
 
@@ -79,7 +79,8 @@
           border-radius: 2px;
         }
         #captured_pane mark.captured-mark--full {
-          background-color: rgba(72, 49, 144, 0.55);
+          background-color: #facc15;
+          color: #000;
         }
       </style>
       <div class="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
