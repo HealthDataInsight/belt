@@ -1,0 +1,12 @@
+darwin|linux:
+  dropped_files:
+    root: <%= Rails.root.join("tmp", "dropped_files") %>
+    prms:
+      - r
+      - w
+mswin32|mingw32:
+  dropped_files:
+    root: <%= Rails.root.join("tmp", "dropped_files") %>
+    prms:
+      - r
+      - w

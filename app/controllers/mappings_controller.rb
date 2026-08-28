@@ -1,5 +1,6 @@
 class MappingsController < ApplicationController
   EXAMPLES_DIR = Rails.root.join("examples")
+  DROPPED_FILES_SPACE = "dropped_files"
 
   # Every named cleaning strategy ndr_import's String#clean supports (ndr_support gem).
   CLEAN_METHODS = %w[
@@ -10,7 +11,7 @@ class MappingsController < ApplicationController
 
   def show
     @examples = example_names
-    @example = params[:example].presence_in(@examples) || @examples.first
+    @example = params[:example].presence_in(@examples)
     if @example
       @source = File.read(EXAMPLES_DIR.join("#{@example}.txt"))
       # Show the file's own bytes verbatim -- e.g. non-tabular examples are shipped as a real,
@@ -60,7 +61,44 @@ class MappingsController < ApplicationController
     end
   end
 
+  # Dropped onto the source panel by the source-dropzone Stimulus controller. Plain text files
+  # are read client-side (see the controller); this only handles .zip/.7z, which the browser
+  # can't unpack itself. Renders the unpacked text directly (not a turbo-stream) -- the JS just
+  # drops it straight into the source textarea, same as any other edit.
+  def unpack
+    file = params.require(:file)
+    render plain: unpack_first_entry(file)
+  rescue StandardError => e
+    render plain: "Couldn't unpack #{file&.original_filename}: #{e.message}", status: :unprocessable_entity
+  end
+
   private
+
+  # Runs the dropped archive through NdrImport::File::Registry -- the same Zip/SevenZip file
+  # handlers the real ndr_import pipeline uses -- rather than hand-rolling extraction: the whole
+  # point of this app is to demonstrate ndr_import's actual behaviour on real input. Registry.files
+  # auto-detects the format from the extension and extracts to a per-request directory under the
+  # "dropped_files" SafePath space (config/filesystem_paths.yml); NdrImport::File::Base requires
+  # every path it touches to be a real SafePath, hence building one for both the upload and the
+  # extraction destination.
+  #
+  # ponytail: picks the first extracted file; add an entry picker if users need to choose among
+  # several files in one archive. Password-protected archives aren't supported by the underlying
+  # handlers and will raise or return garbage -- surfaced to the user as an unpack error.
+  def unpack_first_entry(file)
+    request_dir = SafePath.new(DROPPED_FILES_SPACE).join(SecureRandom.hex(8))
+    FileUtils.mkdir_p(SafeFile.safepath_to_string(request_dir))
+
+    input_path = request_dir.join(file.original_filename)
+    File.binwrite(SafeFile.safepath_to_string(input_path), file.read)
+
+    extracted = NdrImport::File::Registry.files(input_path, "unzip_path" => request_dir.join("unzipped")).first
+    raise "archive has no files in it" unless extracted
+
+    SafeFile.read(extracted)
+  ensure
+    FileUtils.remove_entry(SafeFile.safepath_to_string(request_dir), true) if request_dir
+  end
 
   def run_preview(source, mapping, delimiter)
     MappingPreview.call(source: source, mapping: mapping, delimiter: delimiter)
