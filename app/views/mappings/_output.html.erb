@@ -16,7 +16,8 @@
             <th class="px-3 py-2 border-b border-slate-200 dark:border-slate-700 font-medium text-slate-500 dark:text-slate-400">Row</th>
             <th class="px-3 py-2 border-b border-slate-200 dark:border-slate-700 font-medium text-slate-500 dark:text-slate-400">Type</th>
             <% @result.columns.each do |column| %>
-              <th class="px-3 py-2 border-b border-slate-200 dark:border-slate-700 font-medium text-slate-500 dark:text-slate-400"><%= column %></th>
+              <th class="px-3 py-2 border-b border-slate-200 dark:border-slate-700 font-medium text-slate-500 dark:text-slate-400 cursor-pointer hover:text-hdi-indigo dark:hover:text-indigo-300"
+                  data-action="click->source-highlight#selectColumn" data-source-highlight-column-param="<%= column %>"><%= column %></th>
             <% end %>
           </tr>
         </thead>
@@ -26,7 +27,9 @@
               <td class="px-3 py-2 text-slate-400"><%= row.index %></td>
               <td class="px-3 py-2 text-slate-400"><%= row.klass %></td>
               <% @result.columns.each do |column| %>
-                <td class="px-3 py-2 text-slate-800 dark:text-slate-200"><%= format_cell(row.fields[column]) %></td>
+                <td class="px-3 py-2 text-slate-800 dark:text-slate-200 cursor-pointer hover:text-hdi-indigo dark:hover:text-indigo-300"
+                    data-action="click->source-highlight#selectCell"
+                    data-source-highlight-column-param="<%= column %>" data-source-highlight-row-param="<%= row.index %>"><%= format_cell(row.fields[column]) %></td>
               <% end %>
             </tr>
           <% end %>

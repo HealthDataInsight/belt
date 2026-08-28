@@ -167,4 +167,40 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_nil result.error
     assert_equal "42", result.rows.first.fields["id"]
   end
+
+  test "highlights the exact occurrence a greedy pattern matches, not the first lookalike" do
+    mapping = {
+      "start_line_pattern" => /\A---\z/,
+      "end_in_a_record" => true,
+      "columns" => [
+        { "column" => "code", "non_tabular_cell" => { "lines" => 0, "capture" => /.*code:(\w+)/ },
+          "mappings" => [{ "field" => "code" }] }
+      ]
+    }
+    line = " code:AAA junk code:BBB "
+    result = MappingPreview.call(source: "---\n#{line}\n", mapping: mapping)
+
+    assert_nil result.error
+    assert_equal "BBB", result.rows.first.fields["code"]
+    highlight = result.highlights.sole
+    assert_equal "BBB", line[highlight.start...highlight.finish]
+  end
+
+  test "composes offsets across a chained (array) capture back to the original line" do
+    mapping = {
+      "start_line_pattern" => /\A---\z/,
+      "end_in_a_record" => true,
+      "columns" => [
+        { "column" => "tag", "non_tabular_cell" => { "lines" => 0, "capture" => [/tag=(\S+)/, /^.(.*).$/] },
+          "mappings" => [{ "field" => "tag" }] }
+      ]
+    }
+    line = "tag=[xyz]"
+    result = MappingPreview.call(source: "---\n#{line}\n", mapping: mapping)
+
+    assert_nil result.error
+    assert_equal "xyz", result.rows.first.fields["tag"]
+    highlight = result.highlights.sole
+    assert_equal "xyz", line[highlight.start...highlight.finish]
+  end
 end
