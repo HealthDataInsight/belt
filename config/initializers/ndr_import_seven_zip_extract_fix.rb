@@ -8,9 +8,7 @@ require "ndr_import/file/seven_zip"
 # one directory level too deep (".../source.csv/source.csv" instead of ".../source.csv"), and
 # every caller that reads the yielded path as a file breaks.
 #
-# Delete this file once ndr_import ships a fix upstream and the Gemfile is bumped past it -- the
-# fix below is the confirmed upstream patch, so a future ndr_import#unzip_entries should be an
-# exact match.
+# Delete this file once ndr_import ships a fix upstream and the Gemfile is bumped past it.
 module NdrImport
   module File
     class SevenZip
