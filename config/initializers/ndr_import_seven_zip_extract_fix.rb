@@ -19,7 +19,6 @@ module NdrImport
       def unzip_entries(zipfile, destination, &block)
         SevenZipRuby::Reader.open(zipfile, password: @password) do |szr|
           szr.entries.each do |entry|
-            # SECURE: TPG 2018-11-21: The path is stripped from the zipfile entry when extracted
             basename = ::File.basename(entry.path)
             next unless entry.file? && basename.match(@pattern)
 
