@@ -92,4 +92,32 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match "Invalid YAML", response.body
   end
+
+  test "a tabular preview's captured pane says highlighting isn't available, with no marks" do
+    post preview_path, params: {
+      active_tab: "form", source: "A\n1\n",
+      mapping: { klass: "Patient", columns: { "0" => { column: "A", mappings: { "0" => { field: "a" } } } } }
+    }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match "Highlighting is only available for non-tabular mappings.", response.body
+    assert_no_match "captured-mark", response.body
+  end
+
+  test "a non-tabular preview's captured pane shows line numbers and dim-highlights every capture" do
+    post preview_path, params: {
+      active_tab: "form", source: "---\n42\n",
+      mapping: {
+        mapping_type: "non_tabular", start_line_pattern: "\\A---\\z", end_in_a_record: "1",
+        columns: {
+          "0" => { column: "id", non_tabular_lines_from: "0", non_tabular_capture: "(\\d+)",
+                    mappings: { "0" => { field: "id" } } }
+        }
+      }
+    }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match(/<span[^>]*>1<\/span>/, response.body)
+    assert_match(/<mark[^>]*class="captured-mark"[^>]*>42<\/mark>/, response.body)
+  end
 end

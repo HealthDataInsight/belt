@@ -7,7 +7,11 @@
 # for non-tabular mappings) or any column carries an "unpack_pattern".
 class MappingPreview
   Row = Struct.new(:index, :klass, :fields, keyword_init: true)
-  Result = Struct.new(:columns, :rows, :error, keyword_init: true)
+  Result = Struct.new(:columns, :rows, :error, :highlights, keyword_init: true)
+  # A single character range within one source line that a non-tabular column's pattern
+  # captured -- see config/initializers/ndr_import_capture_tracking.rb for how this is
+  # recovered from the real ndr_import transformation, rather than reimplemented.
+  Highlight = Struct.new(:row_index, :column, :line_number, :start, :finish, keyword_init: true)
 
   DEFAULT_KLASS = "Record"
   DEFAULT_HEADER_LINES = 1
@@ -23,9 +27,9 @@ class MappingPreview
   def call
     rows = build_rows
     columns = rows.flat_map { |row| row.fields.keys }.uniq
-    Result.new(columns: columns, rows: rows, error: nil)
+    Result.new(columns: columns, rows: rows, error: nil, highlights: @highlights || [])
   rescue StandardError => e
-    Result.new(columns: [], rows: [], error: e.message)
+    Result.new(columns: [], rows: [], error: e.message, highlights: [])
   end
 
   private
@@ -34,8 +38,43 @@ class MappingPreview
     table = build_table
     lines = non_tabular? || fixed_width? ? @source.split("\n") : CSV.parse(@source, col_sep: @delimiter)
 
+    return build_non_tabular_rows(table, lines) if non_tabular?
+
     table.transform(lines).map do |klass, fields, index|
       Row.new(index: index, klass: klass, fields: fields.except(:rawtext))
+    end
+  end
+
+  # Reads back the NdrImport::NonTabular::Record (and its Lines) that produced each row --
+  # stashed via config/initializers/ndr_import_capture_tracking.rb, since Table#transform
+  # normally discards them once it's extracted their plain cell values -- to build highlight
+  # ranges alongside the rows.
+  def build_non_tabular_rows(table, lines)
+    Thread.current[:ndr_import_capture_records] = []
+    rows = table.transform(lines).map do |klass, fields, index|
+      Row.new(index: index, klass: klass, fields: fields.except(:rawtext))
+    end
+    @highlights = build_highlights(Thread.current[:ndr_import_capture_records], rows)
+    rows
+  ensure
+    Thread.current[:ndr_import_capture_records] = nil
+  end
+
+  # `records` lines up 1:1 with `rows` in order (Table#transform yields rows in the same order
+  # Record#tabulate is called) for the single-klass mappings this app supports. A length
+  # mismatch means a multi-klass mapping yielded a different row count than there were
+  # records -- out of scope, so highlighting is skipped rather than guessed at.
+  def build_highlights(records, rows)
+    return [] unless records && records.length == rows.length
+
+    records.each_with_index.flat_map do |record, row_index|
+      record.lines.flat_map do |line|
+        line.capture_ranges.map do |range|
+          Highlight.new(row_index: row_index, column: range[:column],
+                        line_number: line.absolute_line_number,
+                        start: range[:start], finish: range[:finish])
+        end
+      end
     end
   end
 

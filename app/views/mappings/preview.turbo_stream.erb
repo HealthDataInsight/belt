@@ -2,6 +2,10 @@
   <%= render "output" %>
 <% end %>
 
+<%= turbo_stream.update "captured_pane" do %>
+  <%= render "captured" %>
+<% end %>
+
 <%= turbo_stream.update "yaml_error" do %>
   <%= render "yaml_error", yaml_error: @yaml_error %>
 <% end %>
