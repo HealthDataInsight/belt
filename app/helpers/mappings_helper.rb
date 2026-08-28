@@ -18,4 +18,34 @@ module MappingsHelper
   def example_label(name)
     name.sub(/\A\d+_/, "")
   end
+
+  # Splits one source line into an ordered run of segments covering its full length, each
+  # tagged with whichever of `ranges` (MappingPreview::Highlight-shaped: #start, #finish,
+  # #column, #row_index, already filtered to this line) cover it -- a boundary sweep, so a run
+  # under more than one overlapping capture carries every tag it belongs to rather than picking
+  # just one. Pure rendering logic; ndr_import has no reason to expose this itself.
+  def highlight_segments(text, ranges)
+    return [{ text: text, tags: [] }] if ranges.blank?
+
+    boundaries = ([0, text.length] + ranges.flat_map { |range| [range.start, range.finish] }).uniq.sort
+    boundaries.each_cons(2).map do |from, to|
+      tags = ranges.select { |range| range.start <= from && range.finish >= to }
+                   .map { |range| { column: range.column, row: range.row_index } }
+      { text: text[from...to], tags: tags }
+    end
+  end
+
+  # Renders one source line as highlight-ready markup: a plain text node for any segment
+  # captured by nothing, a <mark> (dim at rest -- see source_highlight_controller.js, which
+  # switches individual marks to full-strength) carrying its tags as JSON for any segment
+  # captured by one or more columns.
+  def highlighted_line(text, ranges)
+    safe_join(highlight_segments(text, ranges).map do |segment|
+      next segment[:text] if segment[:tags].empty?
+
+      content_tag(:mark, segment[:text],
+                  class: "captured-mark",
+                  data: { source_highlight_target: "mark", tags: segment[:tags].to_json })
+    end)
+  end
 end
