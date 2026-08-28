@@ -8,7 +8,9 @@ require "ndr_import/file/seven_zip"
 # one directory level too deep (".../source.csv/source.csv" instead of ".../source.csv"), and
 # every caller that reads the yielded path as a file breaks.
 #
-# Delete this file once ndr_import ships a fix upstream and the Gemfile is bumped past it.
+# Delete this file once ndr_import ships a fix upstream and the Gemfile is bumped past it -- the
+# fix below is the confirmed upstream patch, so a future ndr_import#unzip_entries should be an
+# exact match.
 module NdrImport
   module File
     class SevenZip
@@ -17,11 +19,14 @@ module NdrImport
       def unzip_entries(zipfile, destination, &block)
         SevenZipRuby::Reader.open(zipfile, password: @password) do |szr|
           szr.entries.each do |entry|
+            # SECURE: TPG 2018-11-21: The path is stripped from the zipfile entry when extracted
             basename = ::File.basename(entry.path)
             next unless entry.file? && basename.match(@pattern)
 
+            unzipped_filename = destination.join(basename)
             szr.extract([ entry ], destination)
-            unzipped_files(destination.join(basename), &block)
+
+            unzipped_files(unzipped_filename, &block)
           end
         end
       end
