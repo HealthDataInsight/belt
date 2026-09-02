@@ -149,6 +149,31 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match "Couldn't unpack", response.body
   end
 
+  test "a drop onto an empty mapping drafts one from the column data and resyncs both panes" do
+    post preview_path, params: {
+      active_tab: "form", draft_mapping: "1", source: "NHS Number,Surname\n111 111 1111,Doe\n",
+      mapping_yaml: "columns: []\n"
+    }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match(/<turbo-stream action="replace" target="mapping_fields">/, response.body)
+    assert_match(/<turbo-stream action="update" target="mapping_yaml_pane">/, response.body)
+    assert_match "standard_mapping: nhsnumber", response.body
+    assert_match 'value="Surname"', response.body
+    assert_match "1111111111", response.body
+  end
+
+  test "a drop onto an existing mapping leaves it alone" do
+    post preview_path, params: {
+      active_tab: "form", draft_mapping: "1", source: "NHS Number,Surname\n111 111 1111,Doe\n",
+      mapping: { columns: { "0" => { column: "NHS Number", mappings: { "0" => { field: "id" } } } } }
+    }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_no_match(/<turbo-stream action="replace" target="mapping_fields">/, response.body)
+    assert_no_match "standard_mapping: nhsnumber", response.body
+  end
+
   test "selecting New in the examples dropdown loads a blank canvas" do
     get root_path, params: { example: "" }
 

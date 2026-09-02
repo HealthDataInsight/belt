@@ -4,9 +4,11 @@ import { Controller } from "@hotwired/stimulus"
 // client-side; .zip/.7z files are unpacked server-side (the browser can't unzip on its own
 // without pulling in a JS archive library). Either way the result is dropped straight into the
 // source textarea and an "input" event is dispatched so the existing auto-submit re-runs the
-// preview.
+// preview. That one preview is also flagged (draft_mapping=1) so the server can propose a
+// first-draft mapping from the column data when there's no mapping yet; the flag is cleared
+// again as soon as that request completes, so ordinary edits never redraft.
 export default class extends Controller {
-  static targets = ["source"]
+  static targets = ["source", "draftField"]
   static values = { url: String }
 
   dragover(event) {
@@ -27,6 +29,9 @@ export default class extends Controller {
 
     const text = /\.(zip|7z)$/i.test(file.name) ? await this.unpack(file) : await file.text()
     if (text === null) return
+
+    this.draftFieldTarget.value = "1"
+    this.element.closest("form").addEventListener("turbo:submit-end", () => { this.draftFieldTarget.value = "" }, { once: true })
 
     this.sourceTarget.value = text
     this.sourceTarget.dispatchEvent(new Event("input", { bubbles: true }))

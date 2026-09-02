@@ -19,6 +19,9 @@
     <section class="w-1/2 flex flex-col min-h-0 border-r border-slate-300 dark:border-slate-700"
               data-controller="tabs source-dropzone" data-source-dropzone-url-value="<%= unpack_path %>"
               data-action="dragover->source-dropzone#dragover dragleave->source-dropzone#dragleave drop->source-dropzone#drop">
+      <%# Set to "1" for the one preview a file drop triggers, so the server proposes a first-draft
+          mapping if there isn't one yet (MappingsController#preview / MappingDraft). %>
+      <%= hidden_field_tag :draft_mapping, "", data: { "source-dropzone-target": "draftField" } %>
       <%# min-h-[57px] matches the "Form | YAML ... Run" header's actual height (a 40px
           hdi-button plus this same py-2/border), so this side stays the same height even
           with nothing but text in it. Mirrors the Form/YAML tabs opposite: same neutralized
