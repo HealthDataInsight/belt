@@ -13,10 +13,10 @@ class MappingDraftTest < ActiveSupport::TestCase
 
     assert_equal 1, draft["header_lines"]
     assert_equal %w[NHS\ Number Surname Sex Postcode Date\ of\ Birth Admitted], draft["columns"].map { |c| c["column"] }
-    assert_equal [ { "field" => "nhs_number", "clean" => :nhsnumber } ], draft["columns"][0]["mappings"]
-    assert_nil draft["columns"][1]["mappings"]
-    assert_equal [ { "field" => "sex", "clean" => :sex } ], draft["columns"][2]["mappings"]
-    assert_equal [ { "field" => "postcode", "clean" => :postcode } ], draft["columns"][3]["mappings"]
+    assert_equal "nhsnumber", draft["columns"][0]["standard_mapping"]
+    assert_equal({ "column" => "Surname" }, draft["columns"][1])
+    assert_equal "sex", draft["columns"][2]["standard_mapping"]
+    assert_equal "postcode", draft["columns"][3]["standard_mapping"]
     assert_equal [ { "field" => "date_of_birth", "format" => "dd/mm/yyyy" } ], draft["columns"][4]["mappings"]
     assert_equal [ { "field" => "admitted", "format" => "yyyymmdd" } ], draft["columns"][5]["mappings"]
   end
@@ -25,13 +25,13 @@ class MappingDraftTest < ActiveSupport::TestCase
     rows = ([ "1111111111" ] * 49 + [ "1234567890" ]).join("\n") # exactly 98% valid (one bad check digit in fifty) -- needs to be over
     draft = MappingDraft.call(source: "NHS Number,Other\n#{rows.gsub(/$/, ',x')}\n")
 
-    assert_nil draft["columns"][0]["mappings"]
+    assert_equal({ "column" => "NHS Number" }, draft["columns"][0])
   end
 
   test "a column of bare 1s and 2s is not assumed to be sex" do
     draft = MappingDraft.call(source: "Code,Flag\n1,2\n2,1\n1,1\n")
 
-    assert draft["columns"].none? { |c| c.key?("mappings") }
+    assert_equal [ { "column" => "Code" }, { "column" => "Flag" } ], draft["columns"]
   end
 
   test "returns nil for something that isn't a table" do

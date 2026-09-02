@@ -18,14 +18,17 @@ class MappingDraft
 
   # Ordered: a column matching several detectors takes the first, so the specific formats
   # (10-digit checksummed NHS numbers) come before the looser ones (dates, sex codes). Each
-  # detector pairs a per-value test with the field-mapping options it earns; the field name
-  # itself always comes from the column header (see .propose).
+  # detector pairs a per-value test with the column options it earns: the demographic ones use
+  # the app's `standard_mapping:` shorthand (config/mappings/standard_mappings.yml), which
+  # carries the field name and cleaning; dates get an inline field named after the header.
   DETECTORS = [
-    [ ->(v) { nhs_number?(v.clean(:nhsnumber)) }, { "clean" => :nhsnumber } ],
-    [ ->(v) { String::POSTCODE_REGEXP.match?(v.squash) }, { "clean" => :postcode } ],
+    [ ->(v) { nhs_number?(v.clean(:nhsnumber)) }, ->(_header) { { "standard_mapping" => "nhsnumber" } } ],
+    [ ->(v) { String::POSTCODE_REGEXP.match?(v.squash) }, ->(_header) { { "standard_mapping" => "postcode" } } ],
     # Letters only: a column of bare 1s and 2s is just as likely any other small coded value.
-    [ ->(v) { v.match?(/\A(m|f|male|female)\z/i) }, { "clean" => :sex } ],
-    *DATE_FORMATS.map { |name, pattern| [ ->(v) { date?(v, pattern) }, { "format" => name } ] }
+    [ ->(v) { v.match?(/\A(m|f|male|female)\z/i) }, ->(_header) { { "standard_mapping" => "sex" } } ],
+    *DATE_FORMATS.map do |name, pattern|
+      [ ->(v) { date?(v, pattern) }, ->(header) { { "mappings" => [ { "field" => field_name(header), "format" => name } ] } } ]
+    end
   ].freeze
 
   def self.call(source:, delimiter: ",")
@@ -35,10 +38,7 @@ class MappingDraft
     return nil if header.nil? || header.size < 2
 
     columns = header.each_with_index.map do |name, index|
-      column = { "column" => name.to_s }
-      mapping = propose(name.to_s, rows.filter_map { |row| row[index].presence })
-      column["mappings"] = [ mapping ] if mapping
-      column
+      { "column" => name.to_s }.merge(propose(name.to_s, rows.filter_map { |row| row[index].presence }))
     end
     { "header_lines" => 1, "columns" => columns }
   rescue CSV::MalformedCSVError
@@ -46,12 +46,12 @@ class MappingDraft
   end
 
   def self.propose(header, values)
-    return nil if values.empty?
+    return {} if values.empty?
 
     DETECTORS.each do |detect, options|
-      return { "field" => field_name(header) }.merge(options) if values.count { |v| detect.call(v) } > values.size * THRESHOLD
+      return options.call(header) if values.count { |v| detect.call(v) } > values.size * THRESHOLD
     end
-    nil
+    {}
   end
 
   # "NHS Number" => "nhs_number", "Date of Birth" => "date_of_birth".
