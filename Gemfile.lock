@@ -7,6 +7,28 @@ GIT
       design_system (~> 0.14.0)
       rails (>= 7.1.5.2)
 
+GIT
+  remote: https://github.com/NHSDigital/ndr_import.git
+  revision: bec988ab78a0ac686d6c4d44a6a3d3ae655af36c
+  specs:
+    ndr_import (11.5.0)
+      activemodel
+      activesupport (>= 7.1, < 8.2)
+      avro (~> 1.11.0)
+      bio-vcf (~> 0.9.5)
+      csv
+      docx (~> 0.3)
+      msworddoc-extractor (= 0.2.0)
+      ndr_support (>= 5.3.2, < 6)
+      nokogiri (~> 1.8, >= 1.8.5)
+      ooxml_decrypt
+      pdf-reader (~> 2.1)
+      roo (~> 2.0)
+      roo-xls
+      rubyzip (~> 2.0)
+      seven-zip (~> 1.4)
+      spreadsheet (= 1.2.6)
+
 GEM
   remote: https://rubygems.org/
   specs:
@@ -189,23 +211,6 @@ GEM
     msworddoc-extractor (0.2.0)
       ruby-ole
     multi_json (1.21.1)
-    ndr_import (11.5.0)
-      activemodel
-      activesupport (>= 7.1, < 8.2)
-      avro (~> 1.11.0)
-      bio-vcf (~> 0.9.5)
-      csv
-      docx (~> 0.3)
-      msworddoc-extractor (= 0.2.0)
-      ndr_support (>= 5.3.2, < 6)
-      nokogiri (~> 1.8, >= 1.8.5)
-      ooxml_decrypt
-      pdf-reader (~> 2.1)
-      roo (~> 2.0)
-      roo-xls
-      rubyzip (~> 2.0)
-      seven-zip (~> 1.4)
-      spreadsheet (= 1.2.6)
     ndr_support (5.11.1)
       activerecord (>= 7.1, < 8.2)
       activesupport (>= 7.1, < 8.2)
@@ -428,7 +433,7 @@ DEPENDENCIES
   debug
   design_system-hdi!
   importmap-rails
-  ndr_import
+  ndr_import!
   propshaft
   puma (>= 5.0)
   rails (~> 8.1.3, >= 8.1.3.1)
@@ -506,7 +511,7 @@ CHECKSUMS
   msgpack (1.8.4) sha256=4411c22d350dd1c20250f7eada3cca2695438c2f769cf0782f0cd065d90a3e7b
   msworddoc-extractor (0.2.0) sha256=9645504a74b71e65307cfd47e27cc0d5ae5418f4a3ade4dc2abb5989e1363e58
   multi_json (1.21.1) sha256=e6126a31808e3b4d19f483c775ceac34df190dffa62adfb63a165ee14ba68080
-  ndr_import (11.5.0) sha256=78e2eaa07abb2c1b5acf6407cf823325f14db8798a3cdcb87ed9ba95f7f46645
+  ndr_import (11.5.0)
   ndr_support (5.11.1) sha256=1a06e0a1646b31972b656df916f72047d8f70945fa290980724d6ecc7f945a52
   net-imap (0.6.6) sha256=96aa4ee50df3060203e649efc341f53480b791d49e150f2fdebf68beb141a8df
   net-pop (0.1.2) sha256=848b4e982013c15b2f0382792268763b748cce91c9e91e36b0f27ed26420dff3
