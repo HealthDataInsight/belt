@@ -10,13 +10,15 @@
   <%= render "yaml_error", yaml_error: @yaml_error %>
 <% end %>
 
-<% if @active_tab == "yaml" %>
+<%# A freshly drafted mapping (@drafted) came from neither pane, so both get resynced. %>
+<% if @active_tab == "yaml" || @drafted %>
   <%# Resync the form pane from the parsed YAML -- never touched while the YAML tab itself
       is active, since that's the pane currently being typed into. %>
   <%= turbo_stream.replace "mapping_fields" do %>
     <%= render "mapping_fields", mapping: NdrImportMapping.to_form_hash(@mapping), delimiter: @delimiter %>
   <% end %>
-<% else %>
+<% end %>
+<% if @active_tab != "yaml" || @drafted %>
   <%# Resync the YAML pane from the form fields -- never touched while the Form tab itself
       is active, for the same reason. %>
   <%= turbo_stream.update "mapping_yaml_pane" do %>

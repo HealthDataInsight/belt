@@ -53,6 +53,14 @@ class MappingsController < ApplicationController
       @mapping_yaml = @active_tab == "yaml" ? params[:mapping_yaml].to_s : YAML.dump(@mapping)
     end
 
+    # A file was just dropped onto an empty mapping (see source_dropzone_controller.js): propose a
+    # first draft from the column data. Both panes get resynced from it (preview.turbo_stream.erb).
+    if params[:draft_mapping].present? && Array(@mapping["columns"]).blank?
+      @drafted = (draft = MappingDraft.call(source: @source, delimiter: @delimiter)).present?
+      @mapping = draft if @drafted
+      @mapping_yaml = YAML.dump(@mapping) if @drafted
+    end
+
     @result = run_preview(@source, @mapping, @delimiter)
 
     respond_to do |format|

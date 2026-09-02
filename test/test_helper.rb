@@ -4,8 +4,9 @@ require "rails/test_help"
 
 module ActiveSupport
   class TestCase
-    # Run tests in parallel with specified workers
-    parallelize(workers: :number_of_processors)
+    # ponytail: no parallelize -- the whole suite runs in well under a second, and once it passed
+    # Rails' 50-test threshold the forked workers hung on this database-less app. Reinstate
+    # (with a working parallel DB setup) if the suite ever gets slow.
 
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
