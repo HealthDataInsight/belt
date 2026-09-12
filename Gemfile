@@ -18,7 +18,8 @@ gem "stimulus-rails"
 gem "dartsass-rails"
 
 # NHS Digital ETL mapping/transform engine [https://github.com/NHSDigital/ndr_import]
-gem "ndr_import"
+# 11.6.0+ includes the SevenZip extraction fix, so no local shim is needed.
+gem "ndr_import", "~> 11.6.0"
 
 # Health Data Insight's Rails design system engine (branded adapter for design_system)
 gem "design_system-hdi", github: "HealthDataInsight/design_system-hdi",
