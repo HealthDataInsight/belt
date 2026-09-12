@@ -20,7 +20,7 @@ gem "dartsass-rails"
 # NHS Digital ETL mapping/transform engine [https://github.com/NHSDigital/ndr_import]
 # Pinned to main (not rubygems) for the SevenZip extraction fix, unreleased as of 2026-09-02.
 # Switch back to a released gem version once it ships past 11.5.0.
-gem "ndr_import", github: "NHSDigital/ndr_import"
+gem "ndr_import", '~> 11.6.0'
 
 # Health Data Insight's Rails design system engine (branded adapter for design_system)
 gem "design_system-hdi", github: "HealthDataInsight/design_system-hdi",
