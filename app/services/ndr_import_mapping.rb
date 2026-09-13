@@ -28,6 +28,15 @@ class NdrImportMapping
     end
   end
 
+  # A loaded mapping can be a plain Hash, an Array wrapping one (ndr_import mapping files can
+  # define more than one table per file; this app only ever uses the first), or a real
+  # NdrImport::Table instance (when the YAML used a `!ruby/object:...` tag) -- reduce all three
+  # to the same plain "ndr_import shape" Hash the rest of the app deals in.
+  def self.normalize(loaded)
+    loaded = loaded.first if loaded.is_a?(Array)
+    loaded.is_a?(NdrImport::Table) ? hash_from_table(loaded) : loaded
+  end
+
   def self.to_form_hash(mapping)
     if mapping.is_a?(Hash) && mapping.key?("start_line_pattern")
       non_tabular_to_form(mapping)
