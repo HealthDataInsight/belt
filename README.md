@@ -24,14 +24,14 @@ command -- pass either `SECRET_KEY_BASE_DUMMY=1` (as above) or a real `RAILS_MAS
 
 ## SBOM
 
-`make sbom` generates a CycloneDX SBOM for the production image this repo
+`bin/sbom` generates a CycloneDX SBOM for the production image this repo
 builds (resolved from `docker-compose.yml` via `docker compose config`), and
-`make sbom-scan` adds a HIGH/CRITICAL CVE triage report. Both use
+`bin/sbom-scan` adds a HIGH/CRITICAL CVE triage report. Both use
 [Trivy](https://trivy.dev) run as a container, so no host install is needed.
 
 ```sh
-make sbom       # CycloneDX SBOM → sbom/ (gitignored)
-make sbom-scan  # HIGH/CRITICAL CVE report → sbom/ (report-only, never fails)
+bin/sbom       # CycloneDX SBOM → sbom/ (gitignored)
+bin/sbom-scan  # HIGH/CRITICAL CVE report → sbom/ (report-only, never fails)
 ```
 
 Output lands in the gitignored `sbom/` directory, plus an `*.digest.txt`

@@ -1,0 +1,27 @@
+# Shared setup for bin/sbom and bin/sbom-scan: not meant to be run directly.
+# Provides each_image, which builds (if needed), digest-pins, and yields every
+# image in docker-compose.yml to a callback as (image, digest, name).
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+SBOM_DIR="${SBOM_DIR:-sbom}"
+TRIVY_IMAGE="${TRIVY_IMAGE:-aquasec/trivy:latest}"
+mkdir -p "$SBOM_DIR"
+
+# design_system-hdi is a private repo; bundle install needs a token to fetch it
+# at build time -- reused from bin/conductor-run's `gh auth token` fallback.
+if [ -z "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
+  export GITHUB_TOKEN="$(gh auth token)"
+fi
+
+sock="$(docker context inspect -f '{{.Endpoints.docker.Host}}' | sed 's#^unix://##')"
+
+each_image() {
+  local callback="$1" image digest name
+  for image in $(docker compose config --images); do
+    docker image inspect "$image" >/dev/null 2>&1 || docker compose build
+    digest="$(docker inspect --format='{{if .RepoDigests}}{{index .RepoDigests 0}}{{else}}{{.Id}}{{end}}' "$image")"
+    name="$(echo "$image" | sed -E 's@[/:]@-@g')"
+    "$callback" "$image" "$digest" "$name"
+  done
+}

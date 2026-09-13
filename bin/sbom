@@ -4,35 +4,19 @@
 # bin/bundler-audit, which only covers Ruby gems: this also catches the base
 # Ruby image + apt packages (curl, libjemalloc2, sqlite3, ...).
 #
-# Builds the image if it's not already present locally. Building needs a
-# GITHUB_TOKEN (design_system-hdi is a private repo, see docker-compose.yml) -
-# reused from bin/conductor-run's `gh auth token` fallback.
-#
 # Pins to the image's sha256 digest (or local .Id if unpublished) in
 # sbom/*.digest.txt, since the image tag is mutable. Output lands in the
-# gitignored sbom/ directory.
-set -euo pipefail
-cd "$(dirname "$0")/.."
+# gitignored sbom/ directory. See bin/sbom-common for the shared setup.
+source "$(dirname "$0")/sbom-common"
 
-SBOM_DIR="${SBOM_DIR:-sbom}"
-TRIVY_IMAGE="${TRIVY_IMAGE:-aquasec/trivy:latest}"
-mkdir -p "$SBOM_DIR"
-
-if [ -z "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
-  export GITHUB_TOKEN="$(gh auth token)"
-fi
-
-sock="$(docker context inspect -f '{{.Endpoints.docker.Host}}' | sed 's#^unix://##')"
-
-for image in $(docker compose config --images); do
-  docker image inspect "$image" >/dev/null 2>&1 || docker compose build
-  digest="$(docker inspect --format='{{if .RepoDigests}}{{index .RepoDigests 0}}{{else}}{{.Id}}{{end}}' "$image")"
-  name="$(echo "$image" | sed -E 's@[/:]@-@g')"
-
+record() {
+  local image="$1" digest="$2" name="$3"
   echo "$image@$digest" > "$SBOM_DIR/$name.digest.txt"
   echo "Generating CycloneDX SBOM for $image ($digest)"
   docker run --rm -v "$sock:/var/run/docker.sock" -v "$PWD/$SBOM_DIR:/out" \
     "$TRIVY_IMAGE" image --quiet --format cyclonedx \
     --output "/out/$name.cdx.json" "$image"
   echo "Wrote $SBOM_DIR/$name.cdx.json (digest in $SBOM_DIR/$name.digest.txt)"
-done
+}
+
+each_image record
