@@ -1,0 +1,8 @@
+#!/bin/bash -e
+
+if [ "$#" -lt 3 ]; then
+  echo "Usage: bin/transform MAPPING SOURCE OUTPUT [DELIMITER]" >&2
+  exit 1
+fi
+
+MAPPING="$1" SOURCE="$2" OUTPUT="$3" DELIMITER="${4:-}" exec "$(dirname "$0")/rails" transform:run

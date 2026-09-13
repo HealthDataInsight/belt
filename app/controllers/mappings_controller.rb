@@ -1,6 +1,5 @@
 class MappingsController < ApplicationController
   EXAMPLES_DIR = Rails.root.join("examples")
-  DROPPED_FILES_SPACE = "dropped_files"
 
   # Every named cleaning strategy ndr_import's String#clean supports (ndr_support gem).
   CLEAN_METHODS = %w[
@@ -82,30 +81,8 @@ class MappingsController < ApplicationController
 
   private
 
-  # Runs the dropped archive through NdrImport::File::Registry -- the same Zip/SevenZip file
-  # handlers the real ndr_import pipeline uses -- rather than hand-rolling extraction: the whole
-  # point of this app is to demonstrate ndr_import's actual behaviour on real input. Registry.files
-  # auto-detects the format from the extension and extracts to a per-request directory under the
-  # "dropped_files" SafePath space (config/filesystem_paths.yml); NdrImport::File::Base requires
-  # every path it touches to be a real SafePath, hence building one for both the upload and the
-  # extraction destination.
-  #
-  # ponytail: picks the first extracted file; add an entry picker if users need to choose among
-  # several files in one archive. Password-protected archives aren't supported by the underlying
-  # handlers and will raise or return garbage -- surfaced to the user as an unpack error.
   def unpack_first_entry(file)
-    request_dir = SafePath.new(DROPPED_FILES_SPACE).join(SecureRandom.hex(8))
-    FileUtils.mkdir_p(SafeFile.safepath_to_string(request_dir))
-
-    input_path = request_dir.join(file.original_filename)
-    File.binwrite(SafeFile.safepath_to_string(input_path), file.read)
-
-    extracted = NdrImport::File::Registry.files(input_path, "unzip_path" => request_dir.join("unzipped")).first
-    raise "archive has no files in it" unless extracted
-
-    SafeFile.read(extracted)
-  ensure
-    FileUtils.remove_entry(SafeFile.safepath_to_string(request_dir), true) if request_dir
+    SourceUnpacker.unpack(file.original_filename, file.read)
   end
 
   def run_preview(source, mapping, delimiter)
@@ -138,7 +115,7 @@ class MappingsController < ApplicationController
   # load the real Regexp/Range/NdrImport::NonTabular::Table objects some of them contain --
   # YAML.safe_load rejects those by default.
   def load_mapping(example)
-    normalize_loaded_mapping(YAML.unsafe_load_file(EXAMPLES_DIR.join("#{example}.yml")))
+    NdrImportMapping.normalize(YAML.unsafe_load_file(EXAMPLES_DIR.join("#{example}.yml")))
   end
 
   # Parses YAML submitted from the YAML tab. Unlike the trusted example fixtures above, this is
@@ -159,22 +136,12 @@ class MappingsController < ApplicationController
         NdrImport::Table, NdrImport::FixedWidth::Table, NdrImport::NonTabular::Table
       ]
     )
-    normalized = normalize_loaded_mapping(parsed)
+    normalized = NdrImportMapping.normalize(parsed)
     return nil unless normalized.is_a?(Hash)
 
     normalized
   rescue Psych::Exception => e
     @yaml_error = "Invalid YAML: #{e.message}"
     nil
-  end
-
-  # A loaded/parsed mapping can be a plain Hash, an Array wrapping one (ndr_import mapping files
-  # can define more than one table per file; this app only ever uses the first), or a real
-  # NdrImport::Table instance (when the YAML used a `!ruby/object:...` tag) -- reduce all three
-  # to the same plain "ndr_import shape" Hash the rest of the app deals in, mirroring
-  # NdrImport::Table#encode_with (the gem's own instance -> Hash serialisation).
-  def normalize_loaded_mapping(loaded)
-    loaded = loaded.first if loaded.is_a?(Array)
-    loaded.is_a?(NdrImport::Table) ? NdrImportMapping.hash_from_table(loaded) : loaded
   end
 end
