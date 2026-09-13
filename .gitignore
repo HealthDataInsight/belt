@@ -36,3 +36,10 @@
 
 /app/assets/builds/*
 !/app/assets/builds/.keep
+
+# Generated SBOMs / CVE reports (output of bin/sbom / bin/sbom-scan).
+# Reproducible from the Dockerfile + recorded digest, so build artifacts, not
+# source — surfaced as CI artifacts instead. Keep the directory itself tracked
+# via .keep so it exists on a fresh clone.
+/sbom/*
+!/sbom/.keep

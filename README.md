@@ -20,3 +20,23 @@ docker run --rm -v /path/to/data:/data -e SECRET_KEY_BASE_DUMMY=1 \
 
 The image runs in `RAILS_ENV=production` by default, which requires a secret key even for this
 command -- pass either `SECRET_KEY_BASE_DUMMY=1` (as above) or a real `RAILS_MASTER_KEY`.
+
+## SBOM
+
+`make sbom` generates a CycloneDX SBOM for the production image this repo
+builds (resolved from `docker-compose.yml` via `docker compose config`), and
+`make sbom-scan` adds a HIGH/CRITICAL CVE triage report. Both use
+[Trivy](https://trivy.dev) run as a container, so no host install is needed.
+
+```sh
+make sbom       # CycloneDX SBOM → sbom/ (gitignored)
+make sbom-scan  # HIGH/CRITICAL CVE report → sbom/ (report-only, never fails)
+```
+
+Output lands in the gitignored `sbom/` directory, plus an `*.digest.txt`
+recording the exact `sha256:` image digest scanned — the tag is mutable, so
+the digest is what pins reproducibility.
+`.github/workflows/sbom.yml` regenerates these weekly (and on manual
+re-run) and uploads them as artifacts (90-day retention). See
+[SECURITY.md](SECURITY.md) for how this fits with `bin/bundler-audit` and
+`bin/brakeman`.
