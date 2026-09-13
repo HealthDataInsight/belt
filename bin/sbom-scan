@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Report-only CVE triage for the app image (Trivy). --exit-code 0 means
+# findings never fail the build: unlike bin/bundler-audit and bin/brakeman
+# (which gate bin/ci), this image is a moving target of base-OS packages we
+# haven't triaged yet, so start as visibility, not a gate. Wire into bin/ci
+# once findings are being reviewed and cleared regularly.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+SBOM_DIR="${SBOM_DIR:-sbom}"
+TRIVY_IMAGE="${TRIVY_IMAGE:-aquasec/trivy:latest}"
+mkdir -p "$SBOM_DIR"
+
+if [ -z "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
+  export GITHUB_TOKEN="$(gh auth token)"
+fi
+
+sock="$(docker context inspect -f '{{.Endpoints.docker.Host}}' | sed 's#^unix://##')"
+
+for image in $(docker compose config --images); do
+  docker image inspect "$image" >/dev/null 2>&1 || docker compose build
+  digest="$(docker inspect --format='{{if .RepoDigests}}{{index .RepoDigests 0}}{{else}}{{.Id}}{{end}}' "$image")"
+  name="$(echo "$image" | sed -E 's@[/:]@-@g')"
+
+  echo "Scanning $image ($digest) for HIGH/CRITICAL CVEs (report-only)"
+  docker run --rm -v "$sock:/var/run/docker.sock" -v "$PWD/$SBOM_DIR:/out" \
+    "$TRIVY_IMAGE" image --quiet --scanners vuln --exit-code 0 \
+    --severity HIGH,CRITICAL --format json \
+    --output "/out/$name.cve.json" "$image"
+  echo "Wrote $SBOM_DIR/$name.cve.json (report-only)"
+done
