@@ -1,7 +1,8 @@
 # ETL/ELT Mapper and Prototyper
 
-A browser-based tool for building and previewing [ndr_import](https://github.com/NHSDigital/ndr_import)
-mapping files against real source data, without needing a full ETL pipeline running.
+A tool for building [ndr_import](https://github.com/NHSDigital/ndr_import) mapping files against
+real source data: preview them interactively in the browser, or run a real transformation from the
+CLI as a step in an orchestration tool.
 
 ## Running a transform from the CLI
 
