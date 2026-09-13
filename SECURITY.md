@@ -8,7 +8,7 @@ that image: the Ruby base plus its apt layer (`curl`, `libjemalloc2`,
 `bin/bundler-audit` (Ruby gems) and `bin/brakeman` (app code) — neither looks
 at the OS packages the image ships with.
 
-- `make sbom` — CycloneDX SBOM for the exact image `docker compose` resolves,
+- `bin/sbom` — CycloneDX SBOM for the exact image `docker compose` resolves,
   written to the gitignored `sbom/` directory with the scanned `sha256:`
   digest recorded alongside (the tag is mutable; the digest pins
   reproducibility).
@@ -18,7 +18,7 @@ at the OS packages the image ships with.
 
 ## Vulnerability management
 
-- `make sbom-scan` — report-only CVE triage (Trivy). It never fails the
+- `bin/sbom-scan` — report-only CVE triage (Trivy). It never fails the
   build (`--exit-code 0`): findings haven't been triaged yet, so start as
   visibility, not a gate.
 - Unlike a vendor base image, this one is ours to patch: a HIGH/CRITICAL
@@ -28,16 +28,16 @@ at the OS packages the image ships with.
   **CVSS v3 ≥ 7.0 (or vendor high/critical)** with a fix available to be
   remediated within **14 days of the fix's release**.
 
-No VEX suppression is applied yet (`--vex` isn't wired into `make
-sbom-scan`) — add it if a scan turns up a class of findings that's reliably
-not applicable here, the same way the noise gets triaged in other HDI repos.
+No VEX suppression is applied yet (`--vex` isn't wired into `bin/sbom-scan`)
+— add it if a scan turns up a class of findings that's reliably not
+applicable here, the same way the noise gets triaged in other HDI repos.
 
 ### How this maps to the regimes
 
 | Requirement                                 | Evidence here                                 |
 |----------------------------------------------|-----------------------------------------------|
-| DSPT — maintained software/asset inventory  | `make sbom` CycloneDX output                  |
-| DSPT — vulnerability-management process     | `make sbom-scan` + weekly CI + this document  |
+| DSPT — maintained software/asset inventory  | `bin/sbom` CycloneDX output                   |
+| DSPT — vulnerability-management process     | `bin/sbom-scan` + weekly CI + this document   |
 | CE — 14-day patching of CVSS ≥ 7 with a fix | bump `RUBY_VERSION` / apt package and rebuild |
 
 ## Reporting a vulnerability
