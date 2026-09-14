@@ -1,6 +1,13 @@
-# Runs a real source file through a real ndr_import mapping file and writes the result as CSV --
+# Runs a real source file through a real ndr_import mapping file and streams the result as CSV --
 # the CLI equivalent of the browser preview, for calling this image as an orchestration step (e.g.
 # a Dagster shell/pipes op). See bin/transform for the plain-CLI wrapper around this task.
+#
+# Unlike the browser preview (MappingPreview, which slurps the whole source into a String for a
+# textarea), this reads SOURCE via NdrImport::File::Registry -- the same Zip/SevenZip/Excel/Word/
+# PDF/etc handlers the real ndr_import pipeline uses, auto-picked by file extension -- which hands
+# back a lazy row enumerator instead of an in-memory array. Table#transform is run over it twice
+# (once to collect the full column set, once to write rows), so at most one row is ever in memory
+# at a time, however large SOURCE is.
 namespace :transform do
   desc "Transform SOURCE through MAPPING and write CSV to OUTPUT (optional: DELIMITER)"
   task run: :environment do
@@ -11,14 +18,20 @@ namespace :transform do
     output_path = ENV.fetch("OUTPUT") { abort("OUTPUT=path/to/output.csv is required") }
 
     mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(mapping_path))
-    source = SourceUnpacker.read(source_path)
-    result = MappingPreview.call(source: source, mapping: mapping, delimiter: ENV["DELIMITER"])
-    abort(result.error) if result.error
+    table = NdrImportMapping.build_table(mapping)
 
-    csv = CSV.generate do |out|
-      out << result.columns
-      result.rows.each { |row| out << result.columns.map { |column| row.fields[column] } }
+    SourceUnpacker.each_real_path(source_path) do |real_path|
+      _tablename, rows, = NdrImport::File::Registry.tables(real_path, nil, "col_sep" => ENV["DELIMITER"].presence).first
+
+      columns = []
+      table.transform(rows) { |_klass, fields, _index| columns |= fields.except(:rawtext).keys }
+
+      CSV.open(output_path, "w") do |out|
+        out << columns
+        table.transform(rows) { |_klass, fields, _index| out << columns.map { |column| fields[column] } }
+      end
     end
-    File.write(output_path, csv)
+  rescue StandardError => e
+    abort(e.message)
   end
 end
