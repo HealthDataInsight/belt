@@ -30,7 +30,8 @@
       <div class="flex items-center gap-1.5 min-h-[57px] px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300" role="tablist">
         <button type="button" id="source_tab" class="yaml-form-tab hdi-tabs__tab--selected border-0 bg-transparent p-0 hover:underline cursor-pointer" role="tab"
                 aria-selected="true" aria-controls="source_panel"
-                data-tabs-target="tabButton" data-action="tabs#show">Source</button>
+                data-tabs-target="tabButton" data-action="tabs#show"
+                data-source-highlight-target="sourceTabButton">Source</button>
         <span aria-hidden="true" class="text-slate-400 dark:text-slate-600">|</span>
         <button type="button" id="captured_tab" class="yaml-form-tab border-0 bg-transparent p-0 hover:underline cursor-pointer" role="tab"
                 aria-selected="false" aria-controls="captured_panel"
@@ -71,6 +72,18 @@
           color: inherit;
         }
 
+        /* Disabled (tabular/fixed-width mappings, toggled by source_highlight_controller.js --
+           there's nothing for Captured to show for those). Plain :disabled/:hover overrides
+           rather than Tailwind's disabled: variant, for the same "not JIT-scanned" reason as
+           the literal colors below. */
+        #captured_tab:disabled {
+          opacity: 0.4;
+          cursor: not-allowed;
+        }
+        #captured_tab:disabled:hover {
+          text-decoration: none;
+        }
+
         /* Dim at rest (every captured instance, so overall pattern coverage is visible);
            full-strength once source-highlight-controller.js selects a column/instance.
            rgb(72 49 144) is --color-hdi-indigo (see design_system-hdi's hdi.scss) -- a literal
@@ -84,6 +97,27 @@
         #captured_pane mark.captured-mark--full {
           background-color: #facc15;
           color: #000;
+        }
+        /* The dim tint above reads fine on the light background, but a dark, 18%-opacity tint
+           over an already-dark background is nearly invisible -- swap in a lighter, more opaque
+           one once the OS is actually in dark mode. Same for the full-strength selection: black
+           text (fine on the light-mode yellow) needs to become white, which in turn needs a
+           darker background than that yellow to stay readable against it.
+
+           Both marks also need an explicit `color` here, not just a background swap: neither
+           rule sets one in light mode, relying on inheriting dark:text-slate-200 from the <pre>
+           above -- but a <mark>'s UA-default text color is a direct (not inherited) declaration
+           on the element itself, so it wins over that inherited value regardless of theme,
+           leaving dim marks stuck on the browser's own dark default text color. */
+        @media (prefers-color-scheme: dark) {
+          #captured_pane mark.captured-mark {
+            background-color: rgba(167, 139, 250, 0.35);
+            color: #fff;
+          }
+          #captured_pane mark.captured-mark--full {
+            background-color: #b45309;
+            color: #fff;
+          }
         }
       </style>
       <div class="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">

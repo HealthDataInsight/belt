@@ -7,7 +7,7 @@
 # for non-tabular mappings) or any column carries an "unpack_pattern".
 class MappingPreview
   Row = Struct.new(:index, :klass, :fields, keyword_init: true)
-  Result = Struct.new(:columns, :rows, :error, :highlights, keyword_init: true)
+  Result = Struct.new(:columns, :rows, :error, :highlights, :record_line_numbers, keyword_init: true)
   # A single character range within one source line that a non-tabular column's pattern
   # captured -- see config/initializers/ndr_import_capture_tracking.rb for how this is
   # recovered from the real ndr_import transformation, rather than reimplemented.
@@ -27,9 +27,10 @@ class MappingPreview
   def call
     rows = build_rows
     columns = rows.flat_map { |row| row.fields.keys }.uniq
-    Result.new(columns: columns, rows: rows, error: nil, highlights: @highlights || [])
+    Result.new(columns: columns, rows: rows, error: nil, highlights: @highlights || [],
+               record_line_numbers: @record_line_numbers || [])
   rescue StandardError => e
-    Result.new(columns: [], rows: [], error: e.message, highlights: [])
+    Result.new(columns: [], rows: [], error: e.message, highlights: [], record_line_numbers: [])
   end
 
   private
@@ -55,6 +56,10 @@ class MappingPreview
       Row.new(index: index, klass: klass, fields: fields.except(:rawtext))
     end
     @highlights = build_highlights(Thread.current[:ndr_import_capture_records], rows)
+    # Per source line, the line's position within its own record (nil outside any record) --
+    # what `non_tabular_cell.lines` in the mapping YAML actually indexes against, rather than
+    # the line's absolute position in the whole source (used for highlight placement).
+    @record_line_numbers = table.non_tabular_lines.map(&:record_line_number)
     rows
   ensure
     Thread.current[:ndr_import_capture_records] = nil

@@ -5,13 +5,37 @@ import { Controller } from "@hotwired/stimulus"
 // column; clicking a single cell narrows to just that row's instance(s) and scrolls the
 // Captured pane so it's visible. Clicking the same selection again clears it back to all-dim.
 // Running the mapping (submitting the form, whether via the Run button or auto-submit) switches
-// straight to the Captured tab, so fresh highlights are visible without an extra click.
+// straight to the Captured tab, so fresh highlights are visible without an extra click -- but
+// only for non-tabular mappings, the only kind the Captured pane has anything to show for.
+// Every path that can change the mapping type (Run, auto-submit from either the Form or YAML
+// pane) fires this same form "submit" event, so syncing the disabled state here -- rather than
+// on the mapping-type select's own "change" -- covers YAML edits too, where that select gets
+// silently resynced server-side with no "change" event of its own. connect() covers the one
+// case with no submit yet: the initial page load.
 export default class extends Controller {
-  static targets = ["mark", "capturedTabButton"]
+  static targets = ["mark", "capturedTabButton", "sourceTabButton", "mappingType"]
+
+  connect() {
+    this.syncCapturedTabDisabled()
+  }
 
   showCaptured() {
+    this.syncCapturedTabDisabled()
+    if (this.hasMappingTypeTarget && this.mappingTypeTarget.value !== "non_tabular") return
     if (this.hasCapturedTabButtonTarget && this.capturedTabButtonTarget.getAttribute("aria-selected") !== "true") {
       this.capturedTabButtonTarget.click()
+    }
+  }
+
+  syncCapturedTabDisabled() {
+    if (!this.hasCapturedTabButtonTarget || !this.hasMappingTypeTarget) return
+
+    const disabled = this.mappingTypeTarget.value !== "non_tabular"
+    this.capturedTabButtonTarget.disabled = disabled
+    this.capturedTabButtonTarget.setAttribute("aria-disabled", String(disabled))
+
+    if (disabled && this.hasSourceTabButtonTarget && this.capturedTabButtonTarget.getAttribute("aria-selected") === "true") {
+      this.sourceTabButtonTarget.click()
     }
   }
 
