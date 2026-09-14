@@ -1,22 +1,22 @@
 # ETL/ELT Mapper and Prototyper
 
 A tool for building [ndr_import](https://github.com/NHSDigital/ndr_import) mapping files against
-real source data: preview them interactively in the browser, or run a real transformation from the
+real source data: preview them interactively in the browser, or run a real import from the
 CLI as a step in an orchestration tool.
 
-## Running a transform from the CLI
+## Running an import from the CLI
 
 The same mapping engine the browser preview uses is also available as a plain CLI command, for
-running a real transformation as a step in an orchestration tool (Dagster, etc.):
+running a real import as a step in an orchestration tool (Dagster, etc.):
 
 ```
 docker build -t app --secret id=github_token,src=<(gh auth token) .
 
 docker run --rm -v /path/to/data:/data -e SECRET_KEY_BASE_DUMMY=1 \
-  app bin/transform /data/mapping.yml /data/source.csv /data/out.csv
+  app bin/import /data/mapping.yml /data/source.csv /data/out.csv
 ```
 
-`bin/transform MAPPING SOURCE OUTPUT [DELIMITER]` reads `SOURCE` (unpacking it first if it's a
+`bin/import MAPPING SOURCE OUTPUT [DELIMITER]` reads `SOURCE` (unpacking it first if it's a
 `.zip`/`.7z` archive), runs it through `MAPPING`, and streams the result as CSV to `OUTPUT`.
 `SOURCE`'s format is auto-detected from its extension via `NdrImport::File::Registry` -- CSV,
 delimited, fixed-width/non-tabular text, Excel, Word, PDF and more, whatever ndr_import itself

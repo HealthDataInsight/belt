@@ -1,5 +1,5 @@
 # Reads a source file as plain text, unpacking it first if it's a zip/7z archive. Shared by
-# MappingsController#unpack (a browser-dropped file, held only in memory) and the transform:run
+# MappingsController#unpack (a browser-dropped file, held only in memory) and the import:run
 # rake task (a real file already on disk).
 #
 # Runs archives through NdrImport::File::Registry -- the same Zip/SevenZip handlers the real

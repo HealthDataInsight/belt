@@ -20,7 +20,7 @@ class NdrImportMapping
   DEFAULT_HEADER_LINES = 1
 
   # Builds the real NdrImport::Table (or FixedWidth::Table/NonTabular::Table) a normalized
-  # mapping describes, so both MappingPreview (browser) and transform:run (CLI) run data
+  # mapping describes, so both MappingPreview (browser) and import:run (CLI) run data
   # through the exact same table -- told apart the same way .to_form_hash/.fixed_width? are.
   def self.build_table(mapping)
     columns = Array(mapping["columns"])
