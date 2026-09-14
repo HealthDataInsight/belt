@@ -186,6 +186,28 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal "BBB", line[highlight.start...highlight.finish]
   end
 
+  test "record_line_numbers resets per record, matching non_tabular_cell.lines, but highlights still target absolute source lines" do
+    mapping = {
+      "start_line_pattern" => /\A---\z/,
+      "end_in_a_record" => true,
+      "columns" => [
+        { "column" => "id", "non_tabular_cell" => { "lines" => 0, "capture" => /(\d+)/ }, "mappings" => [{ "field" => "id" }] }
+      ]
+    }
+    source = "---\n1\n---\n2\n"
+
+    result = MappingPreview.call(source: source, mapping: mapping)
+
+    assert_nil result.error
+    assert_equal %w[1 2], result.rows.map { |row| row.fields["id"] }
+    # Line 0 is the "---" separator, outside any record.
+    assert_nil result.record_line_numbers[0]
+    # Line 1 ("1") and line 3 ("2") are each the first line of their own record.
+    assert_equal 0, result.record_line_numbers[1]
+    assert_equal 0, result.record_line_numbers[3]
+    assert_equal [1, 3], result.highlights.map(&:line_number).sort
+  end
+
   test "composes offsets across a chained (array) capture back to the original line" do
     mapping = {
       "start_line_pattern" => /\A---\z/,

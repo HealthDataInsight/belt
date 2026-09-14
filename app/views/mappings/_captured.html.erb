@@ -5,9 +5,12 @@
     <p class="text-sm text-slate-500 dark:text-slate-400">Highlighting is only available for non-tabular mappings.</p>
   <% else %>
     <% highlights_by_line = @result.highlights.group_by(&:line_number) %>
+    <%# The gutter shows each line's position within its own record (what non_tabular_cell.lines
+        in the mapping actually indexes against, e.g. "0" for the first line of every record) --
+        not its absolute position in the whole source, which highlights are still placed by. %>
     <% @source.split("\n").each_with_index do |line, line_number| %>
       <div class="flex">
-        <span class="w-10 shrink-0 text-right pr-2 text-slate-400 dark:text-slate-600 select-none"><%= line_number %></span>
+        <span class="w-10 shrink-0 text-right pr-2 text-slate-400 dark:text-slate-600 select-none"><%= @result.record_line_numbers[line_number] %></span>
         <pre class="flex-1 m-0 whitespace-pre-wrap break-all text-slate-800 dark:text-slate-200"><%= highlighted_line(line, highlights_by_line[line_number] || []) %></pre>
       </div>
     <% end %>

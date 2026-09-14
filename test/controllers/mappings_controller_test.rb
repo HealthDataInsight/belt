@@ -117,7 +117,9 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     }, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
-    assert_match(/<span[^>]*>1<\/span>/, response.body)
+    # "42" is line 0 of its own record (non_tabular_cell.lines: 0), even though it's line 1 of
+    # the whole source -- the separator line above it (line 0) isn't part of any record.
+    assert_match(/<span[^>]*>0<\/span>/, response.body)
     assert_match(/<mark[^>]*class="captured-mark"[^>]*>42<\/mark>/, response.body)
   end
 
