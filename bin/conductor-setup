@@ -4,11 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ruby_version_pin="$(sed 's/^ruby-//' .ruby-version)"
-
 if command -v mise >/dev/null 2>&1; then
-  mise install "ruby@${ruby_version_pin}"
-  exec mise exec "ruby@${ruby_version_pin}" -- bin/setup --skip-server
+  mise install
+  exec mise exec -- bin/setup --skip-server
 else
   exec bin/setup --skip-server
 fi
