@@ -2,17 +2,9 @@ services:
   web:
     build:
       context: .
-      # design_system-hdi is a private repo; `bundle install` needs a token with read access to it.
-      # Run with: GITHUB_TOKEN=$(gh auth token) docker compose up --build
-      secrets:
-        - github_token
     environment:
       RAILS_ENV: development
       BINDING: 0.0.0.0
     ports:
       - "${PORT:-3000}:3000"
     command: ["./bin/rails", "server"]
-
-secrets:
-  github_token:
-    environment: GITHUB_TOKEN

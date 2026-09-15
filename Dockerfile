@@ -39,15 +39,7 @@ RUN apt-get update -qq && \
 COPY vendor/* ./vendor/
 COPY Gemfile Gemfile.lock ./
 
-# design_system-hdi is a private repo, so `bundle install`'s git fetch needs a GitHub token with
-# read access to it: `docker build --secret id=github_token,src=<(gh auth token) .` (or pass
-# GITHUB_TOKEN via docker-compose's build.secrets). The --mount is only present for this RUN step,
-# so the token itself is never written into an image layer.
-RUN --mount=type=secret,id=github_token \
-    git config --global credential.helper \
-      '!f() { echo "username=x-access-token"; echo "password=$(cat /run/secrets/github_token)"; }; f' && \
-    bundle install && \
-    git config --global --unset credential.helper && \
+RUN bundle install && \
     rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git && \
     # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
     bundle exec bootsnap precompile -j 1 --gemfile

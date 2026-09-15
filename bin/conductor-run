@@ -17,10 +17,6 @@ case "$mode" in
     fi
     ;;
   docker)
-    # design_system-hdi is a private repo; bundle install needs a token to fetch it at build time.
-    if [ -z "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
-      export GITHUB_TOKEN="$(gh auth token)"
-    fi
     exec docker compose up --build
     ;;
   *)
