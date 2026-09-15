@@ -10,7 +10,7 @@
     <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
       Record type
       <%= text_field_tag "mapping[klass]", mapping["klass"], placeholder: "Patient",
-            class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+            class: "hdi-input w-40! text-sm" %>
     </label>
   </div>
 
@@ -19,7 +19,7 @@
     <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
       Header rows
       <%= number_field_tag "mapping[header_lines]", mapping["header_lines"], min: 0,
-            class: "w-16 text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+            class: "hdi-input w-16! text-sm appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" %>
     </label>
     <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
       Delimiter
@@ -40,12 +40,12 @@
       <label class="flex flex-col gap-0.5">
         <span class="text-xs text-slate-500 dark:text-slate-400">Start line pattern (regex)</span>
         <%= text_field_tag "mapping[start_line_pattern]", mapping["start_line_pattern"], placeholder: "e.g. ^------$",
-              class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 font-mono" %>
+              class: "hdi-input text-sm font-mono" %>
       </label>
       <label class="flex flex-col gap-0.5">
         <span class="text-xs text-slate-500 dark:text-slate-400">End line pattern (regex, optional)</span>
         <%= text_field_tag "mapping[end_line_pattern]", mapping["end_line_pattern"],
-              class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 font-mono" %>
+              class: "hdi-input text-sm font-mono" %>
       </label>
     </div>
     <div class="flex flex-wrap items-center gap-4">

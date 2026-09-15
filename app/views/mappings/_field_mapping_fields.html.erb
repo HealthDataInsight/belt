@@ -3,7 +3,7 @@
     <div class="flex items-center gap-2">
       <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][field]",
             field_mapping["field"], placeholder: "field name, e.g. nhsnumber",
-            class: "flex-1 min-w-0 text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+            class: "hdi-input flex-1 min-w-0 text-sm" %>
       <%= select_tag "mapping[columns][#{column_index}][mappings][#{field_index}][clean]",
             options_for_select([["No cleaning", ""]] + MappingsController::CLEAN_METHODS.map { |m| [m, m] }, field_mapping["clean"]),
             class: "hdi-select text-sm" %>
@@ -18,7 +18,7 @@
           <span class="text-xs text-slate-500 dark:text-slate-400">Date format</span>
           <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][format]",
                 field_mapping["format"], placeholder: "dd/mm/yyyy",
-                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+                class: "hdi-input text-sm" %>
         </label>
         <label class="flex items-center gap-1.5 mt-5">
           <%= check_box_tag "mapping[columns][#{column_index}][mappings][#{field_index}][time]",
@@ -29,13 +29,13 @@
           <span class="text-xs text-slate-500 dark:text-slate-400">Match (regex, first capture group)</span>
           <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][match]",
                 field_mapping["match"], placeholder: "e.g. ^(\\d+)",
-                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+                class: "hdi-input text-sm" %>
         </label>
         <label class="flex flex-col gap-0.5">
           <span class="text-xs text-slate-500 dark:text-slate-400">Days after</span>
           <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][daysafter]",
                 field_mapping["daysafter"], placeholder: "e.g. 2012-05-16",
-                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+                class: "hdi-input text-sm" %>
         </label>
         <label class="flex items-center gap-1.5">
           <%= check_box_tag "mapping[columns][#{column_index}][mappings][#{field_index}][validates_presence]",
@@ -46,7 +46,7 @@
           <span class="text-xs text-slate-500 dark:text-slate-400">Replace values, one "from -&gt; to" per line</span>
           <%= text_area_tag "mapping[columns][#{column_index}][mappings][#{field_index}][map]",
                 map_to_text(field_mapping["map"]), rows: 2, placeholder: "M -> Male\nF -> Female",
-                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 font-mono" %>
+                class: "hdi-input text-sm font-mono" %>
         </label>
       </div>
 
@@ -58,7 +58,7 @@
           <span class="text-xs text-slate-500 dark:text-slate-400">Priority (lowest present value wins)</span>
           <%= number_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][priority]",
                 field_mapping["priority"], min: 0, placeholder: "e.g. 0",
-                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+                class: "hdi-input text-sm" %>
         </label>
         <div></div>
 
@@ -67,13 +67,13 @@
           <%= number_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][order]",
                 field_mapping["order"], min: 1, placeholder: "e.g. 1",
                 data: { field_mapping_target: "order", action: "input->field-mapping#toggleJoin" },
-                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+                class: "hdi-input text-sm" %>
         </label>
         <label class="flex flex-col gap-0.5" data-field-mapping-target="joinLabel">
           <span class="text-xs text-slate-500 dark:text-slate-400">Join separator</span>
           <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][join]",
                 field_mapping["join"], placeholder: "e.g. a space",
-                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+                class: "hdi-input text-sm" %>
         </label>
         <label class="flex items-center gap-1.5 col-span-2">
           <%= check_box_tag "mapping[columns][#{column_index}][mappings][#{field_index}][keep_blank_values]",
@@ -85,13 +85,13 @@
           <span class="text-xs text-slate-500 dark:text-slate-400">Zip order (position when pairing split lists)</span>
           <%= number_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][zip_order]",
                 field_mapping["zip_order"], min: 1, placeholder: "e.g. 1",
-                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+                class: "hdi-input text-sm" %>
         </label>
         <label class="flex flex-col gap-0.5">
           <span class="text-xs text-slate-500 dark:text-slate-400">Split each value on</span>
           <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][split_char]",
                 field_mapping["split_char"], placeholder: "e.g. ;",
-                class: "text-sm rounded-md border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" %>
+                class: "hdi-input text-sm" %>
         </label>
       </div>
     </details>

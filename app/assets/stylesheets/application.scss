@@ -1,1 +1,11 @@
 @use "design_system/hdi";
+
+// hdi-input/hdi-select size themselves from content (no fixed height, and width
+// resolves as a flex-item percentage), so the gem's focus style (border 2px -> 3px)
+// grows the box by 2px -- shifting the input up ~1px (height, centered) or its right
+// edge right ~2px (width, flex main-axis growth). Pin border-width so only color/
+// outline change on focus.
+.hdi-input:focus,
+.hdi-select:focus {
+  border-width: 2px;
+}
