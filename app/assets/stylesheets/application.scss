@@ -1,1 +1,8 @@
 @use "design_system/hdi";
+
+// hdi-input has no fixed height, so its focus state's thicker border (2px -> 3px)
+// grows the box by 2px total; centered in a flex row, that growth is symmetric and
+// nudges the input up by ~1px. Pin the border-width so only color/outline change.
+.hdi-input:focus {
+  border-width: 2px;
+}
