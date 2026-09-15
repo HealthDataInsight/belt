@@ -1,8 +1,8 @@
-# Runs a real source file through a real ndr_import mapping file and streams the result as CSV --
-# the CLI equivalent of the browser preview, for calling this image as an orchestration step (e.g.
-# a Dagster shell/pipes op). See bin/import for the plain-CLI wrapper around this task. Named
-# "import" rather than "transform" since a mapping can also just extract/reshape data, not always
-# transform it.
+# Runs a real source file through a real ndr_import mapping file and streams the result as CSV or
+# JSONL (based on OUTPUT's extension) -- the CLI equivalent of the browser preview, for calling this
+# image as an orchestration step (e.g. a Dagster shell/pipes op). See bin/import for the plain-CLI
+# wrapper around this task. Named "import" rather than "transform" since a mapping can also just
+# extract/reshape data, not always transform it.
 #
 # Unlike the browser preview (MappingPreview, which slurps the whole source into a String for a
 # textarea), this reads SOURCE via NdrImport::File::Registry -- the same Zip/SevenZip/Excel/Word/
@@ -11,9 +11,10 @@
 # (once to collect the full column set, once to write rows), so at most one row is ever in memory
 # at a time, however large SOURCE is.
 namespace :import do
-  desc "Run SOURCE through MAPPING and write CSV to OUTPUT (optional: DELIMITER)"
+  desc "Run SOURCE through MAPPING and write CSV/JSONL to OUTPUT (optional: DELIMITER)"
   task run: :environment do
     require "csv"
+    require "json"
 
     mapping_path = ENV.fetch("MAPPING") { abort("MAPPING=path/to/mapping.yml is required") }
     source_path = ENV.fetch("SOURCE") { abort("SOURCE=path/to/source_file is required") }
@@ -28,9 +29,19 @@ namespace :import do
       columns = []
       table.transform(rows) { |_klass, fields, _index| columns |= fields.except(:rawtext).keys }
 
-      CSV.open(output_path, "w") do |out|
-        out << columns
-        table.transform(rows) { |_klass, fields, _index| out << columns.map { |column| fields[column] } }
+      if File.extname(output_path).downcase == ".jsonl"
+        File.open(output_path, "w") do |out|
+          table.transform(rows) do |_klass, fields, _index|
+            out << "#{columns.index_with { |column| fields[column] }.to_json}\n"
+          end
+        end
+      else
+        warn("Unrecognised OUTPUT extension, defaulting to CSV") unless output_path.end_with?(".csv")
+
+        CSV.open(output_path, "w") do |out|
+          out << columns
+          table.transform(rows) { |_klass, fields, _index| out << columns.map { |column| fields[column] } }
+        end
       end
     end
   rescue StandardError => e

@@ -17,10 +17,11 @@ docker run --rm -v /path/to/data:/data -e SECRET_KEY_BASE_DUMMY=1 \
 ```
 
 `bin/import MAPPING SOURCE OUTPUT [DELIMITER]` reads `SOURCE` (unpacking it first if it's a
-`.zip`/`.7z` archive), runs it through `MAPPING`, and streams the result as CSV to `OUTPUT`.
-`SOURCE`'s format is auto-detected from its extension via `NdrImport::File::Registry` -- CSV,
-delimited, fixed-width/non-tabular text, Excel, Word, PDF and more, whatever ndr_import itself
-supports -- rather than assuming plain CSV/text.
+`.zip`/`.7z` archive), runs it through `MAPPING`, and streams the result to `OUTPUT` as CSV or
+JSONL, picked from `OUTPUT`'s extension (`.jsonl`, anything else defaults to CSV with a warning if
+unrecognised). `SOURCE`'s format is auto-detected from its extension via `NdrImport::File::Registry`
+-- CSV, delimited, fixed-width/non-tabular text, Excel, Word, PDF and more, whatever ndr_import
+itself supports -- rather than assuming plain CSV/text.
 
 The image runs in `RAILS_ENV=production` by default, which requires a secret key even for this
 command -- pass either `SECRET_KEY_BASE_DUMMY=1` (as above) or a real `RAILS_MASTER_KEY`.
