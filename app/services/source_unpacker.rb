@@ -1,12 +1,13 @@
 # Reads a source file as plain text, unpacking it first if it's a zip/7z archive. Shared by
-# MappingsController#unpack (a browser-dropped file, held only in memory) and the transform:run
-# rake task (a real file already on disk) -- both just need bytes + a filename in, plain text out.
+# MappingsController#unpack (a browser-dropped file, held only in memory) and the import:run
+# rake task (a real file already on disk).
 #
 # Runs archives through NdrImport::File::Registry -- the same Zip/SevenZip handlers the real
 # ndr_import pipeline uses -- rather than hand-rolling extraction. Registry.files auto-detects the
 # format from the extension and extracts to a per-call directory under the "dropped_files" SafePath
 # space (config/filesystem_paths.yml); NdrImport::File::Base requires every path it touches to be a
-# real SafePath, hence building one even for a file that's already sitting on disk.
+# real SafePath, hence copying a file already sitting on disk into that space rather than handing
+# Registry its original (unsandboxed) path directly.
 class SourceUnpacker
   SPACE = "dropped_files"
   ARCHIVE_EXTENSIONS = %w[.zip .7z].freeze
@@ -21,17 +22,42 @@ class SourceUnpacker
   end
 
   def self.unpack(filename, bytes)
+    scratch_dir do |dir|
+      input_path = dir.join(filename)
+      File.binwrite(SafeFile.safepath_to_string(input_path), bytes)
+
+      SafeFile.read(extract_first_file(input_path, dir))
+    end
+  end
+
+  # Resolves +path+, a real file already on disk, to a SafePath NdrImport::File::Registry can
+  # read (extracting it first if it's an archive), yielding that path for the duration of the
+  # block -- so a caller can stream rows from it before the scratch directory is cleaned up.
+  # Copies via IO.copy_stream rather than reading the file into memory, so this stays cheap even
+  # for a large SOURCE.
+  def self.each_real_path(path)
+    scratch_dir do |dir|
+      input_path = dir.join(File.basename(path))
+      IO.copy_stream(path.to_s, SafeFile.safepath_to_string(input_path))
+
+      archive = ARCHIVE_EXTENSIONS.include?(File.extname(path.to_s).downcase)
+      yield(archive ? extract_first_file(input_path, dir) : input_path)
+    end
+  end
+
+  def self.scratch_dir
     request_dir = SafePath.new(SPACE).join(SecureRandom.hex(8))
     FileUtils.mkdir_p(SafeFile.safepath_to_string(request_dir))
 
-    input_path = request_dir.join(filename)
-    File.binwrite(SafeFile.safepath_to_string(input_path), bytes)
+    yield request_dir
+  ensure
+    FileUtils.remove_entry(SafeFile.safepath_to_string(request_dir), true) if request_dir
+  end
 
+  def self.extract_first_file(input_path, request_dir)
     extracted = NdrImport::File::Registry.files(input_path, "unzip_path" => request_dir.join("unzipped")).first
     raise "archive has no files in it" unless extracted
 
-    SafeFile.read(extracted)
-  ensure
-    FileUtils.remove_entry(SafeFile.safepath_to_string(request_dir), true) if request_dir
+    extracted
   end
 end

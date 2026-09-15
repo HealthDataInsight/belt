@@ -13,9 +13,6 @@ class MappingPreview
   # recovered from the real ndr_import transformation, rather than reimplemented.
   Highlight = Struct.new(:row_index, :column, :line_number, :start, :finish, keyword_init: true)
 
-  DEFAULT_KLASS = "Record"
-  DEFAULT_HEADER_LINES = 1
-
   def self.call(...) = new(...).call
 
   def initialize(source:, mapping:, delimiter: ",")
@@ -84,38 +81,11 @@ class MappingPreview
   end
 
   def build_table
-    raise "Add at least one column with a field to map it to" if Array(@mapping["columns"]).blank?
-
-    if non_tabular?
-      NdrImport::NonTabular::Table.new(
-        "klass" => @mapping["klass"] || DEFAULT_KLASS,
-        "start_line_pattern" => @mapping["start_line_pattern"],
-        "end_line_pattern" => @mapping["end_line_pattern"],
-        "start_in_a_record" => @mapping["start_in_a_record"],
-        "end_in_a_record" => @mapping["end_in_a_record"],
-        "columns" => @mapping["columns"]
-      )
-    elsif fixed_width?
-      # No header_lines: consume_header_line assumes a pre-split column array, which a raw
-      # fixed-width line isn't -- every real fixed-width mapping in the wild uses header_lines: 0.
-      NdrImport::FixedWidth::Table.new(
-        "klass" => @mapping["klass"] || DEFAULT_KLASS,
-        "header_lines" => 0,
-        "footer_lines" => @mapping["footer_lines"] || 0,
-        "columns" => @mapping["columns"]
-      )
-    else
-      NdrImport::Table.new(
-        "klass" => @mapping["klass"] || DEFAULT_KLASS,
-        "header_lines" => @mapping["header_lines"] || DEFAULT_HEADER_LINES,
-        "footer_lines" => @mapping["footer_lines"] || 0,
-        "columns" => @mapping["columns"]
-      )
-    end
+    NdrImportMapping.build_table(@mapping)
   end
 
   def non_tabular?
-    @mapping.key?("start_line_pattern")
+    NdrImportMapping.non_tabular?(@mapping)
   end
 
   def fixed_width?

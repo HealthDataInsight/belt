@@ -16,6 +16,48 @@
 # form actually edited get overridden; the caller (MappingsController) supplies the baseline
 # by parsing whatever's still in the YAML tab, since both panes always submit together.
 class NdrImportMapping
+  DEFAULT_KLASS = "Record"
+  DEFAULT_HEADER_LINES = 1
+
+  # Builds the real NdrImport::Table (or FixedWidth::Table/NonTabular::Table) a normalized
+  # mapping describes, so both MappingPreview (browser) and import:run (CLI) run data
+  # through the exact same table -- told apart the same way .to_form_hash/.fixed_width? are.
+  def self.build_table(mapping)
+    columns = Array(mapping["columns"])
+    raise "Add at least one column with a field to map it to" if columns.blank?
+
+    if non_tabular?(mapping)
+      NdrImport::NonTabular::Table.new(
+        "klass" => mapping["klass"] || DEFAULT_KLASS,
+        "start_line_pattern" => mapping["start_line_pattern"],
+        "end_line_pattern" => mapping["end_line_pattern"],
+        "start_in_a_record" => mapping["start_in_a_record"],
+        "end_in_a_record" => mapping["end_in_a_record"],
+        "columns" => columns
+      )
+    elsif fixed_width?(mapping)
+      # No header_lines: consume_header_line assumes a pre-split column array, which a raw
+      # fixed-width line isn't -- every real fixed-width mapping in the wild uses header_lines: 0.
+      NdrImport::FixedWidth::Table.new(
+        "klass" => mapping["klass"] || DEFAULT_KLASS,
+        "header_lines" => 0,
+        "footer_lines" => mapping["footer_lines"] || 0,
+        "columns" => columns
+      )
+    else
+      NdrImport::Table.new(
+        "klass" => mapping["klass"] || DEFAULT_KLASS,
+        "header_lines" => mapping["header_lines"] || DEFAULT_HEADER_LINES,
+        "footer_lines" => mapping["footer_lines"] || 0,
+        "columns" => columns
+      )
+    end
+  end
+
+  def self.non_tabular?(mapping)
+    mapping.key?("start_line_pattern")
+  end
+
   def self.build(raw, baseline: {})
     baseline = baseline.is_a?(Hash) ? baseline.dup : {}
     mapping_type = fetch(raw, :mapping_type).to_s

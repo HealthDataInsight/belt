@@ -1,9 +1,9 @@
 require "test_helper"
 
-class TransformTaskTest < ActiveSupport::TestCase
+class ImportTaskTest < ActiveSupport::TestCase
   setup do
-    Rails.application.load_tasks unless Rake::Task.task_defined?("transform:run")
-    Rake::Task["transform:run"].reenable
+    Rails.application.load_tasks unless Rake::Task.task_defined?("import:run")
+    Rake::Task["import:run"].reenable
   end
 
   teardown do
@@ -12,7 +12,7 @@ class TransformTaskTest < ActiveSupport::TestCase
     ENV.delete("OUTPUT")
   end
 
-  test "transform:run writes the mapped source as CSV to OUTPUT" do
+  test "import:run writes the mapped source as CSV to OUTPUT" do
     mapping = {
       "klass" => "Patient", "header_lines" => 1,
       "columns" => [ { "column" => "Sex", "mappings" => [ { "field" => "sex", "map" => { "M" => "1", "F" => "2" } } ] } ]
@@ -31,7 +31,7 @@ class TransformTaskTest < ActiveSupport::TestCase
           ENV["SOURCE"] = source_file.path
           ENV["OUTPUT"] = output_file.path
 
-          Rake::Task["transform:run"].invoke
+          Rake::Task["import:run"].invoke
 
           assert_equal "sex\n2\n1\n", File.read(output_file.path)
         end
