@@ -11,5 +11,6 @@ Rails.application.routes.draw do
 
   root "mappings#show"
   post "preview", to: "mappings#preview"
-  post "unpack", to: "mappings#unpack"
+  post "source_upload", to: "mappings#source_upload"
+  post "source_sample", to: "mappings#source_sample"
 end

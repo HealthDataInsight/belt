@@ -126,7 +126,7 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
   test "dropping a zip file onto the source panel unpacks its first entry as plain text" do
     file = fixture_file_upload("source.zip", "application/zip")
 
-    post unpack_path, params: { file: file }
+    post source_upload_path, params: { file: file }
 
     assert_response :success
     assert_equal "A,B\n1,2\n", response.body
@@ -135,7 +135,7 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
   test "dropping a 7z file onto the source panel unpacks its first entry as plain text" do
     file = fixture_file_upload("source.7z", "application/x-7z-compressed")
 
-    post unpack_path, params: { file: file }
+    post source_upload_path, params: { file: file }
 
     assert_response :success
     assert_equal "A,B\n1,2\n", response.body
@@ -145,10 +145,49 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     file = fixture_file_upload("source.zip", "application/zip")
     File.write(file.path, "not a zip file")
 
-    post unpack_path, params: { file: file }
+    post source_upload_path, params: { file: file }
 
     assert_response :unprocessable_entity
-    assert_match "Couldn't unpack", response.body
+    assert_match "Couldn't read", response.body
+  end
+
+  test "dropping a file with non-UTF-8 bytes (e.g. Windows-1252) scrubs them instead of crashing" do
+    Tempfile.create([ "non_utf8", ".csv" ]) do |tmp|
+      tmp.binmode
+      tmp.write("H\n".b + "caf\xE9,1\n".b)
+      tmp.flush
+      file = Rack::Test::UploadedFile.new(tmp.path, "text/csv", original_filename: "non_utf8.csv")
+
+      post source_upload_path, params: { file: file }
+
+      assert_response :success
+      assert response.body.valid_encoding?
+      assert_equal "H\ncaf,1\n", response.body
+    end
+  end
+
+  test "a drop is sampled down to the top 50 rows by default" do
+    upload_big_source
+
+    assert_response :success
+    assert_equal "H\n" + (0..49).to_a.join("\n"), response.body
+  end
+
+  test "the row-limit dropdown re-samples the file cached by the last drop" do
+    upload_big_source
+    assert_response :success
+
+    post source_sample_path, params: { mode: "bottom-3" }
+
+    assert_response :success
+    assert_equal "H\n197\n198\n199", response.body
+  end
+
+  test "sampling before anything's been dropped returns nothing to sample" do
+    post source_sample_path, params: { mode: "top-3" }
+
+    assert_response :success
+    assert_equal "", response.body
   end
 
   test "a drop onto an empty mapping drafts one from the column data and resyncs both panes" do
@@ -191,5 +230,16 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "option[value=''][selected]", "New"
+  end
+
+  private
+
+  def upload_big_source
+    Tempfile.create([ "big_source", ".csv" ]) do |tmp|
+      tmp.write("H\n" + Array.new(200) { |i| i.to_s }.join("\n"))
+      tmp.flush
+      file = Rack::Test::UploadedFile.new(tmp.path, "text/csv", original_filename: "big.csv")
+      post source_upload_path, params: { file: file }
+    end
   end
 end
