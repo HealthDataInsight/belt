@@ -15,6 +15,7 @@ namespace :import do
   task run: :environment do
     require "csv"
     require "json"
+    require "ndr_import/universal_importer_helper"
 
     mapping_path = ENV.fetch("MAPPING") { abort("MAPPING=path/to/mapping.yml is required") }
     source_path = ENV.fetch("SOURCE") { abort("SOURCE=path/to/source_file is required") }
@@ -22,9 +23,14 @@ namespace :import do
 
     mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(mapping_path))
     table = NdrImportMapping.build_table(mapping)
+    # A mapping column of `:filename` is a virtual column (never present in the source file
+    # itself) -- filename_augmented_rows splices it into every row before Table#transform sees
+    # it, same as the real ndr_import pipeline does via NdrImport::UniversalImporterHelper.
+    filename_helper = Object.new.extend(NdrImport::UniversalImporterHelper)
 
     SourceUnpacker.each_real_path(source_path) do |real_path|
       _tablename, rows, = NdrImport::File::Registry.tables(real_path, nil, "col_sep" => ENV["DELIMITER"].presence).first
+      rows = filename_helper.filename_augmented_rows(table, rows, real_path)
 
       columns = []
       table.transform(rows) { |_klass, fields, _index| columns |= fields.except(:rawtext).keys }

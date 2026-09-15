@@ -67,6 +67,37 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test "import:run maps the virtual :filename column onto every row" do
+    mapping = {
+      "klass" => "Patient", "header_lines" => 1,
+      "columns" => [
+        { "column" => :filename, "mappings" => [ { "field" => "source_blob" } ] },
+        { "column" => "Sex", "mappings" => [ { "field" => "sex" } ] }
+      ]
+    }
+
+    Tempfile.create([ "mapping", ".yml" ]) do |mapping_file|
+      mapping_file.write(YAML.dump(mapping))
+      mapping_file.flush
+
+      Tempfile.create([ "source", ".csv" ]) do |source_file|
+        source_file.write("Sex\nF\nM\n")
+        source_file.flush
+
+        Tempfile.create([ "output", ".csv" ]) do |output_file|
+          ENV["MAPPING"] = mapping_file.path
+          ENV["SOURCE"] = source_file.path
+          ENV["OUTPUT"] = output_file.path
+
+          Rake::Task["import:run"].invoke
+
+          expected_filename = File.basename(source_file.path)
+          assert_equal "source_blob,sex\n#{expected_filename},F\n#{expected_filename},M\n", File.read(output_file.path)
+        end
+      end
+    end
+  end
+
   test "import:run warns and defaults to CSV for an unrecognised OUTPUT extension" do
     mapping = {
       "klass" => "Patient", "header_lines" => 1,
