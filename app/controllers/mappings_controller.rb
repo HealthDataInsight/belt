@@ -1,6 +1,10 @@
 class MappingsController < ApplicationController
   EXAMPLES_DIR = Rails.root.join("examples")
 
+  # The row-limit controls (next to the Source/Captured tabs) default to this -- matches their
+  # own HTML `selected` options, so a fresh drop and a manual reset-to-default agree.
+  DEFAULT_SAMPLE_MODE = "top-50"
+
   # Every named cleaning strategy ndr_import's String#clean supports (ndr_support gem).
   CLEAN_METHODS = %w[
     nhsnumber postcode get_postcode lpi gender sex sex_c name ethniccategory
@@ -68,21 +72,57 @@ class MappingsController < ApplicationController
     end
   end
 
-  # Dropped onto the source panel by the source-dropzone Stimulus controller. Plain text files
-  # are read client-side (see the controller); this only handles .zip/.7z, which the browser
-  # can't unpack itself. Renders the unpacked text directly (not a turbo-stream) -- the JS just
-  # drops it straight into the source textarea, same as any other edit.
-  def unpack
+  # Dropped onto the source panel by the source-dropzone Stimulus controller. Unpacks .zip/.7z
+  # archives server-side (the browser can't unzip on its own); either way, the full text is
+  # cached to a per-session tmp file (#source_cache_path) so later re-samples (#source_sample)
+  # never need to see the whole file again, and only a bounded initial sample is sent back --
+  # a raw 100MB drop landing whole in the textarea/DOM is what grinds the tab to a halt.
+  def source_upload
     file = params.require(:file)
-    render plain: unpack_first_entry(file)
+    text = archive?(file.original_filename) ? SourceUnpacker.unpack(file.original_filename, file.read) : file.read
+    # Dropped files arrive as raw (often ASCII-8BIT-tagged) bytes -- real-world exports are
+    # frequently Windows-1252/Latin-1, not UTF-8, and everything downstream (caching to a file,
+    # rendering as the response body, the source textarea itself) assumes valid UTF-8. Scrub
+    # rather than transcode from a guessed source encoding: simple, and only touches the rare
+    # non-ASCII byte that wouldn't round-trip anyway.
+    text = text.force_encoding(Encoding::UTF_8).scrub("")
+    cache_source(text)
+
+    render plain: SourceSampler.call(text: text, mode: DEFAULT_SAMPLE_MODE)
   rescue StandardError => e
-    render plain: "Couldn't unpack #{file&.original_filename}: #{e.message}", status: :unprocessable_entity
+    render plain: "Couldn't read #{file&.original_filename}: #{e.message}", status: :unprocessable_entity
+  end
+
+  # Re-samples the file most recently cached by #source_upload -- called whenever the row-limit
+  # dropdown next to the Source/Captured tabs changes.
+  def source_sample
+    render plain: SourceSampler.call(text: read_cached_source, mode: params[:mode])
   end
 
   private
 
-  def unpack_first_entry(file)
-    SourceUnpacker.unpack(file.original_filename, file.read)
+  def archive?(filename)
+    SourceUnpacker::ARCHIVE_EXTENSIONS.include?(File.extname(filename.to_s).downcase)
+  end
+
+  # ponytail: one cache file per session, overwritten on every new drop; nothing proactively
+  # deletes it (same as any other tmp file) -- fine for a local prototyping tool, add a sweep if
+  # this ever runs multi-tenant long-term.
+  def cache_source(text)
+    File.write(SafeFile.safepath_to_string(source_cache_path), text)
+  end
+
+  def read_cached_source
+    SafeFile.read(source_cache_path)
+  rescue Errno::ENOENT
+    ""
+  end
+
+  def source_cache_path
+    token = session[:source_token] ||= SecureRandom.hex(16)
+    path = SafePath.new(SourceUnpacker::SPACE).join("source_cache-#{token}.txt")
+    FileUtils.mkdir_p(File.dirname(SafeFile.safepath_to_string(path)))
+    path
   end
 
   def run_preview(source, mapping, delimiter)

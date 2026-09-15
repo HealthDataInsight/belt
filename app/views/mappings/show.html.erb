@@ -17,7 +17,8 @@
     <%= hidden_field_tag :example, @example %>
 
     <section class="w-1/2 flex flex-col min-h-0 border-r border-slate-300 dark:border-slate-700"
-              data-controller="tabs source-dropzone" data-source-dropzone-url-value="<%= unpack_path %>"
+              data-controller="tabs source-dropzone" data-source-dropzone-url-value="<%= source_upload_path %>"
+              data-source-dropzone-sample-url-value="<%= source_sample_path %>"
               data-action="dragover->source-dropzone#dragover dragleave->source-dropzone#dragleave drop->source-dropzone#drop">
       <%# Set to "1" for the one preview a file drop triggers, so the server proposes a first-draft
           mapping if there isn't one yet (MappingsController#preview / MappingDraft). %>
@@ -27,16 +28,44 @@
           with nothing but text in it. Mirrors the Form/YAML tabs opposite: same neutralized
           .yaml-form-tab look, same generic "tabs" controller, just no active-tab hidden field
           -- Captured is purely derived from the last result, never a second place to type. %>
-      <div class="flex items-center gap-1.5 min-h-[57px] px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300" role="tablist">
-        <button type="button" id="source_tab" class="yaml-form-tab hdi-tabs__tab--selected border-0 bg-transparent p-0 hover:underline cursor-pointer" role="tab"
-                aria-selected="true" aria-controls="source_panel"
-                data-tabs-target="tabButton" data-action="tabs#show"
-                data-source-highlight-target="sourceTabButton">Source</button>
-        <span aria-hidden="true" class="text-slate-400 dark:text-slate-600">|</span>
-        <button type="button" id="captured_tab" class="yaml-form-tab border-0 bg-transparent p-0 hover:underline cursor-pointer" role="tab"
-                aria-selected="false" aria-controls="captured_panel"
-                data-tabs-target="tabButton" data-action="tabs#show"
-                data-source-highlight-target="capturedTabButton">Captured</button>
+      <div class="flex items-center justify-between gap-1.5 min-h-[57px] px-3 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300">
+        <div class="flex items-center gap-1.5" role="tablist">
+          <button type="button" id="source_tab" class="yaml-form-tab hdi-tabs__tab--selected border-0 bg-transparent p-0 hover:underline cursor-pointer" role="tab"
+                  aria-selected="true" aria-controls="source_panel"
+                  data-tabs-target="tabButton" data-action="tabs#show"
+                  data-source-highlight-target="sourceTabButton">Source</button>
+          <span aria-hidden="true" class="text-slate-400 dark:text-slate-600">|</span>
+          <button type="button" id="captured_tab" class="yaml-form-tab border-0 bg-transparent p-0 hover:underline cursor-pointer" role="tab"
+                  aria-selected="false" aria-controls="captured_panel"
+                  data-tabs-target="tabButton" data-action="tabs#show"
+                  data-source-highlight-target="capturedTabButton">Captured</button>
+        </div>
+        <%# Large drops (e.g. a 100MB CSV) otherwise land whole in the textarea and get
+            re-POSTed on every debounced edit, and the Captured pane renders one DOM node per
+            source line -- both grind the browser to a halt. The dropped file is cached
+            server-side (MappingsController#source_upload/#source_sample) and only a sample of
+            it ever reaches the textarea. Both selects start disabled -- nothing's cached until a
+            file's been dropped, so there's nothing yet to re-sample (typed/pasted source is left
+            whole; it's the 100MB-file case this exists for). Their "selected" defaults (top/50)
+            match MappingsController::DEFAULT_SAMPLE_MODE, the sample a fresh drop starts at. %>
+        <div class="flex items-center gap-1.5">
+          <%# .hdi-select's own width is clamp(3rem, 20rem, 100%) with flex-shrink: 1 -- inside a
+              tight flex row that shrinks it well past legibility ("Bottom" clipping to "Bott...")
+              without a fixed width of its own to shrink from instead. %>
+          <select class="hdi-select text-sm" style="margin-top: 0; margin-bottom: 0; width: 6.5rem; flex-shrink: 0" disabled
+                  data-source-dropzone-target="sampleKind" data-action="change->source-dropzone#sample">
+            <option value="top" selected>Top</option>
+            <option value="bottom">Bottom</option>
+            <option value="random">Random</option>
+          </select>
+          <select class="hdi-select text-sm" style="margin-top: 0; margin-bottom: 0; width: 4.5rem; flex-shrink: 0" disabled
+                  data-source-dropzone-target="sampleCount" data-action="change->source-dropzone#sample">
+            <option value="10">10</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+          </select>
+          <span class="text-slate-500 dark:text-slate-400">rows</span>
+        </div>
       </div>
       <div id="source_panel" class="flex-1 min-h-0 flex flex-col" role="tabpanel" aria-labelledby="source_tab" data-tabs-target="tabPanel">
         <%= f.text_area :source, value: @source, spellcheck: false,
