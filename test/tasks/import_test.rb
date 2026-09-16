@@ -11,6 +11,8 @@ class ImportTaskTest < ActiveSupport::TestCase
     ENV.delete("MAPPING")
     ENV.delete("SOURCE")
     ENV.delete("OUTPUT")
+    ENV.delete("DAGSTER_PIPES_CONTEXT")
+    ENV.delete("DAGSTER_PIPES_MESSAGES")
   end
 
   test "import:run writes the mapped source as CSV to OUTPUT" do
@@ -98,6 +100,41 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test "import:run reports row_count to Dagster Pipes when launched under it" do
+    mapping = {
+      "klass" => "Patient", "header_lines" => 1,
+      "columns" => [ { "column" => "Sex", "mappings" => [ { "field" => "sex" } ] } ]
+    }
+
+    Tempfile.create([ "mapping", ".yml" ]) do |mapping_file|
+      mapping_file.write(YAML.dump(mapping))
+      mapping_file.flush
+
+      Tempfile.create([ "source", ".csv" ]) do |source_file|
+        source_file.write("Sex\nF\nM\n")
+        source_file.flush
+
+        Tempfile.create([ "output", ".csv" ]) do |output_file|
+          Tempfile.create([ "messages", ".jsonl" ]) do |messages_file|
+            ENV["MAPPING"] = mapping_file.path
+            ENV["SOURCE"] = source_file.path
+            ENV["OUTPUT"] = output_file.path
+            ENV["DAGSTER_PIPES_CONTEXT"] = encode_pipes_param({ "data" => { "asset_keys" => [ "landing/patients" ] } })
+            ENV["DAGSTER_PIPES_MESSAGES"] = encode_pipes_param({ "path" => messages_file.path })
+
+            Rake::Task["import:run"].invoke
+
+            methods = File.readlines(messages_file.path).map { |line| JSON.parse(line)["method"] }
+            assert_equal %w[opened report_asset_materialization closed], methods
+
+            materialization = JSON.parse(File.readlines(messages_file.path)[1])["params"]
+            assert_equal({ "type" => "__infer__", "raw_value" => 2 }, materialization["metadata"]["row_count"])
+          end
+        end
+      end
+    end
+  end
+
   test "import:run warns and defaults to CSV for an unrecognised OUTPUT extension" do
     mapping = {
       "klass" => "Patient", "header_lines" => 1,
@@ -123,5 +160,11 @@ class ImportTaskTest < ActiveSupport::TestCase
         end
       end
     end
+  end
+
+  private
+
+  def encode_pipes_param(value)
+    Base64.strict_encode64(Zlib::Deflate.deflate(value.to_json))
   end
 end
