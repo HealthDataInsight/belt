@@ -28,27 +28,37 @@ namespace :import do
     # it, same as the real ndr_import pipeline does via NdrImport::UniversalImporterHelper.
     filename_helper = Object.new.extend(NdrImport::UniversalImporterHelper)
 
-    SourceUnpacker.each_real_path(source_path) do |real_path|
-      _tablename, rows, = NdrImport::File::Registry.tables(real_path, nil, "col_sep" => ENV["DELIMITER"].presence).first
-      rows = filename_helper.filename_augmented_rows(table, rows, real_path)
+    DagsterPipes.run do |pipes|
+      row_count = 0
 
-      columns = []
-      table.transform(rows) { |_klass, fields, _index| columns |= fields.except(:rawtext).keys }
+      SourceUnpacker.each_real_path(source_path) do |real_path|
+        _tablename, rows, = NdrImport::File::Registry.tables(real_path, nil, "col_sep" => ENV["DELIMITER"].presence).first
+        rows = filename_helper.filename_augmented_rows(table, rows, real_path)
 
-      if File.extname(output_path).downcase == ".jsonl"
-        File.open(output_path, "w") do |out|
-          table.transform(rows) do |_klass, fields, _index|
-            out << "#{columns.index_with { |column| fields[column] }.to_json}\n"
+        columns = []
+        table.transform(rows) { |_klass, fields, _index| columns |= fields.except(:rawtext).keys }
+
+        if File.extname(output_path).downcase == ".jsonl"
+          File.open(output_path, "w") do |out|
+            table.transform(rows) do |_klass, fields, _index|
+              out << "#{columns.index_with { |column| fields[column] }.to_json}\n"
+              row_count += 1
+            end
+          end
+        else
+          warn("Unrecognised OUTPUT extension, defaulting to CSV") unless output_path.end_with?(".csv")
+
+          CSV.open(output_path, "w") do |out|
+            out << columns
+            table.transform(rows) do |_klass, fields, _index|
+              out << columns.map { |column| fields[column] }
+              row_count += 1
+            end
           end
         end
-      else
-        warn("Unrecognised OUTPUT extension, defaulting to CSV") unless output_path.end_with?(".csv")
-
-        CSV.open(output_path, "w") do |out|
-          out << columns
-          table.transform(rows) { |_klass, fields, _index| out << columns.map { |column| fields[column] } }
-        end
       end
+
+      pipes&.report_asset_materialization("row_count" => row_count)
     end
   rescue StandardError => e
     abort(e.message)
