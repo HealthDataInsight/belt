@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" role="img" aria-labelledby="belt-favicon-title">
+  <title id="belt-favicon-title">Belt</title>
+  <!-- At 16px: four 3px bands separated by three equal 1px gaps.
+       The square 15px mark leaves 1px at the right and bottom so its
+       straight edges stay on whole pixels rather than half-pixel offsets. -->
+  <path fill="#D52D75" d="M1.5 0H11.5A3.5 3.5 0 0 1 11.5 7H4.5A.5 .5 0 0 0 4.5 8H11.5A3.5 3.5 0 0 1 11.5 15H1.5A1.5 1.5 0 0 1 1.5 12H11.5A.5 .5 0 0 0 11.5 11H4.5A3.5 3.5 0 0 1 4.5 4H11.5A.5 .5 0 0 0 11.5 3H1.5A1.5 1.5 0 0 1 1.5 0Z"/>
+</svg>
