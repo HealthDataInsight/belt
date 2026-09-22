@@ -240,6 +240,7 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h1", "Mapping Prototyper"
     assert_select "summary", "Column extract options"
     assert_select "summary", "Field transform options"
+    assert_no_match "Required (must be present)", response.body
   end
 
   private

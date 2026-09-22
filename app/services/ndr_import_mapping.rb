@@ -283,7 +283,6 @@ class NdrImportMapping
       "clean" => fetch(field_mapping, :clean).presence&.to_sym,
       "match" => fetch(field_mapping, :match).presence,
       "daysafter" => fetch(field_mapping, :daysafter).presence,
-      "validates" => (truthy?(fetch(field_mapping, :validates_presence)) ? { "presence" => true } : nil),
       "priority" => fetch(field_mapping, :priority).presence&.to_i,
       "order" => order&.to_i,
       # Not blank?-guarded: a join separator can legitimately be a single space, which
@@ -304,7 +303,6 @@ class NdrImportMapping
       "clean" => field_mapping["clean"]&.to_s,
       "match" => field_mapping["match"],
       "daysafter" => field_mapping["daysafter"],
-      "validates_presence" => field_mapping.dig("validates", "presence") == true,
       "priority" => field_mapping["priority"],
       "order" => field_mapping["order"],
       "join" => field_mapping["join"],
