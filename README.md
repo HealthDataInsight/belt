@@ -8,7 +8,7 @@
 
 <p align="center">Extract. Load. Transform.</p>
 
-A tool for building [ndr_import](https://github.com/NHSDigital/ndr_import) mapping files against
+A tool by [HDI](https://healthdatainsight.org.uk) for building [ndr_import](https://github.com/NHSDigital/ndr_import) mapping files against
 real source data: preview them interactively in the browser, or run a real import from the
 CLI as a step in an orchestration tool.
 
