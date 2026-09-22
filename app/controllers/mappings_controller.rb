@@ -139,7 +139,7 @@ class MappingsController < ApplicationController
         :column, :standard_mapping, :do_not_capture, :decode_base64, :decode_word_doc,
         :non_tabular_lines_from, :non_tabular_lines_to, :non_tabular_capture, :unpack_pattern,
         mappings: [
-          :field, :clean, :format, :time, :match, :daysafter, :validates_presence, :priority, :map,
+          :field, :clean, :format, :time, :match, :daysafter, :priority, :map,
           :order, :join, :keep_blank_values, :zip_order, :split_char
         ]
       ]

@@ -12,7 +12,7 @@
     </div>
 
     <details class="mt-1">
-      <summary class="text-xs text-slate-500 dark:text-slate-400 cursor-pointer select-none">More field options</summary>
+      <summary class="text-xs text-slate-500 dark:text-slate-400 cursor-pointer select-none">Field transform options</summary>
       <div class="mt-2 grid grid-cols-2 gap-2">
         <label class="flex flex-col gap-0.5">
           <span class="text-xs text-slate-500 dark:text-slate-400">Date format</span>
@@ -36,11 +36,6 @@
           <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][daysafter]",
                 field_mapping["daysafter"], placeholder: "e.g. 2012-05-16",
                 class: "hdi-input text-sm" %>
-        </label>
-        <label class="flex items-center gap-1.5">
-          <%= check_box_tag "mapping[columns][#{column_index}][mappings][#{field_index}][validates_presence]",
-                "1", ActiveModel::Type::Boolean.new.cast(field_mapping["validates_presence"]) %>
-          <span class="text-xs text-slate-500 dark:text-slate-400">Required (must be present)</span>
         </label>
         <label class="flex flex-col gap-0.5 col-span-2">
           <span class="text-xs text-slate-500 dark:text-slate-400">Replace values, one "from -&gt; to" per line</span>

@@ -10,7 +10,7 @@ class NdrImportMappingTest < ActiveSupport::TestCase
         {
           "column" => "Sex", "decode_base64" => "1",
           "mappings" => [
-            { "field" => "sex", "clean" => "sex", "validates_presence" => "1", "map" => "M -> Male\nF -> Female" }
+            { "field" => "sex", "clean" => "sex", "map" => "M -> Male\nF -> Female" }
           ]
         }
       ]
@@ -24,7 +24,6 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     assert_equal [:base64], column["decode"]
     field = column["mappings"].first
     assert_equal :sex, field["clean"]
-    assert_equal({ "presence" => true }, field["validates"])
     assert_equal({ "M" => "Male", "F" => "Female" }, field["map"])
   end
 
@@ -36,7 +35,7 @@ class NdrImportMappingTest < ActiveSupport::TestCase
         {
           "column" => "Sex", "decode" => [:base64],
           "mappings" => [
-            { "field" => "sex", "clean" => :sex, "validates" => { "presence" => true }, "map" => { "M" => "Male" } }
+            { "field" => "sex", "clean" => :sex, "map" => { "M" => "Male" } }
           ]
         }
       ]
@@ -50,7 +49,6 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     refute column["decode_word_doc"]
     field = column["mappings"].first
     assert_equal "sex", field["clean"]
-    assert field["validates_presence"]
     assert_equal({ "M" => "Male" }, field["map"])
   end
 
