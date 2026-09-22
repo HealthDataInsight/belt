@@ -1,6 +1,14 @@
-# ETL/ELT Mapper and Prototyper
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/belt-wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="public/belt-wordmark.svg">
+    <img alt="belt" src="public/belt-wordmark.svg" width="298" height="80">
+  </picture>
+</h1>
 
-A tool for building [ndr_import](https://github.com/NHSDigital/ndr_import) mapping files against
+<p align="center">Extract. Load. Transform.</p>
+
+A tool by [HDI](https://healthdatainsight.org.uk) for building [ndr_import](https://github.com/NHSDigital/ndr_import) mapping files against
 real source data: preview them interactively in the browser, or run a real import from the
 CLI as a step in an orchestration tool.
 
@@ -9,7 +17,7 @@ CLI as a step in an orchestration tool.
 The same mapping engine the browser preview uses is also available as a plain CLI command, for
 running a real import as a step in an orchestration tool (Dagster, etc.):
 
-```
+```sh
 docker build -t app --secret id=github_token,src=<(gh auth token) .
 
 docker run --rm -v /path/to/data:/data -e SECRET_KEY_BASE_DUMMY=1 \
