@@ -1,12 +1,14 @@
-# belt
+<div align="center">
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="public/belt-wordmark-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="public/belt-wordmark.svg">
-  <img alt="belt" src="public/belt-wordmark.svg" width="596" height="160">
+  <img alt="belt" src="public/belt-wordmark.svg" width="298" height="80">
 </picture>
 
 Extract. Load. Transform
+
+</div>
 
 A tool for building [ndr_import](https://github.com/NHSDigital/ndr_import) mapping files against
 real source data: preview them interactively in the browser, or run a real import from the
