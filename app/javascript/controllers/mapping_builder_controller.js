@@ -1,4 +1,4 @@
-import { Controller } from "@hotwired/stimulus"
+import { Controller } from '@hotwired/stimulus'
 
 // Adds/removes column and field-mapping rows, cloning <template> markup rendered server-side
 // (so the row HTML has exactly one source of truth) and substituting fresh index placeholders.
@@ -8,67 +8,67 @@ import { Controller } from "@hotwired/stimulus"
 // Columns are paged one at a time: all of them stay in the DOM (so removed/hidden columns still
 // submit with the form, same as any other field), only visibility is toggled.
 export default class extends Controller {
-  static targets = ["columnsList", "columnTemplate", "fieldTemplate", "position"]
+  static targets = ['columnsList', 'columnTemplate', 'fieldTemplate', 'position']
   static values = { columnIndex: Number, fieldIndex: { type: Number, default: 1000 }, position: { type: Number, default: 0 } }
 
-  connect() {
+  connect () {
     this.render()
   }
 
-  addColumn() {
+  addColumn () {
     const index = this.columnIndexValue++
-    const html = this.columnTemplateTarget.innerHTML.replaceAll("__COLUMN__", index)
-    this.columnsListTarget.insertAdjacentHTML("beforeend", html)
+    const html = this.columnTemplateTarget.innerHTML.replaceAll('__COLUMN__', index)
+    this.columnsListTarget.insertAdjacentHTML('beforeend', html)
     this.positionValue = this.columns().length - 1
     this.render()
   }
 
-  addField(event) {
-    const columnEl = event.currentTarget.closest("[data-column-index]")
+  addField (event) {
+    const columnEl = event.currentTarget.closest('[data-column-index]')
     const index = this.fieldIndexValue++
     const html = this.fieldTemplateTarget.innerHTML
-      .replaceAll("__COLUMN__", columnEl.dataset.columnIndex)
-      .replaceAll("__FIELD__", index)
-    columnEl.querySelector("[data-fields-list]").insertAdjacentHTML("beforeend", html)
-    columnEl.querySelector("[data-fields-card]").classList.remove("hidden")
+      .replaceAll('__COLUMN__', columnEl.dataset.columnIndex)
+      .replaceAll('__FIELD__', index)
+    columnEl.querySelector('[data-fields-list]').insertAdjacentHTML('beforeend', html)
+    columnEl.querySelector('[data-fields-card]').classList.remove('hidden')
   }
 
-  removeColumn(event) {
-    event.currentTarget.closest("[data-column-index]").remove()
+  removeColumn (event) {
+    event.currentTarget.closest('[data-column-index]').remove()
     this.positionValue = Math.max(0, Math.min(this.positionValue, this.columns().length - 1))
     this.render()
     this.dispatchChange()
   }
 
-  removeField(event) {
-    const columnEl = event.currentTarget.closest("[data-column-index]")
-    event.currentTarget.closest("[data-field-index]").remove()
-    columnEl.querySelector("[data-fields-card]").classList.toggle("hidden", columnEl.querySelector("[data-fields-list]").children.length === 0)
+  removeField (event) {
+    const columnEl = event.currentTarget.closest('[data-column-index]')
+    event.currentTarget.closest('[data-field-index]').remove()
+    columnEl.querySelector('[data-fields-card]').classList.toggle('hidden', columnEl.querySelector('[data-fields-list]').children.length === 0)
     this.dispatchChange()
   }
 
-  previous() {
+  previous () {
     this.positionValue = Math.max(0, this.positionValue - 1)
     this.render()
   }
 
-  next() {
+  next () {
     this.positionValue = Math.min(this.columns().length - 1, this.positionValue + 1)
     this.render()
   }
 
-  render() {
+  render () {
     const columns = this.columns()
-    columns.forEach((column, i) => column.classList.toggle("hidden", i !== this.positionValue))
-    this.positionTarget.textContent = columns.length > 0 ? `Column ${this.positionValue + 1} of ${columns.length}` : "No columns yet"
+    columns.forEach((column, i) => column.classList.toggle('hidden', i !== this.positionValue))
+    this.positionTarget.textContent = columns.length > 0 ? `Column ${this.positionValue + 1} of ${columns.length}` : 'No columns yet'
   }
 
-  columns() {
+  columns () {
     return Array.from(this.columnsListTarget.children)
   }
 
   // Adding a blank row has nothing to preview yet; removing one does.
-  dispatchChange() {
-    this.element.dispatchEvent(new Event("input", { bubbles: true }))
+  dispatchChange () {
+    this.element.dispatchEvent(new Event('input', { bubbles: true }))
   }
 }

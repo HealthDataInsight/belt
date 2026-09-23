@@ -17,7 +17,8 @@ class SourceSampler
   def call
     return @text unless @match
 
-    kind, count = @match[1], @match[2].to_i
+    kind = @match[1]
+    count = @match[2].to_i
     # split drops a trailing empty string (Ruby, unlike JS, doesn't keep one from a trailing
     # separator) -- chomp first and reattach after, so a source ending in a newline still does.
     trailing_newline = @text.end_with?("\n")
@@ -25,12 +26,12 @@ class SourceSampler
 
     sample =
       case kind
-      when "top" then body.first(count)
-      when "bottom" then body.last(count)
+      when 'top' then body.first(count)
+      when 'bottom' then body.last(count)
       else random_sample(body, count)
       end
 
-    result = [ header, *sample ].join("\n")
+    result = [header, *sample].join("\n")
     trailing_newline ? "#{result}\n" : result
   end
 

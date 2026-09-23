@@ -11,15 +11,15 @@
 # (once to collect the full column set, once to write rows), so at most one row is ever in memory
 # at a time, however large SOURCE is.
 namespace :import do
-  desc "Run SOURCE through MAPPING and write CSV/JSONL to OUTPUT (optional: DELIMITER)"
+  desc 'Run SOURCE through MAPPING and write CSV/JSONL to OUTPUT (optional: DELIMITER)'
   task run: :environment do
-    require "csv"
-    require "json"
-    require "ndr_import/universal_importer_helper"
+    require 'csv'
+    require 'json'
+    require 'ndr_import/universal_importer_helper'
 
-    mapping_path = ENV.fetch("MAPPING") { abort("MAPPING=path/to/mapping.yml is required") }
-    source_path = ENV.fetch("SOURCE") { abort("SOURCE=path/to/source_file is required") }
-    output_path = ENV.fetch("OUTPUT") { abort("OUTPUT=path/to/output.csv is required") }
+    mapping_path = ENV.fetch('MAPPING') { abort('MAPPING=path/to/mapping.yml is required') }
+    source_path = ENV.fetch('SOURCE') { abort('SOURCE=path/to/source_file is required') }
+    output_path = ENV.fetch('OUTPUT') { abort('OUTPUT=path/to/output.csv is required') }
 
     mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(mapping_path))
     table = NdrImportMapping.build_table(mapping)
@@ -32,23 +32,24 @@ namespace :import do
       row_count = 0
 
       SourceUnpacker.each_real_path(source_path) do |real_path|
-        _tablename, rows, = NdrImport::File::Registry.tables(real_path, nil, "col_sep" => ENV["DELIMITER"].presence).first
+        _tablename, rows, = NdrImport::File::Registry.tables(real_path, nil,
+                                                             'col_sep' => ENV['DELIMITER'].presence).first
         rows = filename_helper.filename_augmented_rows(table, rows, real_path)
 
         columns = []
         table.transform(rows) { |_klass, fields, _index| columns |= fields.except(:rawtext).keys }
 
-        if File.extname(output_path).downcase == ".jsonl"
-          File.open(output_path, "w") do |out|
+        if File.extname(output_path).downcase == '.jsonl'
+          File.open(output_path, 'w') do |out|
             table.transform(rows) do |_klass, fields, _index|
               out << "#{columns.index_with { |column| fields[column] }.to_json}\n"
               row_count += 1
             end
           end
         else
-          warn("Unrecognised OUTPUT extension, defaulting to CSV") unless output_path.end_with?(".csv")
+          warn('Unrecognised OUTPUT extension, defaulting to CSV') unless output_path.end_with?('.csv')
 
-          CSV.open(output_path, "w") do |out|
+          CSV.open(output_path, 'w') do |out|
             out << columns
             table.transform(rows) do |_klass, fields, _index|
               out << columns.map { |column| fields[column] }
@@ -58,7 +59,7 @@ namespace :import do
         end
       end
 
-      pipes&.report_asset_materialization("row_count" => row_count)
+      pipes&.report_asset_materialization('row_count' => row_count)
     end
   rescue StandardError => e
     abort(e.message)

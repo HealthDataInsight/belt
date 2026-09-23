@@ -13,8 +13,8 @@
 # match offsets, then verifies the resulting substring against the gem's real return value
 # before recording it -- any mismatch means the offset is dropped rather than risking a wrong
 # highlight.
-Rails.application.config.to_prepare do
-  module NdrImportCaptureRangeTracking
+module NdrImportCaptureTracking
+  module RangeTracking
     attr_accessor :capture_ranges
 
     def initialize(*)
@@ -23,7 +23,7 @@ Rails.application.config.to_prepare do
     end
   end
 
-  module NdrImportCaptureOffsetTracking
+  module OffsetTracking
     def capture_value(line)
       value = super
       record_capture_range(line, value) if value
@@ -38,16 +38,14 @@ Rails.application.config.to_prepare do
     # exact same text, so whichever occurrence Ruby's regex engine picks is what gets recorded.
     def record_capture_range(line, value)
       text = line.to_s
-      current = text
-      absolute_start = 0
+      patterns = [ @cell_mapping["capture"] ].flatten
+      absolute_start, current = patterns.reduce([ 0, text ]) do |(offset, remaining), pattern|
+        matchdata = remaining.match(pattern)
+        break unless matchdata
 
-      [@cell_mapping['capture']].flatten.each do |pattern|
-        matchdata = current.match(pattern)
-        return unless matchdata
-
-        absolute_start += matchdata.begin(1)
-        current = matchdata[1]
+        [ offset + matchdata.begin(1), matchdata[1] ]
       end
+      return unless absolute_start
 
       leading_whitespace = current.length - current.lstrip.length
       start = absolute_start + leading_whitespace
@@ -58,15 +56,17 @@ Rails.application.config.to_prepare do
     end
   end
 
-  module NdrImportCaptureRecordTracking
+  module RecordTracking
     def tabulate(mappings)
       result = super
       Thread.current[:ndr_import_capture_records]&.push(self)
       result
     end
   end
+end
 
-  NdrImport::NonTabular::Line.prepend(NdrImportCaptureRangeTracking)
-  NdrImport::NonTabular::ColumnMapping.prepend(NdrImportCaptureOffsetTracking)
-  NdrImport::NonTabular::Record.prepend(NdrImportCaptureRecordTracking)
+Rails.application.config.to_prepare do
+  NdrImport::NonTabular::Line.prepend(NdrImportCaptureTracking::RangeTracking)
+  NdrImport::NonTabular::ColumnMapping.prepend(NdrImportCaptureTracking::OffsetTracking)
+  NdrImport::NonTabular::Record.prepend(NdrImportCaptureTracking::RecordTracking)
 end

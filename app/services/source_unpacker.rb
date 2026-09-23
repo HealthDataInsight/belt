@@ -9,7 +9,7 @@
 # real SafePath, hence copying a file already sitting on disk into that space rather than handing
 # Registry its original (unsandboxed) path directly.
 class SourceUnpacker
-  SPACE = "dropped_files"
+  SPACE = 'dropped_files'.freeze
   ARCHIVE_EXTENSIONS = %w[.zip .7z].freeze
 
   # ponytail: picks the first extracted file; add an entry picker if users need to choose among
@@ -55,8 +55,8 @@ class SourceUnpacker
   end
 
   def self.extract_first_file(input_path, request_dir)
-    extracted = NdrImport::File::Registry.files(input_path, "unzip_path" => request_dir.join("unzipped")).first
-    raise "archive has no files in it" unless extracted
+    extracted = NdrImport::File::Registry.files(input_path, 'unzip_path' => request_dir.join('unzipped')).first
+    raise 'archive has no files in it' unless extracted
 
     extracted
   end

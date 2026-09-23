@@ -1,21 +1,22 @@
-require "test_helper"
+require 'test_helper'
 
 class MappingsControllerTest < ActionDispatch::IntegrationTest
-  TURBO_STREAM_HEADERS = { "Accept" => "text/vnd.turbo-stream.html" }.freeze
+  TURBO_STREAM_HEADERS = { 'Accept' => 'text/vnd.turbo-stream.html' }.freeze
+  TABULAR_FORM_PARAMS = {
+    active_tab: 'form', source: "A\n1\n",
+    mapping: { klass: 'Patient', columns: { '0' => { column: 'A', mappings: { '0' => { field: 'a' } } } } }
+  }.freeze
 
-  test "a form-tab request resyncs the yaml pane, and leaves the form fields alone" do
-    post preview_path, params: {
-      active_tab: "form", source: "A\n1\n",
-      mapping: { klass: "Patient", columns: { "0" => { column: "A", mappings: { "0" => { field: "a" } } } } }
-    }, headers: TURBO_STREAM_HEADERS
+  test 'a form-tab request resyncs the yaml pane, and leaves the form fields alone' do
+    post preview_path, params: TABULAR_FORM_PARAMS, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
     assert_match(/<turbo-stream action="update" target="mapping_yaml_pane">/, response.body)
     assert_no_match(/<turbo-stream action="replace" target="mapping_fields">/, response.body)
-    assert_match "klass: Patient", response.body
+    assert_match 'klass: Patient', response.body
   end
 
-  test "a yaml-tab request with valid tabular YAML replaces the form fields, and leaves the yaml pane alone" do
+  test 'a yaml-tab request with valid tabular YAML replaces the form fields, and leaves the yaml pane alone' do
     yaml = <<~YAML
       klass: Foo
       columns:
@@ -24,7 +25,7 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
         - field: a
     YAML
 
-    post preview_path, params: { active_tab: "yaml", source: "A\n1\n", mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
+    post preview_path, params: { active_tab: 'yaml', source: "A\n1\n", mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
     assert_match(/<turbo-stream action="replace" target="mapping_fields">/, response.body)
@@ -44,7 +45,7 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
         - field: id
     YAML
 
-    post preview_path, params: { active_tab: "yaml", source: "---\n1\n", mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
+    post preview_path, params: { active_tab: 'yaml', source: "---\n1\n", mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
     assert_match(/<option selected="selected" value="non_tabular">/, response.body)
@@ -61,57 +62,54 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
         - field: code
     YAML
 
-    post preview_path, params: { active_tab: "yaml", source: "RGT01\n", mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
+    post preview_path, params: { active_tab: 'yaml', source: "RGT01\n", mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
     assert_match(/<option selected="selected" value="fixed_width">/, response.body)
     assert_match 'value="a5"', response.body
   end
 
-  test "a form-tab fixed-width preview unpacks each raw line at its column widths" do
+  test 'a form-tab fixed-width preview unpacks each raw line at its column widths' do
     post preview_path, params: {
-      active_tab: "form", source: "RGT01Mouse     \n",
+      active_tab: 'form', source: "RGT01Mouse     \n",
       mapping: {
-        mapping_type: "fixed_width", klass: "Patient",
+        mapping_type: 'fixed_width', klass: 'Patient',
         columns: {
-          "0" => { column: "code", unpack_pattern: "a5", mappings: { "0" => { field: "code" } } },
-          "1" => { column: "name", unpack_pattern: "a10", mappings: { "0" => { field: "name" } } }
+          '0' => { column: 'code', unpack_pattern: 'a5', mappings: { '0' => { field: 'code' } } },
+          '1' => { column: 'name', unpack_pattern: 'a10', mappings: { '0' => { field: 'name' } } }
         }
       }
     }, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
-    assert_match "RGT01", response.body
-    assert_match "Mouse", response.body
+    assert_match 'RGT01', response.body
+    assert_match 'Mouse', response.body
   end
 
-  test "a yaml-tab request with invalid YAML surfaces an error instead of crashing" do
-    post preview_path, params: { active_tab: "yaml", source: "A\n1\n", mapping_yaml: "not: valid: yaml: [" },
-                        headers: TURBO_STREAM_HEADERS
+  test 'a yaml-tab request with invalid YAML surfaces an error instead of crashing' do
+    post preview_path, params: { active_tab: 'yaml', source: "A\n1\n", mapping_yaml: 'not: valid: yaml: [' },
+                       headers: TURBO_STREAM_HEADERS
 
     assert_response :success
-    assert_match "Invalid YAML", response.body
+    assert_match 'Invalid YAML', response.body
   end
 
   test "a tabular preview's captured pane says highlighting isn't available, with no marks" do
-    post preview_path, params: {
-      active_tab: "form", source: "A\n1\n",
-      mapping: { klass: "Patient", columns: { "0" => { column: "A", mappings: { "0" => { field: "a" } } } } }
-    }, headers: TURBO_STREAM_HEADERS
+    post preview_path, params: TABULAR_FORM_PARAMS, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
-    assert_match "Highlighting is only available for non-tabular mappings.", response.body
-    assert_no_match "captured-mark", response.body
+    assert_match 'Highlighting is only available for non-tabular mappings.', response.body
+    assert_no_match 'captured-mark', response.body
   end
 
   test "a non-tabular preview's captured pane shows line numbers and dim-highlights every capture" do
     post preview_path, params: {
-      active_tab: "form", source: "---\n42\n",
+      active_tab: 'form', source: "---\n42\n",
       mapping: {
-        mapping_type: "non_tabular", start_line_pattern: "\\A---\\z", end_in_a_record: "1",
+        mapping_type: 'non_tabular', start_line_pattern: '\\A---\\z', end_in_a_record: '1',
         columns: {
-          "0" => { column: "id", non_tabular_lines_from: "0", non_tabular_capture: "(\\d+)",
-                    mappings: { "0" => { field: "id" } } }
+          '0' => { column: 'id', non_tabular_lines_from: '0', non_tabular_capture: '(\\d+)',
+                   mappings: { '0' => { field: 'id' } } }
         }
       }
     }, headers: TURBO_STREAM_HEADERS
@@ -119,12 +117,12 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     # "42" is line 0 of its own record (non_tabular_cell.lines: 0), even though it's line 1 of
     # the whole source -- the separator line above it (line 0) isn't part of any record.
-    assert_match(/<span[^>]*>0<\/span>/, response.body)
-    assert_match(/<mark[^>]*class="captured-mark"[^>]*>42<\/mark>/, response.body)
+    assert_match(%r{<span[^>]*>0</span>}, response.body)
+    assert_match(%r{<mark[^>]*class="captured-mark"[^>]*>42</mark>}, response.body)
   end
 
-  test "dropping a zip file onto the source panel unpacks its first entry as plain text" do
-    file = fixture_file_upload("source.zip", "application/zip")
+  test 'dropping a zip file onto the source panel unpacks its first entry as plain text' do
+    file = fixture_file_upload('source.zip', 'application/zip')
 
     post source_upload_path, params: { file: file }
 
@@ -132,8 +130,8 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "A,B\n1,2\n", response.body
   end
 
-  test "dropping a 7z file onto the source panel unpacks its first entry as plain text" do
-    file = fixture_file_upload("source.7z", "application/x-7z-compressed")
+  test 'dropping a 7z file onto the source panel unpacks its first entry as plain text' do
+    file = fixture_file_upload('source.7z', 'application/x-7z-compressed')
 
     post source_upload_path, params: { file: file }
 
@@ -141,9 +139,9 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "A,B\n1,2\n", response.body
   end
 
-  test "dropping a corrupt zip file surfaces an unpack error instead of crashing" do
-    file = fixture_file_upload("source.zip", "application/zip")
-    File.write(file.path, "not a zip file")
+  test 'dropping a corrupt zip file surfaces an unpack error instead of crashing' do
+    file = fixture_file_upload('source.zip', 'application/zip')
+    File.write(file.path, 'not a zip file')
 
     post source_upload_path, params: { file: file }
 
@@ -151,12 +149,12 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match "Couldn't read", response.body
   end
 
-  test "dropping a file with non-UTF-8 bytes (e.g. Windows-1252) scrubs them instead of crashing" do
-    Tempfile.create([ "non_utf8", ".csv" ]) do |tmp|
+  test 'dropping a file with non-UTF-8 bytes (e.g. Windows-1252) scrubs them instead of crashing' do
+    Tempfile.create(['non_utf8', '.csv']) do |tmp|
       tmp.binmode
       tmp.write("H\n".b + "caf\xE9,1\n".b)
       tmp.flush
-      file = Rack::Test::UploadedFile.new(tmp.path, "text/csv", original_filename: "non_utf8.csv")
+      file = Rack::Test::UploadedFile.new(tmp.path, 'text/csv', original_filename: 'non_utf8.csv')
 
       post source_upload_path, params: { file: file }
 
@@ -166,90 +164,90 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a drop is sampled down to the top 50 rows by default" do
+  test 'a drop is sampled down to the top 50 rows by default' do
     upload_big_source
 
     assert_response :success
-    assert_equal "H\n" + (0..49).to_a.join("\n"), response.body
+    assert_equal "H\n#{(0..49).to_a.join("\n")}", response.body
   end
 
-  test "the row-limit dropdown re-samples the file cached by the last drop" do
+  test 'the row-limit dropdown re-samples the file cached by the last drop' do
     upload_big_source
     assert_response :success
 
-    post source_sample_path, params: { mode: "bottom-3" }
+    post source_sample_path, params: { mode: 'bottom-3' }
 
     assert_response :success
     assert_equal "H\n197\n198\n199", response.body
   end
 
   test "sampling before anything's been dropped returns nothing to sample" do
-    post source_sample_path, params: { mode: "top-3" }
+    post source_sample_path, params: { mode: 'top-3' }
 
     assert_response :success
-    assert_equal "", response.body
+    assert_equal '', response.body
   end
 
-  test "a drop onto an empty mapping drafts one from the column data and resyncs both panes" do
+  test 'a drop onto an empty mapping drafts one from the column data and resyncs both panes' do
     post preview_path, params: {
-      active_tab: "form", draft_mapping: "1", source: "NHS Number,Surname\n111 111 1111,Doe\n",
+      active_tab: 'form', draft_mapping: '1', source: "NHS Number,Surname\n111 111 1111,Doe\n",
       mapping_yaml: "columns: []\n"
     }, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
     assert_match(/<turbo-stream action="replace" target="mapping_fields">/, response.body)
     assert_match(/<turbo-stream action="update" target="mapping_yaml_pane">/, response.body)
-    assert_match "standard_mapping: nhsnumber", response.body
+    assert_match 'standard_mapping: nhsnumber', response.body
     assert_match 'value="Surname"', response.body
-    assert_match "1111111111", response.body
+    assert_match '1111111111', response.body
   end
 
-  test "a drop onto an existing mapping leaves it alone" do
+  test 'a drop onto an existing mapping leaves it alone' do
     post preview_path, params: {
-      active_tab: "form", draft_mapping: "1", source: "NHS Number,Surname\n111 111 1111,Doe\n",
-      mapping: { columns: { "0" => { column: "NHS Number", mappings: { "0" => { field: "id" } } } } }
+      active_tab: 'form', draft_mapping: '1', source: "NHS Number,Surname\n111 111 1111,Doe\n",
+      mapping: { columns: { '0' => { column: 'NHS Number', mappings: { '0' => { field: 'id' } } } } }
     }, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
     assert_no_match(/<turbo-stream action="replace" target="mapping_fields">/, response.body)
-    assert_no_match "standard_mapping: nhsnumber", response.body
+    assert_no_match 'standard_mapping: nhsnumber', response.body
   end
 
-  test "selecting New in the examples dropdown loads a blank canvas" do
-    get root_path, params: { example: "" }
+  test 'selecting New in the examples dropdown loads a blank canvas' do
+    get root_path, params: { example: '' }
 
     assert_response :success
-    assert_select "option[value=''][selected]", "New"
-    assert_select "textarea#source" do |textareas|
-      assert_equal "", textareas.first.text.strip
+    assert_select "option[value=''][selected]", 'New'
+    assert_select 'textarea#source' do |textareas|
+      assert_equal '', textareas.first.text.strip
     end
   end
 
-  test "New is the default on first load, with no example param" do
+  test 'New is the default on first load, with no example param' do
     get root_path
 
     assert_response :success
-    assert_select "option[value=''][selected]", "New"
+    assert_select "option[value=''][selected]", 'New'
   end
 
-  test "the mapping UI distinguishes extraction from transformation" do
-    get root_path, params: { example: "01_simple.csv" }
+  test 'the mapping UI distinguishes extraction from transformation' do
+    get root_path, params: { example: '01_simple.csv' }
 
     assert_response :success
-    assert_select "title", "belt"
-    assert_select "h1 img[alt=?]", "belt"
-    assert_select "summary", "Column extract options"
-    assert_select "summary", "Field transform options"
-    assert_no_match "Required (must be present)", response.body
+    assert_select 'title', 'belt'
+    assert_select 'h1 img[alt=?]', 'belt'
+    assert_select 'summary', 'Column extract options'
+    assert_select 'summary', 'Field transform options'
+    assert_no_match 'Required (must be present)', response.body
   end
 
   private
 
   def upload_big_source
-    Tempfile.create([ "big_source", ".csv" ]) do |tmp|
-      tmp.write("H\n" + Array.new(200) { |i| i.to_s }.join("\n"))
+    Tempfile.create(['big_source', '.csv']) do |tmp|
+      tmp.write("H\n#{Array.new(200, &:to_s).join("\n")}")
       tmp.flush
-      file = Rack::Test::UploadedFile.new(tmp.path, "text/csv", original_filename: "big.csv")
+      file = Rack::Test::UploadedFile.new(tmp.path, 'text/csv', original_filename: 'big.csv')
       post source_upload_path, params: { file: file }
     end
   end

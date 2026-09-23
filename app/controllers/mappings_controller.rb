@@ -1,9 +1,11 @@
+# The mapping editor: shows a source/mapping pair, re-runs the preview as either pane changes, and
+# accepts dropped source files.
 class MappingsController < ApplicationController
-  EXAMPLES_DIR = Rails.root.join("examples")
+  EXAMPLES_DIR = Rails.root.join('examples')
 
   # The row-limit controls (next to the Source/Captured tabs) default to this -- matches their
   # own HTML `selected` options, so a fresh drop and a manual reset-to-default agree.
-  DEFAULT_SAMPLE_MODE = "top-50"
+  DEFAULT_SAMPLE_MODE = 'top-50'.freeze
 
   # Every named cleaning strategy ndr_import's String#clean supports (ndr_support gem).
   CLEAN_METHODS = %w[
@@ -12,9 +14,24 @@ class MappingsController < ApplicationController
     tnmcategory strip upcase itself log10
   ].freeze
 
+  # The form fields #mapping_params accepts. `columns` and `mappings` arrive as index-keyed hashes
+  # ({ "0" => {...} }), which `expect` only accepts through its double-bracket array-of-hashes form.
+  MAPPING_PARAMS = [
+    :mapping_type, :klass, :header_lines,
+    :start_line_pattern, :end_line_pattern, :start_in_a_record, :end_in_a_record,
+    { columns: [[
+      :column, :standard_mapping, :do_not_capture, :decode_base64, :decode_word_doc,
+      :non_tabular_lines_from, :non_tabular_lines_to, :non_tabular_capture, :unpack_pattern,
+      { mappings: [%i[
+        field clean format time match daysafter priority map
+        order join keep_blank_values zip_order split_char
+      ]] }
+    ]] }
+  ].freeze
+
   def show
     @examples = example_names
-    @example = params[:example].presence_in(@examples)
+    @example = params.fetch(:example, nil).presence_in(@examples)
     if @example
       @source = File.read(EXAMPLES_DIR.join("#{@example}.txt"))
       # Show the file's own bytes verbatim -- e.g. non-tabular examples are shipped as a real,
@@ -25,50 +42,28 @@ class MappingsController < ApplicationController
       @mapping_yaml = File.read(EXAMPLES_DIR.join("#{@example}.yml"))
       @mapping = NdrImportMapping.to_form_hash(load_mapping(@example))
     else
-      @source = ""
-      @mapping_yaml = YAML.dump("columns" => [])
-      @mapping = NdrImportMapping.to_form_hash("columns" => [])
+      @source = ''
+      @mapping_yaml = YAML.dump('columns' => [])
+      @mapping = NdrImportMapping.to_form_hash('columns' => [])
     end
-    @delimiter = ","
-    @active_tab = "form"
+    @delimiter = ','
+    @active_tab = 'form'
     @yaml_error = nil
     @result = nil
   end
 
   def preview
     @source = params[:source].to_s
-    @delimiter = params[:delimiter].presence || ","
-    @active_tab = params[:active_tab] == "yaml" ? "yaml" : "form"
-    @yaml_error = nil
-
-    # Both panes always submit together, so params[:mapping_yaml] is the mapping as it stood
-    # before this request -- the baseline NdrImportMapping.build patches form edits onto, so
-    # that whatever the form has no field for (object tags, canonical_name, a RegexpRange,
-    # regex flags, ...) survives a form-tab save untouched instead of being silently dropped.
-    baseline = parse_yaml_mapping(params[:mapping_yaml])
-    @yaml_error = nil if @active_tab == "form"
-
-    if @active_tab == "yaml" && baseline
-      @mapping = baseline
-      @mapping_yaml = params[:mapping_yaml].to_s
-    else
-      @mapping = NdrImportMapping.build(mapping_params, baseline: baseline || {})
-      @mapping_yaml = @active_tab == "yaml" ? params[:mapping_yaml].to_s : YAML.dump(@mapping)
-    end
-
-    # A file was just dropped onto an empty mapping (see source_dropzone_controller.js): propose a
-    # first draft from the column data. Both panes get resynced from it (preview.turbo_stream.erb).
-    if params[:draft_mapping].present? && Array(@mapping["columns"]).blank?
-      @drafted = (draft = MappingDraft.call(source: @source, delimiter: @delimiter)).present?
-      @mapping = draft if @drafted
-      @mapping_yaml = YAML.dump(@mapping) if @drafted
-    end
+    @delimiter = params[:delimiter].presence || ','
+    @active_tab = params[:active_tab] == 'yaml' ? 'yaml' : 'form'
+    assign_mapping
+    draft_mapping
 
     @result = run_preview(@source, @mapping, @delimiter)
 
     respond_to do |format|
       format.turbo_stream
-      format.html { render partial: "output" }
+      format.html { render partial: 'output' }
     end
   end
 
@@ -85,12 +80,12 @@ class MappingsController < ApplicationController
     # rendering as the response body, the source textarea itself) assumes valid UTF-8. Scrub
     # rather than transcode from a guessed source encoding: simple, and only touches the rare
     # non-ASCII byte that wouldn't round-trip anyway.
-    text = text.force_encoding(Encoding::UTF_8).scrub("")
+    text = text.force_encoding(Encoding::UTF_8).scrub('')
     cache_source(text)
 
     render plain: SourceSampler.call(text: text, mode: DEFAULT_SAMPLE_MODE)
   rescue StandardError => e
-    render plain: "Couldn't read #{file&.original_filename}: #{e.message}", status: :unprocessable_entity
+    render plain: "Couldn't read #{file&.original_filename}: #{e.message}", status: :unprocessable_content
   end
 
   # Re-samples the file most recently cached by #source_upload -- called whenever the row-limit
@@ -100,6 +95,34 @@ class MappingsController < ApplicationController
   end
 
   private
+
+  # Both panes always submit together, so params[:mapping_yaml] is the mapping as it stood
+  # before this request -- the baseline NdrImportMapping.build patches form edits onto, so
+  # that whatever the form has no field for (object tags, canonical_name, a RegexpRange,
+  # regex flags, ...) survives a form-tab save untouched instead of being silently dropped.
+  def assign_mapping
+    @yaml_error = nil
+    baseline = parse_yaml_mapping(params[:mapping_yaml])
+    @yaml_error = nil if @active_tab == 'form'
+
+    if @active_tab == 'yaml' && baseline
+      @mapping = baseline
+      @mapping_yaml = params[:mapping_yaml].to_s
+    else
+      @mapping = NdrImportMapping.build(mapping_params, baseline: baseline || {})
+      @mapping_yaml = @active_tab == 'yaml' ? params[:mapping_yaml].to_s : YAML.dump(@mapping)
+    end
+  end
+
+  # A file was just dropped onto an empty mapping (see source_dropzone_controller.js): propose a
+  # first draft from the column data. Both panes get resynced from it (preview.turbo_stream.erb).
+  def draft_mapping
+    return unless params[:draft_mapping].present? && Array(@mapping['columns']).blank?
+
+    @drafted = (draft = MappingDraft.call(source: @source, delimiter: @delimiter)).present?
+    @mapping = draft if @drafted
+    @mapping_yaml = YAML.dump(@mapping) if @drafted
+  end
 
   def archive?(filename)
     SourceUnpacker::ARCHIVE_EXTENSIONS.include?(File.extname(filename.to_s).downcase)
@@ -115,7 +138,7 @@ class MappingsController < ApplicationController
   def read_cached_source
     SafeFile.read(source_cache_path)
   rescue Errno::ENOENT
-    ""
+    ''
   end
 
   def source_cache_path
@@ -132,23 +155,12 @@ class MappingsController < ApplicationController
   def mapping_params
     return {} unless params[:mapping]
 
-    params.require(:mapping).permit(
-      :mapping_type, :klass, :header_lines,
-      :start_line_pattern, :end_line_pattern, :start_in_a_record, :end_in_a_record,
-      columns: [
-        :column, :standard_mapping, :do_not_capture, :decode_base64, :decode_word_doc,
-        :non_tabular_lines_from, :non_tabular_lines_to, :non_tabular_capture, :unpack_pattern,
-        mappings: [
-          :field, :clean, :format, :time, :match, :daysafter, :priority, :map,
-          :order, :join, :keep_blank_values, :zip_order, :split_char
-        ]
-      ]
-    )
+    params.expect(mapping: MAPPING_PARAMS)
   end
 
   # Example basename, e.g. "01_simple.csv" for "01_simple.csv.txt" + "01_simple.csv.yml".
   def example_names
-    Dir.glob(EXAMPLES_DIR.join("*.txt")).map { |path| File.basename(path, ".txt") }.sort
+    Dir.glob(EXAMPLES_DIR.join('*.txt')).map { |path| File.basename(path, '.txt') }.sort
   end
 
   # Example YAMLs are trusted fixtures shipped with the app, not user input, so it's fine to
