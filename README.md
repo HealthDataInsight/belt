@@ -39,12 +39,12 @@ itself supports -- rather than assuming plain CSV/text.
 The image runs in `RAILS_ENV=production` by default, which requires a secret key even for this
 command -- pass either `SECRET_KEY_BASE_DUMMY=1` (as above) or a real `RAILS_MASTER_KEY`.
 
-## SBOM
+## Software Bill of Materials (SBOM)
 
 `bin/sbom` generates a CycloneDX SBOM for the production image this repo
 builds (resolved from `docker-compose.yml` via `docker compose config`), and
 `bin/sbom-scan` adds a HIGH/CRITICAL CVE triage report. Both use
-[Trivy](https://trivy.dev) run as a container, so no host install is needed.
+[Trivy](https://trivy.dev) run as a container, so no local install is needed.
 
 ```sh
 bin/sbom       # CycloneDX SBOM → sbom/ (gitignored)
