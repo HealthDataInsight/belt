@@ -6,10 +6,13 @@ class ImportTaskTest < ActiveSupport::TestCase
     'columns' => [{ 'column' => 'Sex', 'mappings' => [{ 'field' => 'sex', 'map' => { 'M' => '1', 'F' => '2' } }] }]
   }.freeze
 
+  # Loads just this task, not Rails.application.load_tasks: a full `rails test` run has already loaded every
+  # .rake file once (for test:prepare), and loading the gems' task files again redefines their constants.
+  # The tests #execute the task rather than #invoke it, skipping its :environment prerequisite, since
+  # test_helper has already booted the app.
   setup do
     require 'rake'
-    Rails.application.load_tasks unless Rake::Task.task_defined?('import:run')
-    Rake::Task['import:run'].reenable
+    load Rails.root.join('lib/tasks/import.rake') unless Rake::Task.task_defined?('import:run')
   end
 
   teardown do
@@ -22,7 +25,7 @@ class ImportTaskTest < ActiveSupport::TestCase
 
   test 'import:run writes the mapped source as CSV to OUTPUT' do
     with_import_files(SEX_CODES_MAPPING, "Sex\nF\nM\n") do |output_path|
-      Rake::Task['import:run'].invoke
+      Rake::Task['import:run'].execute
 
       assert_equal "sex\n2\n1\n", File.read(output_path)
     end
@@ -30,7 +33,7 @@ class ImportTaskTest < ActiveSupport::TestCase
 
   test 'import:run writes the mapped source as JSONL to OUTPUT when it ends in .jsonl' do
     with_import_files(SEX_CODES_MAPPING, "Sex\nF\nM\n", '.jsonl') do |output_path|
-      Rake::Task['import:run'].invoke
+      Rake::Task['import:run'].execute
 
       assert_equal "{\"sex\":\"2\"}\n{\"sex\":\"1\"}\n", File.read(output_path)
     end
@@ -46,7 +49,7 @@ class ImportTaskTest < ActiveSupport::TestCase
     }
 
     with_import_files(mapping, "Sex\nF\nM\n") do |output_path, source_path|
-      Rake::Task['import:run'].invoke
+      Rake::Task['import:run'].execute
 
       expected_filename = File.basename(source_path)
       assert_equal "source_blob,sex\n#{expected_filename},F\n#{expected_filename},M\n", File.read(output_path)
@@ -64,7 +67,7 @@ class ImportTaskTest < ActiveSupport::TestCase
         ENV['DAGSTER_PIPES_CONTEXT'] = encode_pipes_param({ 'data' => { 'asset_keys' => ['landing/patients'] } })
         ENV['DAGSTER_PIPES_MESSAGES'] = encode_pipes_param({ 'path' => messages_file.path })
 
-        Rake::Task['import:run'].invoke
+        Rake::Task['import:run'].execute
 
         methods = File.readlines(messages_file.path).map { |line| JSON.parse(line)['method'] }
         assert_equal %w[opened report_asset_materialization closed], methods
@@ -82,7 +85,7 @@ class ImportTaskTest < ActiveSupport::TestCase
     }
 
     with_import_files(mapping, "Sex\nF\n", '.txt') do |output_path|
-      assert_output(nil, /Unrecognised OUTPUT extension/) { Rake::Task['import:run'].invoke }
+      assert_output(nil, /Unrecognised OUTPUT extension/) { Rake::Task['import:run'].execute }
 
       assert_equal "sex\nF\n", File.read(output_path)
     end
