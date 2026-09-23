@@ -1,4 +1,5 @@
---- !ruby/object:NdrImport::Table
+---
+!ruby/object:NdrImport::Table
 klass: Patient
 header_lines: 1
 columns:

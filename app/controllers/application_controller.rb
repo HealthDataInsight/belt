@@ -1,3 +1,4 @@
+# Base controller: renders every page with the HDI-branded design system.
 class ApplicationController < ActionController::Base
   include DesignSystem::Branded
 
@@ -10,6 +11,6 @@ class ApplicationController < ActionController::Base
   stale_when_importmap_changes
 
   def brand
-    "hdi"
+    'hdi'
   end
 end

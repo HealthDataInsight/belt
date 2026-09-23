@@ -1,16 +1,23 @@
-require "test_helper"
+require 'test_helper'
 
 class MappingPreviewTest < ActiveSupport::TestCase
   MAPPING = {
-    "klass" => "Patient",
-    "header_lines" => 1,
-    "columns" => [
-      { "column" => "NHS Number", "mappings" => [{ "field" => "nhsnumber", "clean" => :nhsnumber }] },
-      { "column" => "Date of Birth", "mappings" => [{ "field" => "date_of_birth", "format" => "dd/mm/yyyy" }] }
+    'klass' => 'Patient',
+    'header_lines' => 1,
+    'columns' => [
+      { 'column' => 'NHS Number', 'mappings' => [{ 'field' => 'nhsnumber', 'clean' => :nhsnumber }] },
+      { 'column' => 'Date of Birth', 'mappings' => [{ 'field' => 'date_of_birth', 'format' => 'dd/mm/yyyy' }] }
+    ]
+  }.freeze
+  NON_TABULAR_ID_MAPPING = {
+    'start_line_pattern' => /\A---\z/,
+    'end_in_a_record' => true,
+    'columns' => [
+      { 'column' => 'id', 'non_tabular_cell' => { 'lines' => 0, 'capture' => /(\d+)/ }, 'mappings' => [{ 'field' => 'id' }] }
     ]
   }.freeze
 
-  test "transforms rows according to the mapping" do
+  test 'transforms rows according to the mapping' do
     source = "NHS Number,Date of Birth\n123 456 7890,04/07/1985\n"
 
     result = MappingPreview.call(source: source, mapping: MAPPING)
@@ -18,188 +25,173 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_nil result.error
     assert_equal %w[nhsnumber date_of_birth], result.columns
     assert_equal 1, result.rows.size
-    assert_equal "Patient", result.rows.first.klass
-    assert_equal "1234567890", result.rows.first.fields["nhsnumber"]
-    assert_equal Date.new(1985, 7, 4), result.rows.first.fields["date_of_birth"].to_date
+    assert_equal 'Patient', result.rows.first.klass
+    assert_equal '1234567890', result.rows.first.fields['nhsnumber']
+    assert_equal Date.new(1985, 7, 4), result.rows.first.fields['date_of_birth'].to_date
   end
 
-  test "applies a map replacement hash" do
+  test 'applies a map replacement hash' do
     mapping = {
-      "columns" => [
-        { "column" => "Sex", "mappings" => [{ "field" => "sex", "map" => { "M" => "1", "F" => "2" } }] }
+      'columns' => [
+        { 'column' => 'Sex', 'mappings' => [{ 'field' => 'sex', 'map' => { 'M' => '1', 'F' => '2' } }] }
       ]
     }
 
-    result = MappingPreview.call(source: "Sex\nF\n", mapping: mapping, delimiter: ",")
+    result = MappingPreview.call(source: "Sex\nF\n", mapping: mapping, delimiter: ',')
 
     assert_nil result.error
-    assert_equal "2", result.rows.first.fields["sex"]
+    assert_equal '2', result.rows.first.fields['sex']
   end
 
-  test "priority picks the lowest-priority present value when two columns map to the same field" do
+  test 'priority picks the lowest-priority present value when two columns map to the same field' do
     mapping = {
-      "columns" => [
-        { "column" => "ClinicianName", "mappings" => [{ "field" => "consultantcode", "priority" => 1 }] },
-        { "column" => "ClinicianCode", "mappings" => [{ "field" => "consultantcode", "priority" => 0 }] }
+      'columns' => [
+        { 'column' => 'ClinicianName', 'mappings' => [{ 'field' => 'consultantcode', 'priority' => 1 }] },
+        { 'column' => 'ClinicianCode', 'mappings' => [{ 'field' => 'consultantcode', 'priority' => 0 }] }
       ]
     }
 
-    result = MappingPreview.call(source: "ClinicianName,ClinicianCode\nDr Smith,C123\n", mapping: mapping, delimiter: ",")
+    result = MappingPreview.call(source: "ClinicianName,ClinicianCode\nDr Smith,C123\n", mapping: mapping, delimiter: ',')
 
     assert_nil result.error
-    assert_equal "C123", result.rows.first.fields["consultantcode"]
+    assert_equal 'C123', result.rows.first.fields['consultantcode']
   end
 
-  test "joins two columns into one field with a space separator, skipping blanks by default" do
+  test 'joins two columns into one field with a space separator, skipping blanks by default' do
     mapping = {
-      "columns" => [
-        { "column" => "Forename1", "mappings" => [{ "field" => "forenames", "order" => 1, "join" => " " }] },
-        { "column" => "Forename2", "mappings" => [{ "field" => "forenames", "order" => 2, "join" => " " }] }
+      'columns' => [
+        { 'column' => 'Forename1', 'mappings' => [{ 'field' => 'forenames', 'order' => 1, 'join' => ' ' }] },
+        { 'column' => 'Forename2', 'mappings' => [{ 'field' => 'forenames', 'order' => 2, 'join' => ' ' }] }
       ]
     }
 
-    result = MappingPreview.call(source: "Forename1,Forename2\nJohn,James\nAnne,\n", mapping: mapping, delimiter: ",")
+    result = MappingPreview.call(source: "Forename1,Forename2\nJohn,James\nAnne,\n", mapping: mapping, delimiter: ',')
 
     assert_nil result.error
-    assert_equal "John James", result.rows[0].fields["forenames"]
-    assert_equal "Anne", result.rows[1].fields["forenames"], "blank middle name should be compacted out, not leave a trailing space"
+    assert_equal 'John James', result.rows[0].fields['forenames']
+    assert_equal 'Anne', result.rows[1].fields['forenames'], 'blank middle name should be compacted out, not leave a trailing space'
   end
 
-  test "compact: false keeps a blank column instead of compacting it out when joining" do
+  test 'compact: false keeps a blank column instead of compacting it out when joining' do
     mapping = {
-      "columns" => [
-        { "column" => "Forename1", "mappings" => [{ "field" => "forenames", "order" => 1, "join" => " ", "compact" => false }] },
-        { "column" => "Forename2", "mappings" => [{ "field" => "forenames", "order" => 2, "join" => " ", "compact" => false }] }
+      'columns' => [
+        { 'column' => 'Forename1', 'mappings' => [{ 'field' => 'forenames', 'order' => 1, 'join' => ' ', 'compact' => false }] },
+        { 'column' => 'Forename2', 'mappings' => [{ 'field' => 'forenames', 'order' => 2, 'join' => ' ', 'compact' => false }] }
       ]
     }
 
-    result = MappingPreview.call(source: "Forename1,Forename2\nAnne,\n", mapping: mapping, delimiter: ",")
+    result = MappingPreview.call(source: "Forename1,Forename2\nAnne,\n", mapping: mapping, delimiter: ',')
 
     assert_nil result.error
-    assert_equal "Anne ", result.rows.first.fields["forenames"]
+    assert_equal 'Anne ', result.rows.first.fields['forenames']
   end
 
-  test "zips two split lists from different columns into one field" do
+  test 'zips two split lists from different columns into one field' do
     mapping = {
-      "columns" => [
-        { "column" => "Codes", "mappings" => [{ "field" => "drugs", "zip_order" => 1, "split_char" => ";" }] },
-        { "column" => "Doses", "mappings" => [{ "field" => "drugs", "zip_order" => 2 }] }
+      'columns' => [
+        { 'column' => 'Codes', 'mappings' => [{ 'field' => 'drugs', 'zip_order' => 1, 'split_char' => ';' }] },
+        { 'column' => 'Doses', 'mappings' => [{ 'field' => 'drugs', 'zip_order' => 2 }] }
       ]
     }
 
-    result = MappingPreview.call(source: "Codes,Doses\nA10;B20,5mg;10mg\n", mapping: mapping, delimiter: ",")
+    result = MappingPreview.call(source: "Codes,Doses\nA10;B20,5mg;10mg\n", mapping: mapping, delimiter: ',')
 
     assert_nil result.error
-    assert_equal [%w[A10 5mg], %w[B20 10mg]], result.rows.first.fields["drugs"]
+    assert_equal [%w[A10 5mg], %w[B20 10mg]], result.rows.first.fields['drugs']
   end
 
-  test "decode base64 decodes the raw value before any field mapping sees it" do
+  test 'decode base64 decodes the raw value before any field mapping sees it' do
     mapping = {
-      "columns" => [
-        { "column" => "Blob", "decode" => [:base64], "mappings" => [{ "field" => "text" }] }
+      'columns' => [
+        { 'column' => 'Blob', 'decode' => [:base64], 'mappings' => [{ 'field' => 'text' }] }
       ]
     }
-    encoded = Base64.encode64("Hello NHS")
+    encoded = Base64.encode64('Hello NHS')
 
-    result = MappingPreview.call(source: "Blob\n#{encoded}", mapping: mapping, delimiter: ",")
+    result = MappingPreview.call(source: "Blob\n#{encoded}", mapping: mapping, delimiter: ',')
 
     assert_nil result.error
-    assert_equal "Hello NHS", result.rows.first.fields["text"]
+    assert_equal 'Hello NHS', result.rows.first.fields['text']
   end
 
-  test "do_not_capture skips a column entirely, even if it has field mappings" do
+  test 'do_not_capture skips a column entirely, even if it has field mappings' do
     mapping = {
-      "columns" => [
-        { "column" => "Secret", "do_not_capture" => true, "mappings" => [{ "field" => "secret" }] },
-        { "column" => "Name", "mappings" => [{ "field" => "name" }] }
+      'columns' => [
+        { 'column' => 'Secret', 'do_not_capture' => true, 'mappings' => [{ 'field' => 'secret' }] },
+        { 'column' => 'Name', 'mappings' => [{ 'field' => 'name' }] }
       ]
     }
 
-    result = MappingPreview.call(source: "Secret,Name\nshh,Jane\n", mapping: mapping, delimiter: ",")
+    result = MappingPreview.call(source: "Secret,Name\nshh,Jane\n", mapping: mapping, delimiter: ',')
 
     assert_nil result.error
     assert_equal %w[name], result.columns
-    assert_equal "Jane", result.rows.first.fields["name"]
+    assert_equal 'Jane', result.rows.first.fields['name']
   end
 
-  test "surfaces a header mismatch as an error instead of raising" do
+  test 'surfaces a header mismatch as an error instead of raising' do
     source = "WRONG,HEADER\n1,2\n"
 
     result = MappingPreview.call(source: source, mapping: MAPPING)
 
-    assert_includes result.error, "Header is not valid"
+    assert_includes result.error, 'Header is not valid'
     assert_empty result.rows
   end
 
-  test "surfaces a missing columns list as an error" do
-    result = MappingPreview.call(source: "a,b\n1,2\n", mapping: { "klass" => "Patient" })
+  test 'surfaces a missing columns list as an error' do
+    result = MappingPreview.call(source: "a,b\n1,2\n", mapping: { 'klass' => 'Patient' })
 
-    assert_includes result.error, "column"
+    assert_includes result.error, 'column'
   end
 
-  test "transforms a fixed-width mapping by unpacking each raw line at its column widths" do
+  test 'transforms a fixed-width mapping by unpacking each raw line at its column widths' do
     mapping = {
-      "klass" => "Patient",
-      "columns" => [
-        { "column" => "code", "unpack_pattern" => "a5", "mappings" => [{ "field" => "code" }] },
-        { "column" => "name", "unpack_pattern" => "a10", "mappings" => [{ "field" => "name" }] }
+      'klass' => 'Patient',
+      'columns' => [
+        { 'column' => 'code', 'unpack_pattern' => 'a5', 'mappings' => [{ 'field' => 'code' }] },
+        { 'column' => 'name', 'unpack_pattern' => 'a10', 'mappings' => [{ 'field' => 'name' }] }
       ]
     }
 
     result = MappingPreview.call(source: "RGT01Mouse     \n", mapping: mapping)
 
     assert_nil result.error
-    assert_equal "RGT01", result.rows.first.fields["code"]
-    assert_equal "Mouse", result.rows.first.fields["name"]
+    assert_equal 'RGT01', result.rows.first.fields['code']
+    assert_equal 'Mouse', result.rows.first.fields['name']
   end
 
-  test "transforms a non-tabular mapping using raw lines instead of CSV rows" do
-    mapping = {
-      "start_line_pattern" => /\A---\z/,
-      "end_in_a_record" => true,
-      "columns" => [
-        { "column" => "id", "non_tabular_cell" => { "lines" => 0, "capture" => /(\d+)/ }, "mappings" => [{ "field" => "id" }] }
-      ]
-    }
-
-    result = MappingPreview.call(source: "---\n42\n", mapping: mapping)
+  test 'transforms a non-tabular mapping using raw lines instead of CSV rows' do
+    result = MappingPreview.call(source: "---\n42\n", mapping: NON_TABULAR_ID_MAPPING)
 
     assert_nil result.error
-    assert_equal "42", result.rows.first.fields["id"]
+    assert_equal '42', result.rows.first.fields['id']
   end
 
-  test "highlights the exact occurrence a greedy pattern matches, not the first lookalike" do
+  test 'highlights the exact occurrence a greedy pattern matches, not the first lookalike' do
     mapping = {
-      "start_line_pattern" => /\A---\z/,
-      "end_in_a_record" => true,
-      "columns" => [
-        { "column" => "code", "non_tabular_cell" => { "lines" => 0, "capture" => /.*code:(\w+)/ },
-          "mappings" => [{ "field" => "code" }] }
+      'start_line_pattern' => /\A---\z/,
+      'end_in_a_record' => true,
+      'columns' => [
+        { 'column' => 'code', 'non_tabular_cell' => { 'lines' => 0, 'capture' => /.*code:(\w+)/ },
+          'mappings' => [{ 'field' => 'code' }] }
       ]
     }
-    line = " code:AAA junk code:BBB "
+    line = ' code:AAA junk code:BBB '
     result = MappingPreview.call(source: "---\n#{line}\n", mapping: mapping)
 
     assert_nil result.error
-    assert_equal "BBB", result.rows.first.fields["code"]
+    assert_equal 'BBB', result.rows.first.fields['code']
     highlight = result.highlights.sole
-    assert_equal "BBB", line[highlight.start...highlight.finish]
+    assert_equal 'BBB', line[highlight.start...highlight.finish]
   end
 
-  test "record_line_numbers resets per record, matching non_tabular_cell.lines, but highlights still target absolute source lines" do
-    mapping = {
-      "start_line_pattern" => /\A---\z/,
-      "end_in_a_record" => true,
-      "columns" => [
-        { "column" => "id", "non_tabular_cell" => { "lines" => 0, "capture" => /(\d+)/ }, "mappings" => [{ "field" => "id" }] }
-      ]
-    }
+  test 'record_line_numbers resets per record, matching non_tabular_cell.lines, but highlights still target absolute source lines' do
     source = "---\n1\n---\n2\n"
 
-    result = MappingPreview.call(source: source, mapping: mapping)
+    result = MappingPreview.call(source: source, mapping: NON_TABULAR_ID_MAPPING)
 
     assert_nil result.error
-    assert_equal %w[1 2], result.rows.map { |row| row.fields["id"] }
+    assert_equal(%w[1 2], result.rows.map { |row| row.fields['id'] })
     # Line 0 is the "---" separator, outside any record.
     assert_nil result.record_line_numbers[0]
     # Line 1 ("1") and line 3 ("2") are each the first line of their own record.
@@ -208,21 +200,21 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal [1, 3], result.highlights.map(&:line_number).sort
   end
 
-  test "composes offsets across a chained (array) capture back to the original line" do
+  test 'composes offsets across a chained (array) capture back to the original line' do
     mapping = {
-      "start_line_pattern" => /\A---\z/,
-      "end_in_a_record" => true,
-      "columns" => [
-        { "column" => "tag", "non_tabular_cell" => { "lines" => 0, "capture" => [/tag=(\S+)/, /^.(.*).$/] },
-          "mappings" => [{ "field" => "tag" }] }
+      'start_line_pattern' => /\A---\z/,
+      'end_in_a_record' => true,
+      'columns' => [
+        { 'column' => 'tag', 'non_tabular_cell' => { 'lines' => 0, 'capture' => [/tag=(\S+)/, /^.(.*).$/] },
+          'mappings' => [{ 'field' => 'tag' }] }
       ]
     }
-    line = "tag=[xyz]"
+    line = 'tag=[xyz]'
     result = MappingPreview.call(source: "---\n#{line}\n", mapping: mapping)
 
     assert_nil result.error
-    assert_equal "xyz", result.rows.first.fields["tag"]
+    assert_equal 'xyz', result.rows.first.fields['tag']
     highlight = result.highlights.sole
-    assert_equal "xyz", line[highlight.start...highlight.finish]
+    assert_equal 'xyz', line[highlight.start...highlight.finish]
   end
 end

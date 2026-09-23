@@ -1,3 +1,4 @@
+---
 darwin|linux:
   dropped_files:
     root: <%= Rails.root.join("tmp", "dropped_files") %>

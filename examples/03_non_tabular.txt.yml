@@ -1,5 +1,6 @@
---- !ruby/object:NdrImport::NonTabular::Table
-canonical_name: TODO
+---
+!ruby/object:NdrImport::NonTabular::Table
+canonical_name: pathology
 filename_pattern: !ruby/regexp /.*/i
 klass: PathologyRecord
 start_line_pattern: !ruby/regexp /\A(\|\.{10,})\z/

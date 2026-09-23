@@ -15,10 +15,10 @@ class MappingPreview
 
   def self.call(...) = new(...).call
 
-  def initialize(source:, mapping:, delimiter: ",")
+  def initialize(source:, mapping:, delimiter: ',')
     @source = source.to_s
     @mapping = mapping || {}
-    @delimiter = delimiter.presence || ","
+    @delimiter = delimiter.presence || ','
   end
 
   def call

@@ -1,4 +1,4 @@
-import { Controller } from "@hotwired/stimulus"
+import { Controller } from '@hotwired/stimulus'
 
 // Makes the source panel a drop target for a source data file. The whole file is always
 // uploaded to the server (MappingsController#source_upload), which unpacks .zip/.7z archives
@@ -12,64 +12,64 @@ import { Controller } from "@hotwired/stimulus"
 // the column data when there's no mapping yet; the flag is cleared again as soon as that request
 // completes, so ordinary edits never redraft.
 export default class extends Controller {
-  static targets = ["source", "draftField", "sampleKind", "sampleCount"]
+  static targets = ['source', 'draftField', 'sampleKind', 'sampleCount']
   static values = { url: String, sampleUrl: String }
 
-  dragover(event) {
+  dragover (event) {
     event.preventDefault()
-    this.element.classList.add("ring-2", "ring-inset", "ring-blue-400")
+    this.element.classList.add('ring-2', 'ring-inset', 'ring-blue-400')
   }
 
-  dragleave() {
-    this.element.classList.remove("ring-2", "ring-inset", "ring-blue-400")
+  dragleave () {
+    this.element.classList.remove('ring-2', 'ring-inset', 'ring-blue-400')
   }
 
-  async drop(event) {
+  async drop (event) {
     event.preventDefault()
-    this.element.classList.remove("ring-2", "ring-inset", "ring-blue-400")
+    this.element.classList.remove('ring-2', 'ring-inset', 'ring-blue-400')
 
     const file = event.dataTransfer.files[0]
     if (!file) return
 
     const body = new FormData()
-    body.append("file", file)
+    body.append('file', file)
 
-    const response = await fetch(this.urlValue, { method: "POST", body, headers: { "X-CSRF-Token": csrfToken() } })
+    const response = await fetch(this.urlValue, { method: 'POST', body, headers: { 'X-CSRF-Token': csrfToken() } })
     const text = await response.text()
     if (!response.ok) {
-      alert(text)
+      window.alert(text)
       return
     }
 
-    this.draftFieldTarget.value = "1"
-    this.element.closest("form").addEventListener("turbo:submit-end", () => { this.draftFieldTarget.value = "" }, { once: true })
+    this.draftFieldTarget.value = '1'
+    this.element.closest('form').addEventListener('turbo:submit-end', () => { this.draftFieldTarget.value = '' }, { once: true })
 
     // Reset to the same default the server just sampled with (matches the selects' own HTML
     // `selected` options), rather than carrying over a mode picked for a previously dropped file.
     this.sampleKindTarget.disabled = false
     this.sampleCountTarget.disabled = false
-    this.sampleKindTarget.value = "top"
-    this.sampleCountTarget.value = "50"
+    this.sampleKindTarget.value = 'top'
+    this.sampleCountTarget.value = '50'
     this.sourceTarget.value = text
-    this.sourceTarget.dispatchEvent(new Event("input", { bubbles: true }))
+    this.sourceTarget.dispatchEvent(new Event('input', { bubbles: true }))
   }
 
-  async sample() {
+  async sample () {
     const mode = `${this.sampleKindTarget.value}-${this.sampleCountTarget.value}`
     const body = new URLSearchParams({ mode })
-    const response = await fetch(this.sampleUrlValue, { method: "POST", body, headers: { "X-CSRF-Token": csrfToken() } })
+    const response = await fetch(this.sampleUrlValue, { method: 'POST', body, headers: { 'X-CSRF-Token': csrfToken() } })
 
     // Belt-and-braces: a sample change should never propose a fresh draft mapping over
     // whatever's in the Form/YAML panes, even if it lands while a just-dropped file's own
     // draft_mapping=1 flag hasn't been reset yet (drop() only clears it once that earlier
     // request's turbo:submit-end fires).
-    this.draftFieldTarget.value = ""
+    this.draftFieldTarget.value = ''
 
     this.sourceTarget.value = await response.text()
-    this.sourceTarget.dispatchEvent(new Event("input", { bubbles: true }))
+    this.sourceTarget.dispatchEvent(new Event('input', { bubbles: true }))
   }
 }
 
-function csrfToken() {
+function csrfToken () {
   return document.querySelector('meta[name="csrf-token"]').content
 }

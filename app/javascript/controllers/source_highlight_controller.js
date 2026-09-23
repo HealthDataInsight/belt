@@ -1,4 +1,4 @@
-import { Controller } from "@hotwired/stimulus"
+import { Controller } from '@hotwired/stimulus'
 
 // Ticket #6: every captured instance in the Captured pane is dim at rest (.captured-mark,
 // styled in show.html.erb). Clicking an output column header selects every instance of that
@@ -13,41 +13,41 @@ import { Controller } from "@hotwired/stimulus"
 // silently resynced server-side with no "change" event of its own. connect() covers the one
 // case with no submit yet: the initial page load.
 export default class extends Controller {
-  static targets = ["mark", "capturedTabButton", "sourceTabButton", "mappingType"]
+  static targets = ['mark', 'capturedTabButton', 'sourceTabButton', 'mappingType']
 
-  connect() {
+  connect () {
     this.syncCapturedTabDisabled()
   }
 
-  showCaptured() {
+  showCaptured () {
     this.syncCapturedTabDisabled()
-    if (this.hasMappingTypeTarget && this.mappingTypeTarget.value !== "non_tabular") return
-    if (this.hasCapturedTabButtonTarget && this.capturedTabButtonTarget.getAttribute("aria-selected") !== "true") {
+    if (this.hasMappingTypeTarget && this.mappingTypeTarget.value !== 'non_tabular') return
+    if (this.hasCapturedTabButtonTarget && this.capturedTabButtonTarget.getAttribute('aria-selected') !== 'true') {
       this.capturedTabButtonTarget.click()
     }
   }
 
-  syncCapturedTabDisabled() {
+  syncCapturedTabDisabled () {
     if (!this.hasCapturedTabButtonTarget || !this.hasMappingTypeTarget) return
 
-    const disabled = this.mappingTypeTarget.value !== "non_tabular"
+    const disabled = this.mappingTypeTarget.value !== 'non_tabular'
     this.capturedTabButtonTarget.disabled = disabled
-    this.capturedTabButtonTarget.setAttribute("aria-disabled", String(disabled))
+    this.capturedTabButtonTarget.setAttribute('aria-disabled', String(disabled))
 
-    if (disabled && this.hasSourceTabButtonTarget && this.capturedTabButtonTarget.getAttribute("aria-selected") === "true") {
+    if (disabled && this.hasSourceTabButtonTarget && this.capturedTabButtonTarget.getAttribute('aria-selected') === 'true') {
       this.sourceTabButtonTarget.click()
     }
   }
 
-  selectColumn({ params: { column } }) {
+  selectColumn ({ params: { column } }) {
     this.select(column, null, false)
   }
 
-  selectCell({ params: { column, row } }) {
+  selectCell ({ params: { column, row } }) {
     this.select(column, row, true)
   }
 
-  select(column, row, reveal) {
+  select (column, row, reveal) {
     const isSameSelection = String(this.selectedColumn) === String(column) && String(this.selectedRow) === String(row)
     this.selectedColumn = isSameSelection ? null : column
     this.selectedRow = isSameSelection ? null : row
@@ -59,15 +59,15 @@ export default class extends Controller {
         String(tag.column) === String(this.selectedColumn) &&
         (this.selectedRow === null || String(tag.row) === String(this.selectedRow))
       )
-      mark.classList.toggle("captured-mark--full", matches)
+      mark.classList.toggle('captured-mark--full', matches)
       if (matches && !firstMatch) firstMatch = mark
     })
 
     if (reveal && firstMatch) this.reveal(firstMatch)
   }
 
-  reveal(mark) {
+  reveal (mark) {
     this.showCaptured()
-    mark.scrollIntoView({ block: "center" })
+    mark.scrollIntoView({ block: 'center' })
   }
 }

@@ -12,8 +12,8 @@ class MappingDraft
 
   # ndr_import `format:` name => the Date.strptime pattern that recognises it.
   DATE_FORMATS = {
-    "dd/mm/yyyy" => "%d/%m/%Y", "yyyymmdd" => "%Y%m%d", "yyyy-mm-dd" => "%Y-%m-%d",
-    "dd-mm-yyyy" => "%d-%m-%Y", "dd.mm.yyyy" => "%d.%m.%Y"
+    'dd/mm/yyyy' => '%d/%m/%Y', 'yyyymmdd' => '%Y%m%d', 'yyyy-mm-dd' => '%Y-%m-%d',
+    'dd-mm-yyyy' => '%d-%m-%Y', 'dd.mm.yyyy' => '%d.%m.%Y'
   }.freeze
 
   # Ordered: a column matching several detectors takes the first, so the specific formats
@@ -22,25 +22,27 @@ class MappingDraft
   # the app's `standard_mapping:` shorthand (config/mappings/standard_mappings.yml), which
   # carries the field name and cleaning; dates get an inline field named after the header.
   DETECTORS = [
-    [ ->(v) { nhs_number?(v.clean(:nhsnumber)) }, ->(_header) { { "standard_mapping" => "nhsnumber" } } ],
-    [ ->(v) { String::POSTCODE_REGEXP.match?(v.squash) }, ->(_header) { { "standard_mapping" => "postcode" } } ],
+    [->(v) { nhs_number?(v.clean(:nhsnumber)) }, ->(_header) { { 'standard_mapping' => 'nhsnumber' } }],
+    [->(v) { String::POSTCODE_REGEXP.match?(v.squash) }, ->(_header) { { 'standard_mapping' => 'postcode' } }],
     # Letters only: a column of bare 1s and 2s is just as likely any other small coded value.
-    [ ->(v) { v.match?(/\A(m|f|male|female)\z/i) }, ->(_header) { { "standard_mapping" => "sex" } } ],
+    [->(v) { v.match?(/\A(m|f|male|female)\z/i) }, ->(_header) { { 'standard_mapping' => 'sex' } }],
     *DATE_FORMATS.map do |name, pattern|
-      [ ->(v) { date?(v, pattern) }, ->(header) { { "mappings" => [ { "field" => field_name(header), "format" => name } ] } } ]
+      [->(v) { date?(v, pattern) }, lambda { |header|
+        { 'mappings' => [{ 'field' => field_name(header), 'format' => name }] }
+      }]
     end
   ].freeze
 
-  def self.call(source:, delimiter: ",")
-    header, *rows = CSV.parse(source.to_s, col_sep: delimiter.presence || ",")
+  def self.call(source:, delimiter: ',')
+    header, *rows = CSV.parse(source.to_s, col_sep: delimiter.presence || ',')
     # ponytail: fewer than two columns is more likely free text than a table; add a
     # column-count consistency check if real single-column CSVs need drafting.
     return nil if header.nil? || header.size < 2
 
     columns = header.each_with_index.map do |name, index|
-      { "column" => name.to_s }.merge(propose(name.to_s, rows.filter_map { |row| row[index].presence }))
+      { 'column' => name.to_s }.merge(propose(name.to_s, rows.filter_map { |row| row[index].presence }))
     end
-    { "header_lines" => 1, "columns" => columns }
+    { 'header_lines' => 1, 'columns' => columns }
   rescue CSV::MalformedCSVError
     nil
   end
@@ -56,14 +58,14 @@ class MappingDraft
 
   # "NHS Number" => "nhs_number", "Date of Birth" => "date_of_birth".
   def self.field_name(header)
-    header.parameterize(separator: "_")
+    header.parameterize(separator: '_')
   end
 
   # Standard NHS number modulus-11 check digit, on the already-cleaned 10-digit string.
   def self.nhs_number?(digits)
     return false unless digits.match?(/\A\d{10}\z/)
 
-    check = (11 - digits[0..8].chars.each_with_index.sum { |d, i| d.to_i * (10 - i) } % 11) % 11
+    check = (11 - (digits[0..8].chars.each_with_index.sum { |d, i| d.to_i * (10 - i) } % 11)) % 11
     check != 10 && check == digits[9].to_i
   end
 

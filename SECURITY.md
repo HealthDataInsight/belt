@@ -35,7 +35,7 @@ applicable here, the same way the noise gets triaged in other HDI repos.
 ### How this maps to the regimes
 
 | Requirement                                 | Evidence here                                 |
-|----------------------------------------------|-----------------------------------------------|
+|---------------------------------------------|-----------------------------------------------|
 | DSPT — maintained software/asset inventory  | `bin/sbom` CycloneDX output                   |
 | DSPT — vulnerability-management process     | `bin/sbom-scan` + weekly CI + this document   |
 | CE — 14-day patching of CVSS ≥ 7 with a fix | bump `RUBY_VERSION` / apt package and rebuild |
