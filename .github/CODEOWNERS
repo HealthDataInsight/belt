@@ -2,3 +2,7 @@
 .markdownlintignore @HealthDataInsight/code-standards-team
 .markdownlint.* @HealthDataInsight/code-standards-team
 .eslintrc.js @HealthDataInsight/code-standards-team
+.eslintignore @HealthDataInsight/code-standards-team
+.github/workflows/mega-linter.yml @HealthDataInsight/code-standards-team
+.mega-linter.yml @HealthDataInsight/code-standards-team
+.rubocop @HealthDataInsight/code-standards-team
