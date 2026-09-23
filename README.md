@@ -12,6 +12,11 @@ A tool by [HDI](https://healthdatainsight.org.uk) for building [ndr_import](http
 real source data: preview them interactively in the browser, or run a real import from the
 CLI as a step in an orchestration tool.
 
+<!-- Way of Working: Main Badge Holder Start -->
+![Way of Working Badge](https://img.shields.io/badge/Way_of_Working-v2.0.1-%238169e3?labelColor=black)
+<!-- Way of Working: Additional Badge Holder Start -->
+<!-- Way of Working: Badge Holder End -->
+
 ## Running an import from the CLI
 
 The same mapping engine the browser preview uses is also available as a plain CLI command, for
