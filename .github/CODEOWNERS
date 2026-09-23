@@ -1,0 +1,4 @@
+/.github/linters/ @HealthDataInsight/code-standards-team
+.markdownlintignore @HealthDataInsight/code-standards-team
+.markdownlint.* @HealthDataInsight/code-standards-team
+.eslintrc.js @HealthDataInsight/code-standards-team
