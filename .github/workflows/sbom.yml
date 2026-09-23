@@ -1,9 +1,10 @@
+---
 name: Software Bill of Materials
 
 # Generates a CycloneDX SBOM + CVE triage report for the app's production
 # image. Weekly (not per-commit) and report-only, since this is base-OS
 # visibility rather than a code-review gate.
-on:
+"on":
   schedule:
     - cron: "0 6 * * 1" # Mondays 06:00 UTC
   workflow_dispatch:
