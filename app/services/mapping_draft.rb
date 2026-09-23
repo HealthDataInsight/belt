@@ -12,8 +12,8 @@ class MappingDraft
 
   # ndr_import `format:` name => the Date.strptime pattern that recognises it.
   DATE_FORMATS = {
-    "dd/mm/yyyy" => "%d/%m/%Y", "yyyymmdd" => "%Y%m%d", "yyyy-mm-dd" => "%Y-%m-%d",
-    "dd-mm-yyyy" => "%d-%m-%Y", "dd.mm.yyyy" => "%d.%m.%Y"
+    'dd/mm/yyyy' => '%d/%m/%Y', 'yyyymmdd' => '%Y%m%d', 'yyyy-mm-dd' => '%Y-%m-%d',
+    'dd-mm-yyyy' => '%d-%m-%Y', 'dd.mm.yyyy' => '%d.%m.%Y'
   }.freeze
 
   # Ordered: a column matching several detectors takes the first, so the specific formats
