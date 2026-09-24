@@ -23,7 +23,7 @@ The same mapping engine the browser preview uses is also available as a plain CL
 running a real import as a step in an orchestration tool (Dagster, etc.):
 
 ```sh
-docker build -t app --secret id=github_token,src=<(gh auth token) .
+docker build -t app .
 
 docker run --rm -v /path/to/data:/data -e SECRET_KEY_BASE_DUMMY=1 \
   app bin/import /data/mapping.yml /data/source.csv /data/out.csv
