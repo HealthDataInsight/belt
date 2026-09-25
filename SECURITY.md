@@ -1,5 +1,21 @@
 # Security
 
+HDI takes security and the protection of private data extremely seriously. If you believe you have found a vulnerability or other issue which has compromised or could compromise the security of any of our systems and/or private data managed by our systems, please do not hesitate to contact us using the methods outlined below.
+
+## Reporting a vulnerability
+
+Please note, email is our preferred method of receiving reports.
+
+### Email
+
+If you wish to notify us of a vulnerability via email, please include detailed information on the nature of the vulnerability and any steps required to reproduce it.
+
+You can reach us at [cybersecurity@healthdatainsight.org.uk](mailto:cybersecurity@healthdatainsight.org.uk).
+
+## General Security Enquiries
+
+If you have general enquiries regarding our cybersecurity, please reach out to us at the email address above.
+
 ## Software Bill of Materials (SBOM)
 
 We build our own production image (see `Dockerfile`), so the SBOM target is
@@ -39,9 +55,3 @@ applicable here, the same way the noise gets triaged in other HDI repos.
 | DSPT — maintained software/asset inventory  | `bin/sbom` CycloneDX output                   |
 | DSPT — vulnerability-management process     | `bin/sbom-scan` + weekly CI + this document   |
 | CE — 14-day patching of CVSS ≥ 7 with a fix | bump `RUBY_VERSION` / apt package and rebuild |
-
-## Reporting a vulnerability
-
-Do not open a public issue for a security problem. Contact the maintainers
-privately (the repository owners on GitHub) so it can be triaged before any
-disclosure.
