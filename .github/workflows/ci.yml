@@ -31,5 +31,9 @@ jobs:
       - name: Set up Ruby and Node via mise
         uses: jdx/mise-action@v2
 
+      # bin/ci loads Bundler before its own setup step can install gems
+      - name: Install gems
+        run: bundle install
+
       - name: Run bin/ci
         run: bin/ci

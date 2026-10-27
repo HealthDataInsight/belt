@@ -15,7 +15,9 @@ FROM docker.io/library/ruby:$RUBY_VERSION-slim AS base
 WORKDIR /rails
 
 # Install base packages
-# Upgrade picks up Debian security fixes before the ruby base image is rebuilt
+# Upgrade picks up Debian security fixes before the ruby base image is rebuilt,
+# so apt versions are left unpinned on purpose
+# hadolint ignore=DL3008
 RUN apt-get update -qq && \
     apt-get upgrade -y && \
     apt-get install --no-install-recommends -y curl libjemalloc2 sqlite3 && \
@@ -33,6 +35,7 @@ ENV RAILS_ENV="production" \
 FROM base AS build
 
 # Install packages needed to build gems
+# hadolint ignore=DL3008
 RUN apt-get update -qq && \
     apt-get install --no-install-recommends -y build-essential git libyaml-dev pkg-config && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
