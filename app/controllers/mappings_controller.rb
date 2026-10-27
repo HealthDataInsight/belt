@@ -31,7 +31,8 @@ class MappingsController < ApplicationController
 
   def show
     @examples = example_names
-    @example = params.fetch(:example, nil).presence_in(@examples)
+    # Take the name from the directory listing, not params, so only shipped examples are read
+    @example = @examples.find { |name| name == params[:example] }
     if @example
       @source = File.read(EXAMPLES_DIR.join("#{@example}.txt"))
       # Show the file's own bytes verbatim -- e.g. non-tabular examples are shipped as a real,
