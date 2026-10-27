@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Set up Ruby and Node via mise
-        uses: jdx/mise-action@v2
+        uses: jdx/mise-action@v4
 
       # bin/ci loads Bundler before its own setup step can install gems
       - name: Install gems
