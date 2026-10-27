@@ -33,6 +33,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: helsinki-sbom
+          name: belt-sbom
           path: sbom/
           retention-days: 90

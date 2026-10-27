@@ -223,6 +223,13 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'an example name outside the shipped examples falls back to New' do
+    get root_path, params: { example: '../config/master' }
+
+    assert_response :success
+    assert_select "option[value=''][selected]", 'New'
+  end
+
   test 'New is the default on first load, with no example param' do
     get root_path
 

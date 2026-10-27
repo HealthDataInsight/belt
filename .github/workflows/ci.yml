@@ -1,0 +1,35 @@
+---
+name: CI
+
+# Runs the same gates as local bin/ci (config/ci.rb): RuboCop, bundler-audit,
+# importmap audit, Brakeman, tests and seeds. The weekly schedule re-runs the
+# audits against fresh advisory databases, so a newly published CVE fails the
+# build even when nothing has been pushed.
+"on":
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Ruby and Node via mise
+        uses: jdx/mise-action@v2
+
+      - name: Run bin/ci
+        run: bin/ci

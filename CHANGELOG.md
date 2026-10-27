@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Ruby 4.0.9 (Onigmo regexp fix; ships resolv 0.7.2), crass 1.0.8, net-ssh 7.3.8 and thruster 0.1.27.
+- Docker image upgrades Debian packages at build time.
+- GitHub Actions CI runs `bin/ci` on every PR and weekly, plus Dependabot version updates.
+
 ### Added
 
 - Browser prototyper for building [ndr_import](https://github.com/NHSDigital/ndr_import) mappings against real source data, with a live preview.
