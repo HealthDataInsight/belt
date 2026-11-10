@@ -39,7 +39,32 @@ class OpenLineageTest < ActiveSupport::TestCase
     assert_equal 'boom', events.last.dig('run', 'facets', 'errorMessage', 'message')
   end
 
+  test 'events and every facet validate against the published OpenLineage schemas' do
+    events = %w[01_simple.csv.yml 03_non_tabular.txt.yml].flat_map do |example|
+      lineage = OpenLineage.new(import_for(example))
+      [lineage.event('START'), lineage.event('COMPLETE'), lineage.event('FAIL', RuntimeError.new('boom'))]
+    end
+
+    events.each do |event|
+      assert_valid_open_lineage event, event['schemaURL']
+      facets = event['run']['facets'].values + (event['inputs'] + event['outputs']).flat_map { |d| d['facets'].values }
+      facets.each { |facet| assert_valid_open_lineage facet, facet['_schemaURL'] }
+    end
+  end
+
   private
+
+  # Validates against the schemas vendored in test/fixtures/files/openlineage (fetched from
+  # https://openlineage.io/spec/), so the test never touches the network.
+  def assert_valid_open_lineage(document, schema_url)
+    require 'json_schemer'
+    schemer = JSONSchemer.schema({ '$ref' => schema_url }, ref_resolver: lambda do |uri|
+      path = file_fixture("openlineage/#{uri.to_s.delete_prefix("#{OpenLineage::SPEC}/")}")
+      JSON.parse(path.read)
+    end)
+
+    assert_empty schemer.validate(document).pluck('error'), "#{schema_url} rejected it"
+  end
 
   def import_for(example = '01_simple.csv.yml')
     Import.new(Rails.root.join('examples', example), 'source.csv', '/tmp/out.csv')
