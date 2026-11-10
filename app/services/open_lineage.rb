@@ -20,12 +20,12 @@ class OpenLineage
   # field. That keeps the source's schema the same whichever mapping reads it.
   CONTENT = 'content'.freeze
 
-  # Sends START before the block and COMPLETE after it, or FAIL (then re-raises) if it raises.
-  # OUTPUT_PATH_FOR maps each of TABLE's klasses to the file its records are written to.
-  def self.run(job_name:, table:, source_path:, output_path_for:)
+  # Sends START before the block and COMPLETE after it, or FAIL (then re-raises) if it raises,
+  # describing IMPORT's source, output file(s) and lineage.
+  def self.run(import)
     return yield if ENV['OPENLINEAGE_URL'].blank?
 
-    lineage = new(job_name, table, source_path, output_path_for)
+    lineage = new(import)
     lineage.emit('START')
     begin
       result = yield
@@ -37,11 +37,10 @@ class OpenLineage
     result
   end
 
-  def initialize(job_name, table, source_path, output_path_for)
-    @job_name = job_name
-    @table = table
-    @source = File.expand_path(source_path)
-    @output_path_for = output_path_for
+  def initialize(import)
+    @import = import
+    @table = import.table
+    @source = File.expand_path(import.source_path)
     @run_id = SecureRandom.uuid_v7
   end
 
@@ -62,7 +61,7 @@ class OpenLineage
     {
       'eventType' => event_type, 'eventTime' => Time.now.utc.iso8601(3),
       'run' => { 'runId' => @run_id, 'facets' => run_facets(error) },
-      'job' => { 'namespace' => ENV.fetch('OPENLINEAGE_NAMESPACE', 'belt'), 'name' => @job_name },
+      'job' => { 'namespace' => ENV.fetch('OPENLINEAGE_NAMESPACE', 'belt'), 'name' => @import.job_name },
       'inputs' => [dataset(@source, schema(input_fields))],
       'outputs' => outputs,
       'producer' => PRODUCER, 'schemaURL' => RUN_EVENT_SCHEMA
@@ -73,7 +72,7 @@ class OpenLineage
   def outputs
     output_fields.map do |klass, fields|
       lineage = fields.transform_values { |inputs| field_lineage(inputs) }
-      dataset(File.expand_path(@output_path_for.call(klass)),
+      dataset(File.expand_path(@import.output_path_for(klass)),
               schema(fields.keys.map { |name| { 'name' => name } }).
                 merge('columnLineage' => facet(COLUMN_LINEAGE_FACET, 'fields' => lineage)))
     end

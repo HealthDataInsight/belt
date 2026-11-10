@@ -1,86 +1,17 @@
-# Runs a real source file through a real ndr_import mapping file and streams the result as CSV or
-# JSONL (based on OUTPUT's extension) -- the CLI equivalent of the browser preview, for calling this
-# image as an orchestration step (e.g. a Dagster shell/pipes op). See bin/import for the plain-CLI
+# The CLI equivalent of the browser preview, for calling this image as an orchestration step (e.g. a
+# Dagster shell/pipes op) -- see Import for the import itself, and bin/import for the plain-CLI
 # wrapper around this task. Named "import" rather than "transform" since a mapping can also just
 # extract/reshape data, not always transform it.
-#
-# Unlike the browser preview (MappingPreview, which slurps the whole source into a String for a
-# textarea), this reads SOURCE via NdrImport::File::Registry -- the same Zip/SevenZip/Excel/Word/
-# PDF/etc handlers the real ndr_import pipeline uses, auto-picked by file extension -- which hands
-# back a lazy row enumerator instead of an in-memory array. Table#transform is run over it twice
-# (once to collect the full column set, once to write rows), so at most one row is ever in memory
-# at a time, however large SOURCE is.
 namespace :import do
   desc 'Run SOURCE through MAPPING and write CSV/JSONL to OUTPUT (optional: DELIMITER)'
   task run: :environment do
-    require 'csv'
-    require 'json'
-    require 'ndr_import/universal_importer_helper'
-
     mapping_path = ENV.fetch('MAPPING') { abort('MAPPING=path/to/mapping.yml is required') }
     source_path = ENV.fetch('SOURCE') { abort('SOURCE=path/to/source_file is required') }
     output_path = ENV.fetch('OUTPUT') { abort('OUTPUT=path/to/output.csv is required') }
 
-    mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(mapping_path))
-    table = NdrImportMapping.build_table(mapping)
-    # A mapping column of `:filename` is a virtual column (never present in the source file
-    # itself) -- filename_augmented_rows splices it into every row before Table#transform sees
-    # it, same as the real ndr_import pipeline does via NdrImport::UniversalImporterHelper.
-    filename_helper = Object.new.extend(NdrImport::UniversalImporterHelper)
-
-    jsonl = File.extname(output_path).downcase == '.jsonl'
-    warn('Unrecognised OUTPUT extension, defaulting to CSV') unless jsonl || output_path.end_with?('.csv')
-    # A multi-klass mapping (more than one distinct klass across its columns) yields one record per
-    # klass instance per source row, each with its own fields -- so each gets its own file next to
-    # OUTPUT, e.g. out/result.csv -> out/result.Test_1.csv for "Test#1". A mapping with only one
-    # distinct klass, whether set at table or column level, still writes OUTPUT itself.
-    # Same klass list ndr_import's Table#masked_mappings derives.
-    klasses = table.klass ? [table.klass] : table.columns.pluck('klass').flatten.compact.uniq
-    single_klass = klasses.one?
-    output_path_for = lambda do |klass|
-      return output_path if single_klass
-
-      ext = File.extname(output_path)
-      File.join(File.dirname(output_path), "#{File.basename(output_path, ext)}.#{klass.gsub(/[^\w.-]/, '_')}#{ext}")
-    end
-
-    # OpenLineage reports which source columns feed which output fields (see OpenLineage) when
-    # OPENLINEAGE_URL is set, alongside (not instead of) Dagster Pipes.
-    job_name = mapping['canonical_name'].presence || File.basename(mapping_path, '.*')
-    OpenLineage.run(job_name:, table:, source_path:, output_path_for:) do
-      DagsterPipes.run do |pipes|
-        row_counts = Hash.new(0)
-
-        SourceUnpacker.each_real_path(source_path) do |real_path|
-          _tablename, rows, = NdrImport::File::Registry.tables(real_path, nil,
-                                                               'col_sep' => ENV['DELIMITER'].presence).first
-          rows = filename_helper.filename_augmented_rows(table, rows, real_path)
-
-          columns = Hash.new { |hash, klass| hash[klass] = [] }
-          columns[klasses.first] if single_klass # a single-klass OUTPUT is written even with no rows
-          table.transform(rows) { |klass, fields, _index| columns[klass] |= fields.except(:rawtext).keys }
-
-          outputs = columns.to_h do |klass, klass_columns|
-            path = output_path_for.call(klass)
-            out = jsonl ? File.open(path, 'w') : CSV.open(path, 'w').tap { |csv| csv << klass_columns }
-            [klass, out]
-          end
-          begin
-            table.transform(rows) do |klass, fields, _index|
-              values = columns[klass].index_with { |column| fields[column] }
-              outputs[klass] << (jsonl ? "#{values.to_json}\n" : values.values)
-              row_counts[klass] += 1
-            end
-          ensure
-            outputs.each_value(&:close)
-          end
-        end
-
-        metadata = { 'row_count' => row_counts.values.sum }
-        row_counts.each { |klass, count| metadata["row_count.#{klass}"] = count } unless single_klass
-        pipes&.report_asset_materialization(metadata)
-      end
-    end
+    import = Import.new(mapping_path, source_path, output_path, ENV['DELIMITER'].presence)
+    # Each reporter is a no-op unless its env is set, wraps the run, and reports what it returns.
+    OpenLineage.run(import) { DagsterPipes.run { import.run } }
   rescue StandardError => e
     abort(e.message)
   end

@@ -30,8 +30,8 @@ class OpenLineageTest < ActiveSupport::TestCase
   test '.run posts START then COMPLETE, or FAIL when the block raises' do
     events = capture_posts(4) do |url|
       ENV['OPENLINEAGE_URL'] = url
-      OpenLineage.run(**run_args) { :done }
-      assert_raises(RuntimeError) { OpenLineage.run(**run_args) { raise 'boom' } }
+      OpenLineage.run(import_for) { :done }
+      assert_raises(RuntimeError) { OpenLineage.run(import_for) { raise 'boom' } }
     end
 
     assert_equal %w[START COMPLETE START FAIL], events.pluck('eventType')
@@ -40,16 +40,12 @@ class OpenLineageTest < ActiveSupport::TestCase
 
   private
 
-  def table_for(example)
-    NdrImportMapping.build_table(NdrImportMapping.normalize(YAML.unsafe_load_file(Rails.root.join('examples', example))))
-  end
-
-  def run_args(example = '01_simple.csv.yml')
-    { job_name: 'test', table: table_for(example), source_path: 'source.csv', output_path_for: ->(_) { '/tmp/out.csv' } }
+  def import_for(example = '01_simple.csv.yml')
+    Import.new(Rails.root.join('examples', example), 'source.csv', '/tmp/out.csv')
   end
 
   def event_for(example)
-    OpenLineage.new(*run_args(example).values).event('START')
+    OpenLineage.new(import_for(example)).event('START')
   end
 
   # A throwaway HTTP server that answers COUNT POSTs with 201, returning their JSON bodies.
