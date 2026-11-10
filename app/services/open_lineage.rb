@@ -11,9 +11,12 @@ class OpenLineage
   PRODUCER = 'https://github.com/HealthDataInsight/belt'.freeze
   SPEC = 'https://openlineage.io/spec'.freeze
   RUN_EVENT_SCHEMA = "#{SPEC}/2-0-2/OpenLineage.json#/$defs/RunEvent".freeze
-  SCHEMA_FACET = "#{SPEC}/facets/1-1-1/SchemaDatasetFacet.json#/$defs/SchemaDatasetFacet".freeze
+  SCHEMA_FACET = "#{SPEC}/facets/1-2-0/SchemaDatasetFacet.json#/$defs/SchemaDatasetFacet".freeze
   COLUMN_LINEAGE_FACET = "#{SPEC}/facets/1-2-0/ColumnLineageDatasetFacet.json#/$defs/ColumnLineageDatasetFacet".freeze
+  DATASOURCE_FACET = "#{SPEC}/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet".freeze
   ERROR_FACET = "#{SPEC}/facets/1-0-1/ErrorMessageRunFacet.json#/$defs/ErrorMessageRunFacet".freeze
+  # Local files, per https://openlineage.io/docs/spec/naming: namespace `file`, name the path.
+  NAMESPACE = 'file'.freeze
   # Field mapping options that change the value on its way from source column to output field.
   TRANSFORMING_OPTIONS = %w[clean daysafter format join map match replace split_char time].freeze
   # A non-tabular source has no columns, just text, so every field is captured from this one pseudo
@@ -71,7 +74,7 @@ class OpenLineage
   # One output dataset per klass, each with its fields' column lineage.
   def outputs
     output_fields.map do |klass, fields|
-      lineage = fields.transform_values { |inputs| field_lineage(inputs) }
+      lineage = fields.transform_values { |inputs| { 'inputFields' => inputs } }
       dataset(File.expand_path(@import.output_path_for(klass)),
               schema(fields.keys.map { |name| { 'name' => name } }).
                 merge('columnLineage' => facet(COLUMN_LINEAGE_FACET, 'fields' => lineage)))
@@ -89,7 +92,7 @@ class OpenLineage
           next unless field_mapping['field']
 
           (fields[field_mapping['field'].to_s] ||= []) <<
-            { 'namespace' => 'file', 'name' => @source, 'field' => name,
+            { 'namespace' => NAMESPACE, 'name' => @source, 'field' => name,
               'transformations' => [transformation(expanded, field_mapping)] }
         end
       end
@@ -97,18 +100,6 @@ class OpenLineage
   end
 
   private
-
-  # The per-input `transformations` are the current spec; the field-level summary alongside them is
-  # deprecated (facet 1-1-0) but still the only form Marquez reads, so both are sent.
-  def field_lineage(inputs)
-    transformations = inputs.flat_map { |input| input['transformations'] }
-    transformed = transformations.any? { |transformation| transformation['subtype'] == 'TRANSFORMATION' }
-
-    description = transformations.filter_map { |transformation| transformation['description'] }.uniq.join('; ')
-
-    { 'inputFields' => inputs, 'transformationType' => transformed ? 'TRANSFORMATION' : 'IDENTITY',
-      'transformationDescription' => description.presence }.compact
-  end
 
   def run_facets(error)
     return {} unless error
@@ -173,7 +164,8 @@ class OpenLineage
   end
 
   def dataset(name, facets)
-    { 'namespace' => 'file', 'name' => name, 'facets' => facets }
+    { 'namespace' => NAMESPACE, 'name' => name,
+      'facets' => facets.merge('dataSource' => facet(DATASOURCE_FACET, 'name' => NAMESPACE, 'uri' => 'file:///')) }
   end
 
   def schema(fields)

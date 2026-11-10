@@ -8,6 +8,7 @@ class OpenLineageTest < ActiveSupport::TestCase
     lineage = output.dig('facets', 'columnLineage', 'fields')
 
     assert_equal '/tmp/out.csv', output['name']
+    assert_equal({ 'name' => 'file', 'uri' => 'file:///' }, output.dig('facets', 'dataSource').slice('name', 'uri'))
     assert_equal %w[Surname Forename], lineage.dig('full_name', 'inputFields').pluck('field')
     assert_equal [{ 'type' => 'DIRECT', 'subtype' => 'TRANSFORMATION', 'description' => 'clean: :nhsnumber' }],
                  lineage.dig('nhsnumber', 'inputFields', 0, 'transformations')
