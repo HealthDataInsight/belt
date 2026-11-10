@@ -7,11 +7,21 @@
 # for non-tabular mappings) or any column carries an "unpack_pattern".
 class MappingPreview
   Row = Struct.new(:index, :klass, :fields, keyword_init: true)
-  Result = Struct.new(:columns, :rows, :error, :highlights, :record_line_numbers, keyword_init: true)
+  Result = Struct.new(:columns, :rows, :error, :highlights, :record_line_numbers, keyword_init: true) do
+    # A mapping with column-level klasses yields one row per klass (instance, e.g. "Test#1") per
+    # source row, each with its own fields -- so the output shows one table per klass, in the
+    # order the gem first yields them, rather than one table with the union of every klass's columns.
+    def tables
+      rows.group_by(&:klass).transform_values do |klass_rows|
+        { columns: klass_rows.flat_map { |row| row.fields.keys }.uniq, rows: klass_rows }
+      end
+    end
+  end
   # A single character range within one source line that a non-tabular column's pattern
   # captured -- see config/initializers/ndr_import_capture_tracking.rb for how this is
-  # recovered from the real ndr_import transformation, rather than reimplemented.
-  Highlight = Struct.new(:row_index, :column, :line_number, :start, :finish, keyword_init: true)
+  # recovered from the real ndr_import transformation, rather than reimplemented. `klasses` is
+  # the capturing column's own column-level klass(es), nil when it belongs to every row.
+  Highlight = Struct.new(:row_index, :column, :klasses, :line_number, :start, :finish, keyword_init: true)
 
   def self.call(...) = new(...).call
 
@@ -27,7 +37,7 @@ class MappingPreview
     Result.new(columns: columns, rows: rows, error: nil, highlights: @highlights || [],
                record_line_numbers: @record_line_numbers || [])
   rescue StandardError => e
-    Result.new(columns: [], rows: [], error: e.message, highlights: [], record_line_numbers: [])
+    Result.new(columns: [], rows: [], error: error_message(e), highlights: [], record_line_numbers: [])
   end
 
   private
@@ -62,22 +72,37 @@ class MappingPreview
     Thread.current[:ndr_import_capture_records] = nil
   end
 
-  # `records` lines up 1:1 with `rows` in order (Table#transform yields rows in the same order
-  # Record#tabulate is called) for the single-klass mappings this app supports. A length
-  # mismatch means a multi-klass mapping yielded a different row count than there were
-  # records -- out of scope, so highlighting is skipped rather than guessed at.
-  def build_highlights(records, rows)
-    return [] unless records && records.length == rows.length
+  # `records` are in source order, and a non-tabular table has no header lines, so record N is
+  # what produced every row whose `index` is N -- one row per klass for a multi-klass mapping.
+  # Each highlight is tagged with that index (what the output pane's cells carry as their row),
+  # plus its column's klass(es), so a click in one klass's tab only lights up what it captured.
+  def build_highlights(records, _rows)
+    return [] unless records
 
     records.each_with_index.flat_map do |record, row_index|
       record.lines.flat_map do |line|
         line.capture_ranges.map do |range|
-          Highlight.new(row_index: row_index, column: range[:column],
+          Highlight.new(row_index: row_index, column: range[:column], klasses: column_klasses[range[:column]],
                         line_number: line.absolute_line_number,
                         start: range[:start], finish: range[:finish])
         end
       end
     end
+  end
+
+  # Keyed by the same name NdrImport::NonTabular::ColumnMapping#name (the highlight's column) uses.
+  def column_klasses
+    @column_klasses ||= Array(@mapping['columns']).to_h do |column|
+      name = column['rawtext_name'] || column['column'] || column['standard_mapping']
+      [name, column['klass'] && Array(column['klass']).flatten]
+    end
+  end
+
+  # The form has a mapping-wide "Record type" as well as each column's own, so point at both.
+  def error_message(error)
+    return error.message unless error.message.start_with?('Missing klass')
+
+    "#{error.message}. Give every column a record type, or set one record type for the whole mapping."
   end
 
   def build_table

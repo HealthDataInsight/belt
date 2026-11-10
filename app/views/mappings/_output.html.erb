@@ -9,32 +9,57 @@
   <% elsif @result.rows.empty? %>
     <p class="p-4 text-sm text-slate-500 dark:text-slate-400">No rows produced by this mapping.</p>
   <% else %>
-    <div class="overflow-auto flex-1">
-      <table class="min-w-full text-sm text-left border-collapse">
-        <thead class="bg-slate-50 dark:bg-slate-800 sticky top-0">
-          <tr>
-            <th class="px-3 py-2 border-b border-slate-200 dark:border-slate-700 font-medium text-slate-500 dark:text-slate-400">Row</th>
-            <th class="px-3 py-2 border-b border-slate-200 dark:border-slate-700 font-medium text-slate-500 dark:text-slate-400">Type</th>
-            <% @result.columns.each do |column| %>
-              <th class="px-3 py-2 border-b border-slate-200 dark:border-slate-700 font-medium text-slate-500 dark:text-slate-400 cursor-pointer hover:text-hdi-indigo dark:hover:text-indigo-300"
-                  data-action="click->source-highlight#selectColumn" data-source-highlight-column-param="<%= column %>"><%= column %></th>
-            <% end %>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-          <% @result.rows.each do |row| %>
-            <tr>
-              <td class="px-3 py-2 text-slate-400"><%= row.index %></td>
-              <td class="px-3 py-2 text-slate-400"><%= row.klass %></td>
-              <% @result.columns.each do |column| %>
-                <td class="px-3 py-2 text-slate-800 dark:text-slate-200 cursor-pointer hover:text-hdi-indigo dark:hover:text-indigo-300"
-                    data-action="click->source-highlight#selectCell"
-                    data-source-highlight-column-param="<%= column %>" data-source-highlight-row-param="<%= row.index %>"><%= format_cell(row.fields[column]) %></td>
-              <% end %>
-            </tr>
+    <%# One table per klass (instance), each its own tab -- a multi-klass mapping yields a row per
+        klass per source row, with different fields for each, so one shared table would be mostly
+        blanks. A single-klass mapping just gets its one table, no tab strip. %>
+    <% tables = @result.tables %>
+    <%# Re-running replaces this frame, so the last-picked tab comes back via the form's hidden
+        output_klass field (source-highlight#rememberOutputTab) rather than resetting to the first. %>
+    <% selected = tables.key?(@output_klass) ? @output_klass : tables.keys.first %>
+    <div class="flex-1 min-h-0 flex flex-col" data-controller="tabs">
+      <% if tables.size > 1 %>
+        <div class="shrink-0 flex items-center gap-1.5 px-3 py-2 border-b border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300" role="tablist">
+          <% tables.each_key.with_index do |klass, i| %>
+            <%= tag.span("|", aria: { hidden: true }, class: "text-slate-400 dark:text-slate-600") if i.positive? %>
+            <button type="button" id="output_tab_<%= i %>" role="tab" aria-controls="output_panel_<%= i %>" aria-selected="<%= klass == selected %>"
+                    class="yaml-form-tab <%= "hdi-tabs__tab--selected" if klass == selected %> border-0 bg-transparent p-0 hover:underline cursor-pointer"
+                    data-tabs-target="tabButton" data-action="tabs#show source-highlight#rememberOutputTab"
+                    data-source-highlight-klass-param="<%= klass %>"><%= klass %> (<%= tables[klass][:rows].size %>)</button>
           <% end %>
-        </tbody>
-      </table>
+        </div>
+      <% end %>
+      <% tables.each_with_index do |(klass, table), i| %>
+        <div id="output_panel_<%= i %>" role="tabpanel" aria-labelledby="output_tab_<%= i %>" data-tabs-target="tabPanel"
+             class="<%= "hdi-tabs__panel--hidden" unless klass == selected %> overflow-auto flex-1">
+          <table class="min-w-full text-sm text-left border-collapse">
+            <thead class="bg-slate-50 dark:bg-slate-800 sticky top-0">
+              <tr>
+                <th class="px-3 py-2 border-b border-slate-200 dark:border-slate-700 font-medium text-slate-500 dark:text-slate-400">Row</th>
+                <th class="px-3 py-2 border-b border-slate-200 dark:border-slate-700 font-medium text-slate-500 dark:text-slate-400">Type</th>
+                <% table[:columns].each do |column| %>
+                  <th class="px-3 py-2 border-b border-slate-200 dark:border-slate-700 font-medium text-slate-500 dark:text-slate-400 cursor-pointer hover:text-hdi-indigo dark:hover:text-indigo-300"
+                      data-action="click->source-highlight#selectColumn" data-source-highlight-column-param="<%= column %>"
+                      data-source-highlight-klass-param="<%= klass %>"><%= column %></th>
+                <% end %>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+              <% table[:rows].each do |row| %>
+                <tr>
+                  <td class="px-3 py-2 text-slate-400"><%= row.index %></td>
+                  <td class="px-3 py-2 text-slate-400"><%= row.klass %></td>
+                  <% table[:columns].each do |column| %>
+                    <td class="px-3 py-2 text-slate-800 dark:text-slate-200 cursor-pointer hover:text-hdi-indigo dark:hover:text-indigo-300"
+                        data-action="click->source-highlight#selectCell"
+                        data-source-highlight-column-param="<%= column %>" data-source-highlight-row-param="<%= row.index %>"
+                        data-source-highlight-klass-param="<%= klass %>"><%= format_cell(row.fields[column]) %></td>
+                  <% end %>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% end %>
     </div>
   <% end %>
 <% end %>

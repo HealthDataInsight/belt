@@ -13,7 +13,7 @@ import { Controller } from '@hotwired/stimulus'
 // silently resynced server-side with no "change" event of its own. connect() covers the one
 // case with no submit yet: the initial page load.
 export default class extends Controller {
-  static targets = ['mark', 'capturedTabButton', 'sourceTabButton', 'mappingType']
+  static targets = ['mark', 'capturedTabButton', 'sourceTabButton', 'mappingType', 'outputKlassField']
 
   connect () {
     this.syncCapturedTabDisabled()
@@ -39,25 +39,35 @@ export default class extends Controller {
     }
   }
 
-  selectColumn ({ params: { column } }) {
-    this.select(column, null, false)
+  // Picking a klass tab in the output pane: remembered in the form so a re-run renders that tab again.
+  rememberOutputTab ({ params: { klass } }) {
+    if (this.hasOutputKlassFieldTarget) this.outputKlassFieldTarget.value = klass
   }
 
-  selectCell ({ params: { column, row } }) {
-    this.select(column, row, true)
+  selectColumn ({ params: { column, klass } }) {
+    this.select(column, null, klass, false)
   }
 
-  select (column, row, reveal) {
-    const isSameSelection = String(this.selectedColumn) === String(column) && String(this.selectedRow) === String(row)
+  selectCell ({ params: { column, row, klass } }) {
+    this.select(column, row, klass, true)
+  }
+
+  // A multi-klass mapping can have the same column name in more than one klass's table: a mark
+  // only matches a klass it belongs to (tags without klasses belong to every klass).
+  select (column, row, klass, reveal) {
+    const isSameSelection = String(this.selectedColumn) === String(column) && String(this.selectedRow) === String(row) &&
+      String(this.selectedKlass) === String(klass)
     this.selectedColumn = isSameSelection ? null : column
     this.selectedRow = isSameSelection ? null : row
+    this.selectedKlass = isSameSelection ? null : klass
 
     let firstMatch = null
     this.markTargets.forEach((mark) => {
       const tags = JSON.parse(mark.dataset.tags)
       const matches = this.selectedColumn !== null && tags.some((tag) =>
         String(tag.column) === String(this.selectedColumn) &&
-        (this.selectedRow === null || String(tag.row) === String(this.selectedRow))
+        (this.selectedRow === null || String(tag.row) === String(this.selectedRow)) &&
+        (!tag.klasses || !this.selectedKlass || tag.klasses.includes(String(this.selectedKlass)))
       )
       mark.classList.toggle('captured-mark--full', matches)
       if (matches && !firstMatch) firstMatch = mark

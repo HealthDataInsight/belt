@@ -237,4 +237,21 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     refute built.key?('start_line_pattern')
     refute built.key?('end_in_a_record')
   end
+
+  test 'build_table leaves klass unset when columns define their own, so ndr_import masks per klass' do
+    table = NdrImportMapping.build_table('columns' => [{ 'column' => 'A', 'klass' => 'Foo', 'mappings' => [{ 'field' => 'a' }] }])
+
+    assert_nil table.klass
+    assert_equal 'Record', NdrImportMapping.build_table('columns' => [{ 'column' => 'A' }]).klass
+  end
+
+  test 'a column klass round-trips through the form as comma-separated text' do
+    ndr_hash = { 'columns' => [{ 'column' => 'A', 'klass' => %w[Patient Test#1] }, { 'column' => 'B', 'klass' => 'Test#2' }] }
+
+    form = NdrImportMapping.to_form_hash(ndr_hash)
+    assert_equal(['Patient, Test#1', 'Test#2'], form['columns'].pluck('klass'))
+
+    built = NdrImportMapping.build(form)
+    assert_equal([%w[Patient Test#1], 'Test#2'], built['columns'].pluck('klass'))
+  end
 end

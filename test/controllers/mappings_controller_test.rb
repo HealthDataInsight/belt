@@ -258,4 +258,21 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
       post source_upload_path, params: { file: file }
     end
   end
+
+  test 'a multi-klass preview shows one output tab per klass, keeping the last-picked one selected' do
+    post preview_path, params: {
+      active_tab: 'form', output_klass: 'Bar', source: "A,B\n1,2\n",
+      mapping: {
+        mapping_type: 'tabular', header_lines: '1',
+        columns: {
+          '0' => { column: 'A', klass: 'Foo, Bar', mappings: { '0' => { field: 'a' } } },
+          '1' => { column: 'B', klass: 'Bar', mappings: { '0' => { field: 'b' } } }
+        }
+      }
+    }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match(%r{aria-selected="false"[^>]*>Foo \(1\)</button>}m, response.body)
+    assert_match(%r{aria-selected="true"[^>]*>Bar \(1\)</button>}m, response.body)
+  end
 end

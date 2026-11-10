@@ -71,6 +71,7 @@ class NdrImportMapping
         # form round-trips them -- the form has nowhere to show/edit that implied mapping directly.
         'column' => patch_column_name(column, baseline_column, standard_mapping),
         'standard_mapping' => standard_mapping,
+        'klass' => build_klass(fetch(column, :klass)),
         'do_not_capture' => truthy?(fetch(column, :do_not_capture)) || nil,
         'decode' => build_decode(column),
         'mappings' => build_field_mappings(column, baseline_column).presence
@@ -79,6 +80,12 @@ class NdrImportMapping
       built['unpack_pattern'] = fetch(column, :unpack_pattern).presence if fixed_width
 
       built.compact
+    end
+
+    # "A, B" -> %w[A B]; a single klass stays a plain String, the shape hand-written mappings use.
+    def build_klass(text)
+      klasses = text.to_s.split(',').map(&:strip).compact_blank
+      klasses.one? ? klasses.first : klasses.presence
     end
 
     def build_decode(column)

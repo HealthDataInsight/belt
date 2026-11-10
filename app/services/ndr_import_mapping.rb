@@ -21,7 +21,11 @@ class NdrImportMapping
     columns = Array(mapping['columns'])
     raise 'Add at least one column with a field to map it to' if columns.blank?
 
-    options = { 'klass' => mapping['klass'] || DEFAULT_KLASS, 'columns' => columns }
+    # A table-level klass makes ndr_import ignore every column-level one, so only fall back to
+    # DEFAULT_KLASS when no column has a klass of its own -- otherwise the gem masks the columns
+    # per klass and yields one record per klass (instance, e.g. "Test#1"/"Test#2") per source row.
+    klass = mapping['klass'] || (DEFAULT_KLASS if columns.none? { |column| column['klass'] })
+    options = { 'klass' => klass, 'columns' => columns }.compact
     footer_lines = mapping['footer_lines'] || 0
     if non_tabular?(mapping)
       NdrImport::NonTabular::Table.new(options.merge(mapping.slice(*NON_TABULAR_TABLE_OPTIONS)))
@@ -105,6 +109,7 @@ class NdrImportMapping
       # NdrImport::NonTabular::ColumnMapping's own name-fallback chain.
       'column' => column['column'] || column['standard_mapping'],
       'standard_mapping' => column['standard_mapping'],
+      'klass' => klass_to_form(column['klass']),
       'do_not_capture' => column['do_not_capture'],
       'decode_base64' => decode.include?('base64'),
       'decode_word_doc' => decode.include?('word_doc'),
@@ -114,6 +119,11 @@ class NdrImportMapping
     form['unpack_pattern'] = column['unpack_pattern'] if fixed_width
 
     form
+  end
+
+  # %w[Patient Test#1] -> "Patient, Test#1" (inverse of FormPatching#build_klass).
+  def self.klass_to_form(klass)
+    Array(klass).flatten.join(', ').presence
   end
 
   def self.non_tabular_cell_to_form(cell)

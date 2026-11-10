@@ -22,7 +22,7 @@ module MappingsHelper
 
   # Splits one source line into an ordered run of segments covering its full length, each
   # tagged with whichever of `ranges` (MappingPreview::Highlight-shaped: #start, #finish,
-  # #column, #row_index, already filtered to this line) cover it -- a boundary sweep, so a run
+  # #column, #row_index, #klasses, already filtered to this line) cover it -- a boundary sweep, so a run
   # under more than one overlapping capture carries every tag it belongs to rather than picking
   # just one. Pure rendering logic; ndr_import has no reason to expose this itself.
   def highlight_segments(text, ranges)
@@ -31,7 +31,7 @@ module MappingsHelper
     boundaries = ([0, text.length] + ranges.flat_map { |range| [range.start, range.finish] }).uniq.sort
     boundaries.each_cons(2).map do |from, to|
       tags = ranges.select { |range| range.start <= from && range.finish >= to }.
-             map { |range| { column: range.column, row: range.row_index } }
+             map { |range| { column: range.column, row: range.row_index, klasses: range.klasses }.compact }
       { text: text[from...to], tags: tags }
     end
   end
