@@ -24,6 +24,7 @@
         data: { controller: "auto-submit mapping-tabs", action: "input->auto-submit#submit submit->source-highlight#showCaptured" },
         class: "flex-[3] flex min-h-0" do |f| %>
     <%= hidden_field_tag :example, @example %>
+    <%= hidden_field_tag :output_klass, "", data: { "source-highlight-target": "outputKlassField" } %>
 
     <section class="w-1/2 flex flex-col min-h-0 border-r border-slate-300 dark:border-slate-700"
               data-controller="tabs source-dropzone" data-source-dropzone-url-value="<%= source_upload_path %>"

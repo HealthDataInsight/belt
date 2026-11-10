@@ -91,6 +91,23 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test 'import:run writes OUTPUT itself when every column shares one column-level klass' do
+    mapping = {
+      'header_lines' => 1,
+      'columns' => [
+        { 'column' => 'NHS', 'klass' => 'Patient', 'mappings' => [{ 'field' => 'nhsnumber' }] },
+        { 'column' => 'Name', 'klass' => ['Patient'], 'mappings' => [{ 'field' => 'name' }] }
+      ]
+    }
+
+    with_import_files(mapping, "NHS,Name\n123,Ann\n") do |output_path|
+      Rake::Task['import:run'].execute
+
+      assert_equal "nhsnumber,name\n123,Ann\n", File.read(output_path)
+      assert_empty Dir["#{output_path.delete_suffix('.csv')}.*.csv"]
+    end
+  end
+
   private
 
   # Points MAPPING/SOURCE/OUTPUT at tempfiles holding the given mapping and source, for one run.
@@ -116,5 +133,26 @@ class ImportTaskTest < ActiveSupport::TestCase
 
   def encode_pipes_param(value)
     Base64.strict_encode64(Zlib::Deflate.deflate(value.to_json))
+  end
+
+  test 'import:run writes one OUTPUT file per klass for a multi-klass mapping' do
+    mapping = {
+      'header_lines' => 1,
+      'columns' => [
+        { 'column' => 'NHS', 'klass' => %w[Patient Test#1], 'mappings' => [{ 'field' => 'nhsnumber' }] },
+        { 'column' => 'Name', 'klass' => 'Patient', 'mappings' => [{ 'field' => 'name' }] },
+        { 'column' => 'Test1', 'klass' => 'Test#1', 'mappings' => [{ 'field' => 'result' }] }
+      ]
+    }
+
+    with_import_files(mapping, "NHS,Name,Test1\n123,Ann,5\n") do |output_path|
+      Rake::Task['import:run'].execute
+
+      base = output_path.delete_suffix('.csv')
+      assert_equal "nhsnumber,name\n123,Ann\n", File.read("#{base}.Patient.csv")
+      assert_equal "nhsnumber,result\n123,5\n", File.read("#{base}.Test_1.csv")
+    ensure
+      FileUtils.rm_f(Dir["#{base}.*.csv"])
+    end
   end
 end

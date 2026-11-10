@@ -217,4 +217,65 @@ class MappingPreviewTest < ActiveSupport::TestCase
     highlight = result.highlights.sole
     assert_equal 'xyz', line[highlight.start...highlight.finish]
   end
+
+  MULTI_KLASS_MAPPING = {
+    'header_lines' => 1,
+    'columns' => [
+      { 'column' => 'NHS', 'klass' => %w[Patient Test#1 Test#2], 'mappings' => [{ 'field' => 'nhsnumber' }] },
+      { 'column' => 'Name', 'klass' => 'Patient', 'mappings' => [{ 'field' => 'name' }] },
+      { 'column' => 'Test1', 'klass' => 'Test#1', 'mappings' => [{ 'field' => 'result' }] },
+      { 'column' => 'Test2', 'klass' => 'Test#2', 'mappings' => [{ 'field' => 'result' }] }
+    ]
+  }.freeze
+
+  test 'a mapping with column-level klasses yields one row per klass instance, grouped into one table each' do
+    result = MappingPreview.call(source: "NHS,Name,Test1,Test2\n123,Ann,5,7\n", mapping: MULTI_KLASS_MAPPING)
+
+    assert_nil result.error
+    assert_equal %w[Patient Test#1 Test#2], result.tables.keys
+    assert_equal %w[nhsnumber name], result.tables['Patient'][:columns]
+    assert_equal({ 'nhsnumber' => '123', 'result' => '5' }, result.tables['Test#1'][:rows].sole.fields)
+    assert_equal({ 'nhsnumber' => '123', 'result' => '7' }, result.tables['Test#2'][:rows].sole.fields)
+  end
+
+  test 'a column missing its klass in a multi-klass mapping explains how to fix it' do
+    mapping = MULTI_KLASS_MAPPING.merge('columns' => MULTI_KLASS_MAPPING['columns'] + [{ 'column' => 'X' }])
+
+    result = MappingPreview.call(source: "NHS,Name,Test1,Test2,X\n1,2,3,4,5\n", mapping: mapping)
+
+    assert_match 'Missing klass for column(s): X', result.error
+    assert_match 'record type', result.error
+  end
+
+  test 'a fixed-width mapping with column-level klasses unpacks every klass at the right offsets' do
+    mapping = {
+      'columns' => [
+        { 'column' => 'id', 'klass' => %w[A B], 'unpack_pattern' => 'a3', 'mappings' => [{ 'field' => 'id' }] },
+        { 'column' => 'a', 'klass' => 'A', 'unpack_pattern' => 'a1', 'mappings' => [{ 'field' => 'a' }] },
+        { 'column' => 'b', 'klass' => 'B', 'unpack_pattern' => 'a2', 'mappings' => [{ 'field' => 'b' }] }
+      ]
+    }
+
+    result = MappingPreview.call(source: "123X50\n", mapping: mapping)
+
+    assert_nil result.error
+    assert_equal [{ 'id' => '123', 'a' => 'X' }, { 'id' => '123', 'b' => '50' }], result.rows.map(&:fields)
+  end
+
+  test 'a multi-klass non-tabular mapping highlights every record, tagged with its row index and klasses' do
+    mapping = NON_TABULAR_ID_MAPPING.merge(
+      'columns' => [
+        NON_TABULAR_ID_MAPPING['columns'].first.merge('klass' => %w[A B]),
+        { 'column' => 'x', 'klass' => 'B', 'non_tabular_cell' => { 'lines' => 1, 'capture' => /(\w+)/ },
+          'mappings' => [{ 'field' => 'x' }] }
+      ]
+    )
+
+    result = MappingPreview.call(source: "---\n12\nfoo\n---\n34\nbar\n", mapping: mapping)
+
+    assert_nil result.error
+    assert_equal 4, result.rows.size
+    assert_equal([[0, 'id', %w[A B]], [0, 'x', %w[B]], [1, 'id', %w[A B]], [1, 'x', %w[B]]],
+                 result.highlights.map { |h| [h.row_index, h.column, h.klasses] })
+  end
 end

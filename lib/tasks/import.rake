@@ -28,38 +28,53 @@ namespace :import do
     # it, same as the real ndr_import pipeline does via NdrImport::UniversalImporterHelper.
     filename_helper = Object.new.extend(NdrImport::UniversalImporterHelper)
 
+    jsonl = File.extname(output_path).downcase == '.jsonl'
+    warn('Unrecognised OUTPUT extension, defaulting to CSV') unless jsonl || output_path.end_with?('.csv')
+    # A multi-klass mapping (more than one distinct klass across its columns) yields one record per
+    # klass instance per source row, each with its own fields -- so each gets its own file next to
+    # OUTPUT, e.g. out/result.csv -> out/result.Test_1.csv for "Test#1". A mapping with only one
+    # distinct klass, whether set at table or column level, still writes OUTPUT itself.
+    # Same klass list ndr_import's Table#masked_mappings derives.
+    klasses = table.klass ? [table.klass] : table.columns.pluck('klass').flatten.compact.uniq
+    single_klass = klasses.one?
+    output_path_for = lambda do |klass|
+      return output_path if single_klass
+
+      ext = File.extname(output_path)
+      File.join(File.dirname(output_path), "#{File.basename(output_path, ext)}.#{klass.gsub(/[^\w.-]/, '_')}#{ext}")
+    end
+
     DagsterPipes.run do |pipes|
-      row_count = 0
+      row_counts = Hash.new(0)
 
       SourceUnpacker.each_real_path(source_path) do |real_path|
         _tablename, rows, = NdrImport::File::Registry.tables(real_path, nil,
                                                              'col_sep' => ENV['DELIMITER'].presence).first
         rows = filename_helper.filename_augmented_rows(table, rows, real_path)
 
-        columns = []
-        table.transform(rows) { |_klass, fields, _index| columns |= fields.except(:rawtext).keys }
+        columns = Hash.new { |hash, klass| hash[klass] = [] }
+        columns[klasses.first] if single_klass # a single-klass OUTPUT is written even with no rows
+        table.transform(rows) { |klass, fields, _index| columns[klass] |= fields.except(:rawtext).keys }
 
-        if File.extname(output_path).downcase == '.jsonl'
-          File.open(output_path, 'w') do |out|
-            table.transform(rows) do |_klass, fields, _index|
-              out << "#{columns.index_with { |column| fields[column] }.to_json}\n"
-              row_count += 1
-            end
+        outputs = columns.to_h do |klass, klass_columns|
+          path = output_path_for.call(klass)
+          out = jsonl ? File.open(path, 'w') : CSV.open(path, 'w').tap { |csv| csv << klass_columns }
+          [klass, out]
+        end
+        begin
+          table.transform(rows) do |klass, fields, _index|
+            values = columns[klass].index_with { |column| fields[column] }
+            outputs[klass] << (jsonl ? "#{values.to_json}\n" : values.values)
+            row_counts[klass] += 1
           end
-        else
-          warn('Unrecognised OUTPUT extension, defaulting to CSV') unless output_path.end_with?('.csv')
-
-          CSV.open(output_path, 'w') do |out|
-            out << columns
-            table.transform(rows) do |_klass, fields, _index|
-              out << columns.map { |column| fields[column] }
-              row_count += 1
-            end
-          end
+        ensure
+          outputs.each_value(&:close)
         end
       end
 
-      pipes&.report_asset_materialization('row_count' => row_count)
+      metadata = { 'row_count' => row_counts.values.sum }
+      row_counts.each { |klass, count| metadata["row_count.#{klass}"] = count } unless single_klass
+      pipes&.report_asset_materialization(metadata)
     end
   rescue StandardError => e
     abort(e.message)

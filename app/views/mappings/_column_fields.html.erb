@@ -13,6 +13,12 @@
     <%= select_tag "mapping[columns][#{column_index}][standard_mapping]",
           options_for_select([["No standard mapping", ""]] + NdrImport::StandardMappings.mappings.keys.map { |k| [k, k] }, column["standard_mapping"]),
           class: "hdi-select text-sm", title: "Standard mapping" %>
+    <%# Column-level record type(s): only used when the mapping-wide "Record type" above is
+        blank (ndr_import ignores these otherwise). Comma-separated for a column shared by more
+        than one, e.g. "Patient, Test#1, Test#2". %>
+    <%= text_field_tag "mapping[columns][#{column_index}][klass]", column["klass"],
+          placeholder: "Record type(s)", title: "This column's record type(s), comma-separated -- used when the mapping has no record type of its own",
+          class: "hdi-input w-40! text-sm" %>
     <button type="button" data-action="mapping-builder#removeColumn"
             class="text-slate-400 hover:text-red-600 dark:hover:text-red-400 px-1 cursor-pointer" title="Remove column">&times;</button>
   </div>

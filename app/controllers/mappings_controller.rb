@@ -20,7 +20,7 @@ class MappingsController < ApplicationController
     :mapping_type, :klass, :header_lines,
     :start_line_pattern, :end_line_pattern, :start_in_a_record, :end_in_a_record,
     { columns: [[
-      :column, :standard_mapping, :do_not_capture, :decode_base64, :decode_word_doc,
+      :column, :standard_mapping, :klass, :do_not_capture, :decode_base64, :decode_word_doc,
       :non_tabular_lines_from, :non_tabular_lines_to, :non_tabular_capture, :unpack_pattern,
       { mappings: [%i[
         field clean format time match daysafter priority map
@@ -57,6 +57,7 @@ class MappingsController < ApplicationController
     @source = params[:source].to_s
     @delimiter = params[:delimiter].presence || ','
     @active_tab = params[:active_tab] == 'yaml' ? 'yaml' : 'form'
+    @output_klass = params[:output_klass].to_s
     assign_mapping
     draft_mapping
 
