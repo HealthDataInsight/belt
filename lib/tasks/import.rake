@@ -44,37 +44,42 @@ namespace :import do
       File.join(File.dirname(output_path), "#{File.basename(output_path, ext)}.#{klass.gsub(/[^\w.-]/, '_')}#{ext}")
     end
 
-    DagsterPipes.run do |pipes|
-      row_counts = Hash.new(0)
+    # OpenLineage reports which source columns feed which output fields (see OpenLineage) when
+    # OPENLINEAGE_URL is set, alongside (not instead of) Dagster Pipes.
+    job_name = mapping['canonical_name'].presence || File.basename(mapping_path, '.*')
+    OpenLineage.run(job_name:, table:, source_path:, output_path_for:) do
+      DagsterPipes.run do |pipes|
+        row_counts = Hash.new(0)
 
-      SourceUnpacker.each_real_path(source_path) do |real_path|
-        _tablename, rows, = NdrImport::File::Registry.tables(real_path, nil,
-                                                             'col_sep' => ENV['DELIMITER'].presence).first
-        rows = filename_helper.filename_augmented_rows(table, rows, real_path)
+        SourceUnpacker.each_real_path(source_path) do |real_path|
+          _tablename, rows, = NdrImport::File::Registry.tables(real_path, nil,
+                                                               'col_sep' => ENV['DELIMITER'].presence).first
+          rows = filename_helper.filename_augmented_rows(table, rows, real_path)
 
-        columns = Hash.new { |hash, klass| hash[klass] = [] }
-        columns[klasses.first] if single_klass # a single-klass OUTPUT is written even with no rows
-        table.transform(rows) { |klass, fields, _index| columns[klass] |= fields.except(:rawtext).keys }
+          columns = Hash.new { |hash, klass| hash[klass] = [] }
+          columns[klasses.first] if single_klass # a single-klass OUTPUT is written even with no rows
+          table.transform(rows) { |klass, fields, _index| columns[klass] |= fields.except(:rawtext).keys }
 
-        outputs = columns.to_h do |klass, klass_columns|
-          path = output_path_for.call(klass)
-          out = jsonl ? File.open(path, 'w') : CSV.open(path, 'w').tap { |csv| csv << klass_columns }
-          [klass, out]
-        end
-        begin
-          table.transform(rows) do |klass, fields, _index|
-            values = columns[klass].index_with { |column| fields[column] }
-            outputs[klass] << (jsonl ? "#{values.to_json}\n" : values.values)
-            row_counts[klass] += 1
+          outputs = columns.to_h do |klass, klass_columns|
+            path = output_path_for.call(klass)
+            out = jsonl ? File.open(path, 'w') : CSV.open(path, 'w').tap { |csv| csv << klass_columns }
+            [klass, out]
           end
-        ensure
-          outputs.each_value(&:close)
+          begin
+            table.transform(rows) do |klass, fields, _index|
+              values = columns[klass].index_with { |column| fields[column] }
+              outputs[klass] << (jsonl ? "#{values.to_json}\n" : values.values)
+              row_counts[klass] += 1
+            end
+          ensure
+            outputs.each_value(&:close)
+          end
         end
-      end
 
-      metadata = { 'row_count' => row_counts.values.sum }
-      row_counts.each { |klass, count| metadata["row_count.#{klass}"] = count } unless single_klass
-      pipes&.report_asset_materialization(metadata)
+        metadata = { 'row_count' => row_counts.values.sum }
+        row_counts.each { |klass, count| metadata["row_count.#{klass}"] = count } unless single_klass
+        pipes&.report_asset_materialization(metadata)
+      end
     end
   rescue StandardError => e
     abort(e.message)

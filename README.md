@@ -71,6 +71,23 @@ the total and `row_count.<klass>` is the count for each klass.
 The image runs in `RAILS_ENV=production` by default, which requires a secret key even for this
 command -- pass either `SECRET_KEY_BASE_DUMMY=1` (as above) or a real `RAILS_MASTER_KEY`.
 
+### OpenLineage
+
+Set `OPENLINEAGE_URL` (e.g. `http://marquez:5000`) and `bin/import` also posts
+[OpenLineage](https://openlineage.io) `START`/`COMPLETE`/`FAIL` events to its `/api/v1/lineage`
+endpoint, with column-level lineage worked out from the mapping. For each output field, the events
+record which source column(s) feed it, and whether it passes through unchanged (`IDENTITY`) or is
+changed by the mapping (`TRANSFORMATION`, e.g. `clean: :nhsnumber`). Non-tabular sources have no real
+columns, so every field comes from one `content` pseudo field, and its transformation description
+starts with the lines and pattern it's captured with. `OPENLINEAGE_NAMESPACE` sets the job namespace (default
+`belt`), and `OPENLINEAGE_API_KEY` is sent as a bearer token. If the lineage backend can't be
+reached, the import only warns; it doesn't fail.
+
+To try it locally, clone [Marquez](https://github.com/ilum-cloud/marquez) and run
+`./docker/up.sh --api-port 9000 --api-admin-port 9001 --web-port 3001 --detach` (ports moved off
+macOS's reserved 5000, and off belt's 3000), then import with `OPENLINEAGE_URL=http://localhost:9000`
+and browse the lineage at <http://localhost:3001>.
+
 ## Software Bill of Materials (SBOM)
 
 `bin/sbom` generates a CycloneDX SBOM for the production image this repo

@@ -23,3 +23,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `bin/import` command-line import for orchestration tools, with CSV or JSONL output and Dagster Pipes reporting.
 - Docker image, SBOM and weekly vulnerability scan.
 - Multi-klass mappings (column-level `klass`, including `#n` instances): one prototyper output tab and one `bin/import` output file per klass, and a per-column record type field in the form.
+- OpenLineage events from `bin/import` (set `OPENLINEAGE_URL`), with column-level lineage recording whether each field is transformed, and one `content` pseudo field for non-tabular sources.
