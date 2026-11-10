@@ -2,15 +2,16 @@
 name: CI
 
 # Runs the same gates as local bin/ci (config/ci.rb): RuboCop, bundler-audit,
-# importmap audit, Brakeman, tests and seeds. The weekly schedule re-runs the
+# importmap audit, Brakeman, tests and seeds. The daily schedule re-runs the
 # audits against fresh advisory databases, so a newly published CVE fails the
-# build even when nothing has been pushed.
+# build even when nothing has been pushed. Running daily also keeps the mise
+# and gem caches on main alive, as GitHub evicts caches unused for 7 days.
 "on":
   pull_request:
   push:
     branches: [main]
   schedule:
-    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+    - cron: "0 6 * * *" # Daily 06:00 UTC
   workflow_dispatch:
 
 permissions:
@@ -24,6 +25,9 @@ jobs:
   ci:
     name: ci
     runs-on: ubuntu-latest
+    env:
+      BUNDLE_PATH: vendor/bundle
+      BUNDLE_CLEAN: "true"
 
     steps:
       - uses: actions/checkout@v6
@@ -31,9 +35,26 @@ jobs:
       - name: Set up Ruby and Node via mise
         uses: jdx/mise-action@v2
 
+      - name: Restore gems
+        id: gems
+        uses: actions/cache/restore@v6
+        with:
+          path: vendor/bundle
+          key: gems-${{ runner.os }}-${{ hashFiles('.mise.toml', 'Gemfile.lock') }}
+          restore-keys: gems-${{ runner.os }}-
+
       # bin/ci loads Bundler before its own setup step can install gems
       - name: Install gems
         run: bundle install
+
+      # Saved straight after install, not at job end, so a failing audit
+      # still leaves a warm cache for the next run
+      - name: Save gems
+        if: steps.gems.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: vendor/bundle
+          key: ${{ steps.gems.outputs.cache-primary-key }}
 
       - name: Run bin/ci
         run: bin/ci
