@@ -62,8 +62,8 @@ unrecognised). `SOURCE`'s format is auto-detected from its extension via `NdrImp
 -- CSV, delimited, fixed-width/non-tabular text, Excel, Word, PDF and more, whatever ndr_import
 itself supports -- rather than assuming plain CSV/text.
 
-A mapping with column-level `klass`es (and no table-level one) yields one record per klass per
-source row, so it writes one file per klass next to `OUTPUT` instead, e.g. `out.csv` becomes
+A mapping with more than one distinct column-level `klass` (and no table-level one) yields one
+record per klass per source row, so it writes one file per klass next to `OUTPUT` instead, e.g. `out.csv` becomes
 `out.PathologyKlass_1.csv` and `out.RtdsKlass.csv` (anything other than letters, digits, `.`, `-`
 and `_`, such as the `#` in `PathologyKlass#1`, becomes `_`). Under Dagster Pipes, `row_count` is
 the total and `row_count.<klass>` is the count for each klass.

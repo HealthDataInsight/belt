@@ -91,6 +91,23 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test 'import:run writes OUTPUT itself when every column shares one column-level klass' do
+    mapping = {
+      'header_lines' => 1,
+      'columns' => [
+        { 'column' => 'NHS', 'klass' => 'Patient', 'mappings' => [{ 'field' => 'nhsnumber' }] },
+        { 'column' => 'Name', 'klass' => ['Patient'], 'mappings' => [{ 'field' => 'name' }] }
+      ]
+    }
+
+    with_import_files(mapping, "NHS,Name\n123,Ann\n") do |output_path|
+      Rake::Task['import:run'].execute
+
+      assert_equal "nhsnumber,name\n123,Ann\n", File.read(output_path)
+      assert_empty Dir["#{output_path.delete_suffix('.csv')}.*.csv"]
+    end
+  end
+
   private
 
   # Points MAPPING/SOURCE/OUTPUT at tempfiles holding the given mapping and source, for one run.

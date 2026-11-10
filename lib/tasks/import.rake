@@ -30,12 +30,15 @@ namespace :import do
 
     jsonl = File.extname(output_path).downcase == '.jsonl'
     warn('Unrecognised OUTPUT extension, defaulting to CSV') unless jsonl || output_path.end_with?('.csv')
-    # A multi-klass mapping (column-level klasses, no table-level one) yields one record per klass
-    # instance per source row, each with its own fields -- so each gets its own file next to
-    # OUTPUT, e.g. out/result.csv -> out/result.Test_1.csv for "Test#1". A single-klass mapping
-    # still writes OUTPUT itself.
+    # A multi-klass mapping (more than one distinct klass across its columns) yields one record per
+    # klass instance per source row, each with its own fields -- so each gets its own file next to
+    # OUTPUT, e.g. out/result.csv -> out/result.Test_1.csv for "Test#1". A mapping with only one
+    # distinct klass, whether set at table or column level, still writes OUTPUT itself.
+    # Same klass list ndr_import's Table#masked_mappings derives.
+    klasses = table.klass ? [table.klass] : table.columns.pluck('klass').flatten.compact.uniq
+    single_klass = klasses.one?
     output_path_for = lambda do |klass|
-      return output_path if table.klass
+      return output_path if single_klass
 
       ext = File.extname(output_path)
       File.join(File.dirname(output_path), "#{File.basename(output_path, ext)}.#{klass.gsub(/[^\w.-]/, '_')}#{ext}")
@@ -50,7 +53,7 @@ namespace :import do
         rows = filename_helper.filename_augmented_rows(table, rows, real_path)
 
         columns = Hash.new { |hash, klass| hash[klass] = [] }
-        columns[table.klass] if table.klass # a single-klass OUTPUT is written even with no rows
+        columns[klasses.first] if single_klass # a single-klass OUTPUT is written even with no rows
         table.transform(rows) { |klass, fields, _index| columns[klass] |= fields.except(:rawtext).keys }
 
         outputs = columns.to_h do |klass, klass_columns|
@@ -70,7 +73,7 @@ namespace :import do
       end
 
       metadata = { 'row_count' => row_counts.values.sum }
-      row_counts.each { |klass, count| metadata["row_count.#{klass}"] = count } unless table.klass
+      row_counts.each { |klass, count| metadata["row_count.#{klass}"] = count } unless single_klass
       pipes&.report_asset_materialization(metadata)
     end
   rescue StandardError => e
