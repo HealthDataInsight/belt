@@ -2,3 +2,5 @@
 ^https?://localhost
 # Private repository: 404s for anonymous link checks
 ^https://github\.com/NHSDigital/ndr_import
+# Blocks GitHub runners with intermittent 403s (npm funding links)
+^https://opencollective\.com/
