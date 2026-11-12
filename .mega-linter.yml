@@ -99,6 +99,10 @@ JAVASCRIPT_ES_PRE_COMMANDS:
 JAVASCRIPT_ES_CLI_EXECUTABLE:
   - node_modules/.bin/eslint
 
+# Generated lockfile: its registry and funding URLs aren't ours to fix, and
+# opencollective.com intermittently 403s GitHub runners.
+SPELL_LYCHEE_FILTER_REGEX_EXCLUDE: package-lock\.json
+
 SHOW_ELAPSED_TIME: false
 FILEIO_REPORTER: false
 FAIL_IF_MISSING_LINTER_IN_FLAVOR: true
