@@ -1,0 +1,4 @@
+# Local dev server URLs in the README
+^https?://localhost
+# Private repository: 404s for anonymous link checks
+^https://github\.com/NHSDigital/ndr_import

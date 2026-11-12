@@ -1,7 +1,10 @@
 {
+  "name": "belt",
+  "version": "0.0.0",
+  "private": true,
   "devDependencies": {
-    "eslint-config-standard": "^17.1.0",
-    "eslint-plugin-cypress": "^3.6.0",
-    "eslint-plugin-jasmine": "^4.2.2"
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.0.0",
+    "globals": "^17.0.0"
   }
 }

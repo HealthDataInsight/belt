@@ -7,7 +7,7 @@ export default class extends Controller {
 
   submit () {
     clearTimeout(this.timeout)
-    this.timeout = setTimeout(() => this.element.requestSubmit(), this.delayValue)
+    this.timeout = setTimeout(() => this.element.requestSubmit(), this.delayValue) // DevSkim: ignore DS172411
   }
 
   // Editing YAML directly is often mid-syntax (an unclosed quote, a half-typed key) --
