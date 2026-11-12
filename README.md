@@ -87,7 +87,7 @@ reached, the import only warns; it doesn't fail.
 To try it locally, clone [Marquez](https://github.com/ilum-cloud/marquez) and run
 `./docker/up.sh --api-port 9000 --api-admin-port 9001 --web-port 3001 --detach` (ports moved off
 macOS's reserved 5000, and off belt's 3000), then import with `OPENLINEAGE_URL=http://localhost:9000`
-and browse the lineage at <http://localhost:3001>. Marquez's UI shows one namespace at a time, so
+and browse the lineage at `http://localhost:3001`. Marquez's UI shows one namespace at a time, so
 switch it to `file` to list the datasets. It also only reads the deprecated field-level
 `transformationType`, which belt doesn't send, so it won't show `IDENTITY`/`TRANSFORMATION`.
 

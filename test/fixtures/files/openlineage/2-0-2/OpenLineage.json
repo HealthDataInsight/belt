@@ -34,7 +34,14 @@
             "eventType": {
               "description": "the current transition of the run state. It is required to issue 1 START event and 1 of [ COMPLETE, ABORT, FAIL ] event per run. Additional events with OTHER eventType can be added to the same run. For example to send additional metadata after the run is complete",
               "type": "string",
-              "enum": ["START", "RUNNING", "COMPLETE", "ABORT", "FAIL", "OTHER"],
+              "enum": [
+                "START",
+                "RUNNING",
+                "COMPLETE",
+                "ABORT",
+                "FAIL",
+                "OTHER"
+              ],
               "example": "START|RUNNING|COMPLETE|ABORT|FAIL|OTHER"
             },
             "run": {
@@ -300,5 +307,9 @@
       "required": ["_producer", "_schemaURL"]
     }
   },
-  "oneOf": [{ "$ref": "#/$defs/RunEvent" }, { "$ref": "#/$defs/DatasetEvent" }, { "$ref": "#/$defs/JobEvent" }]
+  "oneOf": [
+    { "$ref": "#/$defs/RunEvent" },
+    { "$ref": "#/$defs/DatasetEvent" },
+    { "$ref": "#/$defs/JobEvent" }
+  ]
 }
