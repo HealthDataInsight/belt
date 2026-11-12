@@ -76,7 +76,9 @@ class OpenLineageTest < ActiveSupport::TestCase
 
   # A throwaway HTTP server that answers COUNT POSTs with 201, returning their JSON bodies.
   def capture_posts(count)
-    server = TCPServer.new('127.0.0.1', 0)
+    # 127.0.0.1 is used in testing only (DevSkim DS162092 ignored): a throwaway local server
+    # receives the events.
+    server = TCPServer.new('127.0.0.1', 0) # DevSkim: ignore DS162092
     bodies = Thread.new do
       Array.new(count) do
         socket = server.accept
@@ -90,7 +92,7 @@ class OpenLineageTest < ActiveSupport::TestCase
         JSON.parse(body)
       end
     end
-    yield "http://127.0.0.1:#{server.addr[1]}/"
+    yield "http://127.0.0.1:#{server.addr[1]}/" # DevSkim: ignore DS162092
     bodies.join(5)&.value || flunk("expected #{count} POSTs")
   ensure
     server&.close
