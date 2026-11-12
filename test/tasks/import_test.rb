@@ -39,6 +39,14 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test 'import:run writes the mapped source as Parquet to OUTPUT when it ends in .parquet' do
+    with_import_files(SEX_CODES_MAPPING, "Sex\nF\nM\n", '.parquet') do |output_path|
+      Rake::Task['import:run'].execute
+
+      assert_equal [{ 'sex' => '2' }, { 'sex' => '1' }], Parquet.each_row(output_path).to_a
+    end
+  end
+
   test 'import:run maps the virtual :filename column onto every row' do
     mapping = {
       'klass' => 'Patient', 'header_lines' => 1,
@@ -153,6 +161,29 @@ class ImportTaskTest < ActiveSupport::TestCase
       assert_equal "nhsnumber,result\n123,5\n", File.read("#{base}.Test_1.csv")
     ensure
       FileUtils.rm_f(Dir["#{base}.*.csv"])
+    end
+  end
+
+  test 'import:run writes one Parquet file per klass for a multi-klass mapping' do
+    mapping = {
+      'header_lines' => 1,
+      'columns' => [
+        { 'column' => 'NHS', 'klass' => %w[Patient Test#1], 'mappings' => [{ 'field' => 'nhsnumber' }] },
+        { 'column' => 'Name', 'klass' => 'Patient', 'mappings' => [{ 'field' => 'name' }] },
+        { 'column' => 'Test1', 'klass' => 'Test#1', 'mappings' => [{ 'field' => 'result' }] }
+      ]
+    }
+
+    with_import_files(mapping, "NHS,Name,Test1\n123,Ann,5\n456,,6\n", '.parquet') do |output_path|
+      Rake::Task['import:run'].execute
+
+      base = output_path.delete_suffix('.parquet')
+      assert_equal [{ 'nhsnumber' => '123', 'name' => 'Ann' }, { 'nhsnumber' => '456', 'name' => nil }],
+                   Parquet.each_row("#{base}.Patient.parquet").to_a
+      assert_equal [{ 'nhsnumber' => '123', 'result' => '5' }, { 'nhsnumber' => '456', 'result' => '6' }],
+                   Parquet.each_row("#{base}.Test_1.parquet").to_a
+    ensure
+      FileUtils.rm_f(Dir["#{base}.*.parquet"])
     end
   end
 end

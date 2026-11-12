@@ -1,8 +1,8 @@
-# Runs a real source file through a real ndr_import mapping file and streams the result as CSV or
-# JSONL (based on OUTPUT's extension) -- the CLI equivalent of the browser preview, for calling this
-# image as an orchestration step (e.g. a Dagster shell/pipes op). See bin/import for the plain-CLI
-# wrapper around this task. Named "import" rather than "transform" since a mapping can also just
-# extract/reshape data, not always transform it.
+# Runs a real source file through a real ndr_import mapping file and streams the result as CSV,
+# JSONL or Parquet (based on OUTPUT's extension) -- the CLI equivalent of the browser preview, for
+# calling this image as an orchestration step (e.g. a Dagster shell/pipes op). See bin/import for the
+# plain-CLI wrapper around this task. Named "import" rather than "transform" since a mapping can also
+# just extract/reshape data, not always transform it.
 #
 # Unlike the browser preview (MappingPreview, which slurps the whole source into a String for a
 # textarea), this reads SOURCE via NdrImport::File::Registry -- the same Zip/SevenZip/Excel/Word/
@@ -11,10 +11,11 @@
 # (once to collect the full column set, once to write rows), so at most one row is ever in memory
 # at a time, however large SOURCE is.
 namespace :import do
-  desc 'Run SOURCE through MAPPING and write CSV/JSONL to OUTPUT (optional: DELIMITER)'
+  desc 'Run SOURCE through MAPPING and write CSV/JSONL/Parquet to OUTPUT (optional: DELIMITER)'
   task run: :environment do
     require 'csv'
     require 'json'
+    require 'parquet'
     require 'ndr_import/universal_importer_helper'
 
     mapping_path = ENV.fetch('MAPPING') { abort('MAPPING=path/to/mapping.yml is required') }
@@ -28,8 +29,10 @@ namespace :import do
     # it, same as the real ndr_import pipeline does via NdrImport::UniversalImporterHelper.
     filename_helper = Object.new.extend(NdrImport::UniversalImporterHelper)
 
-    jsonl = File.extname(output_path).downcase == '.jsonl'
-    warn('Unrecognised OUTPUT extension, defaulting to CSV') unless jsonl || output_path.end_with?('.csv')
+    ext = File.extname(output_path).downcase
+    jsonl = ext == '.jsonl'
+    parquet = ext == '.parquet'
+    warn('Unrecognised OUTPUT extension, defaulting to CSV') unless jsonl || parquet || ext == '.csv'
     # A multi-klass mapping (more than one distinct klass across its columns) yields one record per
     # klass instance per source row, each with its own fields -- so each gets its own file next to
     # OUTPUT, e.g. out/result.csv -> out/result.Test_1.csv for "Test#1". A mapping with only one
@@ -55,6 +58,25 @@ namespace :import do
         columns = Hash.new { |hash, klass| hash[klass] = [] }
         columns[klasses.first] if single_klass # a single-klass OUTPUT is written even with no rows
         table.transform(rows) { |klass, fields, _index| columns[klass] |= fields.except(:rawtext).keys }
+
+        if parquet
+          # Parquet.write_rows pulls rows from an enumerator rather than having them pushed, so each
+          # klass gets its own transform pass. Every column is a nullable string, same as CSV.
+          # ponytail: N klasses = N passes over SOURCE; feed per-klass writer threads if that's slow.
+          columns.each do |klass, klass_columns|
+            klass_rows = Enumerator.new do |yielder|
+              table.transform(rows) do |row_klass, fields, _index|
+                next unless row_klass == klass
+
+                yielder << klass_columns.map { |column| fields[column]&.to_s }
+                row_counts[klass] += 1
+              end
+            end
+            Parquet.write_rows(klass_rows, schema: klass_columns.map { |column| { column.to_s => 'string' } },
+                                           write_to: output_path_for.call(klass))
+          end
+          next
+        end
 
         outputs = columns.to_h do |klass, klass_columns|
           path = output_path_for.call(klass)
