@@ -23,4 +23,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `bin/import` command-line import for orchestration tools, with CSV or JSONL output and Dagster Pipes reporting.
 - Docker image, SBOM and weekly vulnerability scan.
 - Multi-klass mappings (column-level `klass`, including `#n` instances): one prototyper output tab per klass instance and one `bin/import` output file per klass (shared by its `#n` instances), and a per-column record type field in the form.
-- `bin/import` writes Parquet when `OUTPUT` ends in `.parquet` (every column a nullable string, like the CSV).
+- `bin/import` writes Parquet when `OUTPUT` ends in `.parquet` (every column a nullable string, like the CSV), plus a `.raw.parquet` of the unmapped source values alongside, as ndr_parquet does.

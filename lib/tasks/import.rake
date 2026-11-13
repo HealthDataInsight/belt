@@ -58,26 +58,41 @@ namespace :import do
         rows = filename_helper.filename_augmented_rows(table, rows, real_path)
 
         columns = Hash.new { |hash, klass| hash[klass] = [] }
+        raw_columns = Hash.new { |hash, klass| hash[klass] = [] }
         columns[klasses.first] if single_klass # a single-klass OUTPUT is written even with no rows
         table.transform(rows) do |klass, fields, _index|
           columns[base_klass.call(klass)] |= fields.except(:rawtext).keys
+          raw_columns[base_klass.call(klass)] |= fields[:rawtext].keys if parquet
         end
 
         if parquet
           # Parquet.write_rows pulls rows from an enumerator rather than having them pushed, so each
-          # klass gets its own transform pass. Every column is a nullable string, same as CSV.
-          # ponytail: N klasses = N passes over SOURCE; feed per-klass writer threads if that's slow.
-          columns.each do |klass, klass_columns|
-            klass_rows = Enumerator.new do |yielder|
+          # file gets its own transform pass. Every column is a nullable string, same as CSV. Like
+          # ndr_parquet, each klass also gets a raw file (out.raw.parquet / out.Klass.raw.parquet)
+          # of the source values before mapping, keyed by rawtext_name or the downcased column name.
+          # ponytail: 2 passes over SOURCE per klass; feed per-file writer threads if that's slow.
+          write_parquet = lambda do |klass, file_columns, path, &values_of|
+            written = 0
+            file_rows = Enumerator.new do |yielder|
               table.transform(rows) do |instance, fields, _index|
                 next unless base_klass.call(instance) == klass
 
-                yielder << klass_columns.map { |column| fields[column]&.to_s }
-                row_counts[klass] += 1
+                values = values_of.call(fields)
+                yielder << file_columns.map { |column| values[column]&.to_s }
+                written += 1
               end
             end
-            Parquet.write_rows(klass_rows, schema: klass_columns.map { |column| { column.to_s => 'string' } },
-                                           write_to: output_path_for.call(klass))
+            Parquet.write_rows(file_rows, schema: file_columns.map { |column| { column.to_s => 'string' } },
+                                          write_to: path)
+            written
+          end
+
+          columns.each do |klass, klass_columns|
+            path = output_path_for.call(klass)
+            ext = File.extname(path)
+            row_counts[klass] += write_parquet.call(klass, klass_columns, path) { |fields| fields }
+            raw_path = "#{path.delete_suffix(ext)}.raw#{ext}"
+            write_parquet.call(klass, raw_columns[klass], raw_path) { |fields| fields[:rawtext] }
           end
           next
         end

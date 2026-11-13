@@ -39,11 +39,15 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
-  test 'import:run writes the mapped source as Parquet to OUTPUT when it ends in .parquet' do
+  test 'import:run writes the mapped source as Parquet to OUTPUT, and the raw source alongside, for .parquet' do
     with_import_files(SEX_CODES_MAPPING, "Sex\nF\nM\n", '.parquet') do |output_path|
       Rake::Task['import:run'].execute
 
+      raw_path = output_path.sub(/\.parquet\z/, '.raw.parquet')
       assert_equal [{ 'sex' => '2' }, { 'sex' => '1' }], Parquet.each_row(output_path).to_a
+      assert_equal [{ 'sex' => 'F' }, { 'sex' => 'M' }], Parquet.each_row(raw_path).to_a
+    ensure
+      FileUtils.rm_f(raw_path)
     end
   end
 
@@ -164,7 +168,14 @@ class ImportTaskTest < ActiveSupport::TestCase
       assert_equal [{ 'nhsnumber' => '123', 'name' => 'Ann' }, { 'nhsnumber' => '456', 'name' => nil }],
                    Parquet.each_row("#{base}.Patient.parquet").to_a
       assert_equal(%w[5 7 6 8], Parquet.each_row("#{base}.Test.parquet").pluck('result'))
-      assert_equal %w[Patient Test], Dir["#{base}.*.parquet"].map { |path| path.split('.')[-2] }.sort
+      # Raw values are pre-mapping (blank stays ''), and #n instances share the union of their raw columns
+      assert_equal [{ 'nhs' => '123', 'name' => 'Ann' }, { 'nhs' => '456', 'name' => '' }],
+                   Parquet.each_row("#{base}.Patient.raw.parquet").to_a
+      assert_equal [{ 'nhs' => '123', 'test1' => '5', 'test2' => nil }, { 'nhs' => '123', 'test1' => nil, 'test2' => '7' },
+                    { 'nhs' => '456', 'test1' => '6', 'test2' => nil }, { 'nhs' => '456', 'test1' => nil, 'test2' => '8' }],
+                   Parquet.each_row("#{base}.Test.raw.parquet").to_a
+      assert_equal %w[Patient.parquet Patient.raw.parquet Test.parquet Test.raw.parquet],
+                   Dir["#{base}.*.parquet"].map { |path| path.delete_prefix("#{base}.") }.sort
     ensure
       FileUtils.rm_f(Dir["#{base}.*.parquet"])
     end

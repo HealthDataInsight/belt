@@ -59,6 +59,9 @@ docker run --rm -v /path/to/data:/data -e SECRET_KEY_BASE_DUMMY=1 \
 `.zip`/`.7z` archive), runs it through `MAPPING`, and streams the result to `OUTPUT` as CSV, JSONL
 or Parquet, picked from `OUTPUT`'s extension (`.jsonl`, `.parquet`, anything else defaults to CSV
 with a warning if unrecognised). Parquet columns are all nullable strings, the same as the CSV.
+Parquet output also gets a raw file alongside (`out.parquet` -> `out.raw.parquet`) holding each
+record's source values before mapping, keyed by `rawtext_name` or the downcased source column
+name, the same as ndr_parquet's raw files.
 `SOURCE`'s format is auto-detected from its extension via `NdrImport::File::Registry`
 -- CSV, delimited, fixed-width/non-tabular text, Excel, Word, PDF and more, whatever ndr_import
 itself supports -- rather than assuming plain CSV/text.
