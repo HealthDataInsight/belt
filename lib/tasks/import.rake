@@ -31,11 +31,13 @@ namespace :import do
     jsonl = File.extname(output_path).downcase == '.jsonl'
     warn('Unrecognised OUTPUT extension, defaulting to CSV') unless jsonl || output_path.end_with?('.csv')
     # A multi-klass mapping (more than one distinct klass across its columns) yields one record per
-    # klass instance per source row, each with its own fields -- so each gets its own file next to
-    # OUTPUT, e.g. out/result.csv -> out/result.Test_1.csv for "Test#1". A mapping with only one
-    # distinct klass, whether set at table or column level, still writes OUTPUT itself.
-    # Same klass list ndr_import's Table#masked_mappings derives.
-    klasses = table.klass ? [table.klass] : table.columns.pluck('klass').flatten.compact.uniq
+    # klass instance per source row, each with its own fields -- so each klass gets its own file next
+    # to OUTPUT, e.g. out/result.csv -> out/result.Test.csv. Instances of one klass ("Test#1",
+    # "Test#2") are the same kind of record, so share that file, as ndr_parquet does. A mapping with
+    # only one distinct klass, whether set at table or column level, still writes OUTPUT itself.
+    # Same klass list ndr_import's Table#masked_mappings derives, less the "#n" instance suffixes.
+    base_klass = ->(klass) { klass.split('#').first }
+    klasses = (table.klass ? [table.klass] : table.columns.pluck('klass').flatten.compact).map(&base_klass).uniq
     single_klass = klasses.one?
     output_path_for = lambda do |klass|
       return output_path if single_klass
@@ -54,7 +56,9 @@ namespace :import do
 
         columns = Hash.new { |hash, klass| hash[klass] = [] }
         columns[klasses.first] if single_klass # a single-klass OUTPUT is written even with no rows
-        table.transform(rows) { |klass, fields, _index| columns[klass] |= fields.except(:rawtext).keys }
+        table.transform(rows) do |klass, fields, _index|
+          columns[base_klass.call(klass)] |= fields.except(:rawtext).keys
+        end
 
         outputs = columns.to_h do |klass, klass_columns|
           path = output_path_for.call(klass)
@@ -62,7 +66,8 @@ namespace :import do
           [klass, out]
         end
         begin
-          table.transform(rows) do |klass, fields, _index|
+          table.transform(rows) do |instance, fields, _index|
+            klass = base_klass.call(instance)
             values = columns[klass].index_with { |column| fields[column] }
             outputs[klass] << (jsonl ? "#{values.to_json}\n" : values.values)
             row_counts[klass] += 1

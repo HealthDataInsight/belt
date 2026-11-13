@@ -135,22 +135,24 @@ class ImportTaskTest < ActiveSupport::TestCase
     Base64.strict_encode64(Zlib::Deflate.deflate(value.to_json))
   end
 
-  test 'import:run writes one OUTPUT file per klass for a multi-klass mapping' do
+  test 'import:run writes one OUTPUT file per klass, shared by its #n instances, for a multi-klass mapping' do
     mapping = {
       'header_lines' => 1,
       'columns' => [
-        { 'column' => 'NHS', 'klass' => %w[Patient Test#1], 'mappings' => [{ 'field' => 'nhsnumber' }] },
+        { 'column' => 'NHS', 'klass' => %w[Patient Test#1 Test#2], 'mappings' => [{ 'field' => 'nhsnumber' }] },
         { 'column' => 'Name', 'klass' => 'Patient', 'mappings' => [{ 'field' => 'name' }] },
-        { 'column' => 'Test1', 'klass' => 'Test#1', 'mappings' => [{ 'field' => 'result' }] }
+        { 'column' => 'Test1', 'klass' => 'Test#1', 'mappings' => [{ 'field' => 'result' }] },
+        { 'column' => 'Test2', 'klass' => 'Test#2', 'mappings' => [{ 'field' => 'result' }] }
       ]
     }
 
-    with_import_files(mapping, "NHS,Name,Test1\n123,Ann,5\n") do |output_path|
+    with_import_files(mapping, "NHS,Name,Test1,Test2\n123,Ann,5,7\n") do |output_path|
       Rake::Task['import:run'].execute
 
       base = output_path.delete_suffix('.csv')
       assert_equal "nhsnumber,name\n123,Ann\n", File.read("#{base}.Patient.csv")
-      assert_equal "nhsnumber,result\n123,5\n", File.read("#{base}.Test_1.csv")
+      assert_equal "nhsnumber,result\n123,5\n123,7\n", File.read("#{base}.Test.csv")
+      assert_equal %w[Patient Test], Dir["#{base}.*.csv"].map { |path| path.split('.')[-2] }.sort
     ensure
       FileUtils.rm_f(Dir["#{base}.*.csv"])
     end
