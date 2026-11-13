@@ -218,16 +218,6 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal 'xyz', line[highlight.start...highlight.finish]
   end
 
-  MULTI_KLASS_MAPPING = {
-    'header_lines' => 1,
-    'columns' => [
-      { 'column' => 'NHS', 'klass' => %w[Patient Test#1 Test#2], 'mappings' => [{ 'field' => 'nhsnumber' }] },
-      { 'column' => 'Name', 'klass' => 'Patient', 'mappings' => [{ 'field' => 'name' }] },
-      { 'column' => 'Test1', 'klass' => 'Test#1', 'mappings' => [{ 'field' => 'result' }] },
-      { 'column' => 'Test2', 'klass' => 'Test#2', 'mappings' => [{ 'field' => 'result' }] }
-    ]
-  }.freeze
-
   test 'a mapping with column-level klasses yields one row per klass instance, grouped into one table each' do
     result = MappingPreview.call(source: "NHS,Name,Test1,Test2\n123,Ann,5,7\n", mapping: MULTI_KLASS_MAPPING)
 

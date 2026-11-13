@@ -64,9 +64,9 @@ itself supports -- rather than assuming plain CSV/text.
 
 A mapping with more than one distinct column-level `klass` (and no table-level one) yields one
 record per klass per source row, so it writes one file per klass next to `OUTPUT` instead, e.g. `out.csv` becomes
-`out.PathologyKlass_1.csv` and `out.RtdsKlass.csv` (anything other than letters, digits, `.`, `-`
-and `_`, such as the `#` in `PathologyKlass#1`, becomes `_`). Under Dagster Pipes, `row_count` is
-the total and `row_count.<klass>` is the count for each klass.
+`out.PathologyKlass.csv` and `out.RtdsKlass.csv`. Every `#n` instance of a klass (`PathologyKlass#1`,
+`PathologyKlass#2`) goes in that klass's one file, as in ndr_parquet. Under Dagster Pipes, `row_count`
+is the total and `row_count.<klass>` is the count for each klass.
 
 The image runs in `RAILS_ENV=production` by default, which requires a secret key even for this
 command -- pass either `SECRET_KEY_BASE_DUMMY=1` (as above) or a real `RAILS_MASTER_KEY`.
