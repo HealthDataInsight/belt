@@ -35,7 +35,8 @@ namespace :import do
     warn('Unrecognised OUTPUT extension, defaulting to CSV') unless jsonl || parquet || ext == '.csv'
     # A multi-klass mapping (more than one distinct klass across its columns) yields one record per
     # klass instance per source row, each with its own fields -- so each klass gets its own file next
-    # to OUTPUT, e.g. out/result.csv -> out/result.Test.csv. Instances of one klass ("Test#1",
+    # to OUTPUT, named by the snake_cased klass as ndr_parquet does, e.g. out/result.csv ->
+    # out/result.pathology_test.csv for "PathologyTest". Instances of one klass ("Test#1",
     # "Test#2") are the same kind of record, so share that file, as ndr_parquet does. A mapping with
     # only one distinct klass, whether set at table or column level, still writes OUTPUT itself.
     # Same klass list ndr_import's Table#masked_mappings derives, less the "#n" instance suffixes.
@@ -46,7 +47,8 @@ namespace :import do
       return output_path if single_klass
 
       ext = File.extname(output_path)
-      File.join(File.dirname(output_path), "#{File.basename(output_path, ext)}.#{klass.gsub(/[^\w.-]/, '_')}#{ext}")
+      name = klass.underscore.gsub(/[^\w.-]/, '_') # "Rtds::TreatmentKlass" -> "rtds_treatment_klass"
+      File.join(File.dirname(output_path), "#{File.basename(output_path, ext)}.#{name}#{ext}")
     end
 
     DagsterPipes.run do |pipes|

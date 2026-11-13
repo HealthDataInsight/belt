@@ -152,9 +152,28 @@ class ImportTaskTest < ActiveSupport::TestCase
       Rake::Task['import:run'].execute
 
       base = output_path.delete_suffix('.csv')
-      assert_equal "nhsnumber,name\n123,Ann\n", File.read("#{base}.Patient.csv")
-      assert_equal "nhsnumber,result\n123,5\n123,7\n", File.read("#{base}.Test.csv")
-      assert_equal %w[Patient Test], Dir["#{base}.*.csv"].map { |path| path.split('.')[-2] }.sort
+      assert_equal "nhsnumber,name\n123,Ann\n", File.read("#{base}.patient.csv")
+      assert_equal "nhsnumber,result\n123,5\n123,7\n", File.read("#{base}.test.csv")
+      assert_equal %w[patient test], Dir["#{base}.*.csv"].map { |path| path.split('.')[-2] }.sort
+    ensure
+      FileUtils.rm_f(Dir["#{base}.*.csv"])
+    end
+  end
+
+  test 'import:run names per-klass OUTPUT files by the snake_cased klass, as ndr_parquet does' do
+    mapping = {
+      'header_lines' => 1,
+      'columns' => [
+        { 'column' => 'NHS', 'klass' => 'PathologyKlass', 'mappings' => [{ 'field' => 'nhsnumber' }] },
+        { 'column' => 'Code', 'klass' => 'Rtds::TreatmentKlass', 'mappings' => [{ 'field' => 'code' }] }
+      ]
+    }
+
+    with_import_files(mapping, "NHS,Code\n123,X\n") do |output_path|
+      Rake::Task['import:run'].execute
+
+      base = output_path.delete_suffix('.csv')
+      assert_equal %w[pathology_klass rtds_treatment_klass], Dir["#{base}.*.csv"].map { |path| path.split('.')[-2] }.sort
     ensure
       FileUtils.rm_f(Dir["#{base}.*.csv"])
     end
@@ -166,15 +185,15 @@ class ImportTaskTest < ActiveSupport::TestCase
 
       base = output_path.delete_suffix('.parquet')
       assert_equal [{ 'nhsnumber' => '123', 'name' => 'Ann' }, { 'nhsnumber' => '456', 'name' => nil }],
-                   Parquet.each_row("#{base}.Patient.parquet").to_a
-      assert_equal(%w[5 7 6 8], Parquet.each_row("#{base}.Test.parquet").pluck('result'))
+                   Parquet.each_row("#{base}.patient.parquet").to_a
+      assert_equal(%w[5 7 6 8], Parquet.each_row("#{base}.test.parquet").pluck('result'))
       # Raw values are pre-mapping (blank stays ''), and #n instances share the union of their raw columns
       assert_equal [{ 'nhs' => '123', 'name' => 'Ann' }, { 'nhs' => '456', 'name' => '' }],
-                   Parquet.each_row("#{base}.Patient.raw.parquet").to_a
+                   Parquet.each_row("#{base}.patient.raw.parquet").to_a
       assert_equal [{ 'nhs' => '123', 'test1' => '5', 'test2' => nil }, { 'nhs' => '123', 'test1' => nil, 'test2' => '7' },
                     { 'nhs' => '456', 'test1' => '6', 'test2' => nil }, { 'nhs' => '456', 'test1' => nil, 'test2' => '8' }],
-                   Parquet.each_row("#{base}.Test.raw.parquet").to_a
-      assert_equal %w[Patient.parquet Patient.raw.parquet Test.parquet Test.raw.parquet],
+                   Parquet.each_row("#{base}.test.raw.parquet").to_a
+      assert_equal %w[patient.parquet patient.raw.parquet test.parquet test.raw.parquet],
                    Dir["#{base}.*.parquet"].map { |path| path.delete_prefix("#{base}.") }.sort
     ensure
       FileUtils.rm_f(Dir["#{base}.*.parquet"])

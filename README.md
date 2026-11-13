@@ -67,8 +67,8 @@ name, the same as ndr_parquet's raw files.
 itself supports -- rather than assuming plain CSV/text.
 
 A mapping with more than one distinct column-level `klass` (and no table-level one) yields one
-record per klass per source row, so it writes one file per klass next to `OUTPUT` instead, e.g. `out.csv` becomes
-`out.PathologyKlass.csv` and `out.RtdsKlass.csv`. Every `#n` instance of a klass (`PathologyKlass#1`,
+record per klass per source row, so it writes one file per klass next to `OUTPUT` instead, named by the snake_cased klass as in
+ndr_parquet, e.g. `out.csv` becomes `out.pathology_klass.csv` and `out.rtds_klass.csv`. Every `#n` instance of a klass (`PathologyKlass#1`,
 `PathologyKlass#2`) goes in that klass's one file, as in ndr_parquet. Under Dagster Pipes, `row_count`
 is the total and `row_count.<klass>` is the count for each klass.
 
