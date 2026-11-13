@@ -22,5 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Drag-and-drop source files (including zip and 7z), with sampling of large files and a drafted first mapping.
 - `bin/import` command-line import for orchestration tools, with CSV or JSONL output and Dagster Pipes reporting.
 - Docker image, SBOM and weekly vulnerability scan.
-- Multi-klass mappings (column-level `klass`, including `#n` instances): one prototyper output tab per klass instance and one `bin/import` output file per klass, named by the snake_cased klass as in ndr_parquet (shared by its `#n` instances), and a per-column record type field in the form.
-- `bin/import` writes Parquet when `OUTPUT` ends in `.parquet` (every column a nullable string, like the CSV), plus a `.raw.parquet` of the unmapped source values alongside, as ndr_parquet does.
+- Multi-klass mappings (column-level `klass`, including `#n` instances): one prototyper output tab per klass instance and `bin/import` output files per klass (shared by its `#n` instances), and a per-column record type field in the form.
+- `bin/import` writes Parquet (every column a nullable string, like the CSV).
+- `bin/import` prints a JSON manifest of the files it wrote to stdout, and passes the same `files` list to Dagster Pipes.
+
+### Changed
+
+- **Breaking:** `bin/import MAPPING SOURCE OUTPUT_DIR FORMAT [DELIMITER]` replaces `bin/import MAPPING SOURCE OUTPUT [DELIMITER]`. It names its files the ndr_parquet way for every format, `OUTPUT_DIR/<source>.<klass>.mapped.<format>` plus a `.raw.<format>` of the unmapped source values, and an unknown `FORMAT` is an error rather than falling back to CSV.

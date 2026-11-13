@@ -13,19 +13,21 @@ class DagsterPipes
   PROTOCOL_VERSION = '0.1'.freeze
 
   # Yields a DagsterPipes for the block's duration (or nil, if not launched under Dagster Pipes),
-  # reporting the block's exception back to the orchestrator, if any, before re-raising it.
+  # returning the block's value, and reporting the block's exception back to the orchestrator, if
+  # any, before re-raising it.
   def self.run
     return yield(nil) unless ENV['DAGSTER_PIPES_CONTEXT']
 
     pipes = new
     pipes.write('opened', 'extras' => {})
     begin
-      yield(pipes)
+      result = yield(pipes)
     rescue StandardError => e
       pipes.write('closed', 'exception' => pipes.send(:exception_payload, e))
       raise
     end
     pipes.write('closed', {})
+    result
   end
 
   def initialize
