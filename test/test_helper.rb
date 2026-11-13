@@ -11,6 +11,15 @@ module ActiveSupport
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
 
-    # Add more helper methods to be used by all tests here...
+    # A Patient plus two instances of Test ("Test#1", "Test#2"), for the preview and import:run tests.
+    MULTI_KLASS_MAPPING = {
+      'header_lines' => 1,
+      'columns' => [
+        { 'column' => 'NHS', 'klass' => %w[Patient Test#1 Test#2], 'mappings' => [{ 'field' => 'nhsnumber' }] },
+        { 'column' => 'Name', 'klass' => 'Patient', 'mappings' => [{ 'field' => 'name' }] },
+        { 'column' => 'Test1', 'klass' => 'Test#1', 'mappings' => [{ 'field' => 'result' }] },
+        { 'column' => 'Test2', 'klass' => 'Test#2', 'mappings' => [{ 'field' => 'result' }] }
+      ]
+    }.freeze
   end
 end

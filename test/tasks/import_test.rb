@@ -143,45 +143,28 @@ class ImportTaskTest < ActiveSupport::TestCase
     Base64.strict_encode64(Zlib::Deflate.deflate(value.to_json))
   end
 
-  test 'import:run writes one OUTPUT file per klass for a multi-klass mapping' do
-    mapping = {
-      'header_lines' => 1,
-      'columns' => [
-        { 'column' => 'NHS', 'klass' => %w[Patient Test#1], 'mappings' => [{ 'field' => 'nhsnumber' }] },
-        { 'column' => 'Name', 'klass' => 'Patient', 'mappings' => [{ 'field' => 'name' }] },
-        { 'column' => 'Test1', 'klass' => 'Test#1', 'mappings' => [{ 'field' => 'result' }] }
-      ]
-    }
-
-    with_import_files(mapping, "NHS,Name,Test1\n123,Ann,5\n") do |output_path|
+  test 'import:run writes one OUTPUT file per klass, shared by its #n instances, for a multi-klass mapping' do
+    with_import_files(MULTI_KLASS_MAPPING, "NHS,Name,Test1,Test2\n123,Ann,5,7\n") do |output_path|
       Rake::Task['import:run'].execute
 
       base = output_path.delete_suffix('.csv')
       assert_equal "nhsnumber,name\n123,Ann\n", File.read("#{base}.Patient.csv")
-      assert_equal "nhsnumber,result\n123,5\n", File.read("#{base}.Test_1.csv")
+      assert_equal "nhsnumber,result\n123,5\n123,7\n", File.read("#{base}.Test.csv")
+      assert_equal %w[Patient Test], Dir["#{base}.*.csv"].map { |path| path.split('.')[-2] }.sort
     ensure
       FileUtils.rm_f(Dir["#{base}.*.csv"])
     end
   end
 
-  test 'import:run writes one Parquet file per klass for a multi-klass mapping' do
-    mapping = {
-      'header_lines' => 1,
-      'columns' => [
-        { 'column' => 'NHS', 'klass' => %w[Patient Test#1], 'mappings' => [{ 'field' => 'nhsnumber' }] },
-        { 'column' => 'Name', 'klass' => 'Patient', 'mappings' => [{ 'field' => 'name' }] },
-        { 'column' => 'Test1', 'klass' => 'Test#1', 'mappings' => [{ 'field' => 'result' }] }
-      ]
-    }
-
-    with_import_files(mapping, "NHS,Name,Test1\n123,Ann,5\n456,,6\n", '.parquet') do |output_path|
+  test 'import:run writes one Parquet file per klass, shared by its #n instances, for a multi-klass mapping' do
+    with_import_files(MULTI_KLASS_MAPPING, "NHS,Name,Test1,Test2\n123,Ann,5,7\n456,,6,8\n", '.parquet') do |output_path|
       Rake::Task['import:run'].execute
 
       base = output_path.delete_suffix('.parquet')
       assert_equal [{ 'nhsnumber' => '123', 'name' => 'Ann' }, { 'nhsnumber' => '456', 'name' => nil }],
                    Parquet.each_row("#{base}.Patient.parquet").to_a
-      assert_equal [{ 'nhsnumber' => '123', 'result' => '5' }, { 'nhsnumber' => '456', 'result' => '6' }],
-                   Parquet.each_row("#{base}.Test_1.parquet").to_a
+      assert_equal(%w[5 7 6 8], Parquet.each_row("#{base}.Test.parquet").pluck('result'))
+      assert_equal %w[Patient Test], Dir["#{base}.*.parquet"].map { |path| path.split('.')[-2] }.sort
     ensure
       FileUtils.rm_f(Dir["#{base}.*.parquet"])
     end

@@ -34,11 +34,13 @@ namespace :import do
     parquet = ext == '.parquet'
     warn('Unrecognised OUTPUT extension, defaulting to CSV') unless jsonl || parquet || ext == '.csv'
     # A multi-klass mapping (more than one distinct klass across its columns) yields one record per
-    # klass instance per source row, each with its own fields -- so each gets its own file next to
-    # OUTPUT, e.g. out/result.csv -> out/result.Test_1.csv for "Test#1". A mapping with only one
-    # distinct klass, whether set at table or column level, still writes OUTPUT itself.
-    # Same klass list ndr_import's Table#masked_mappings derives.
-    klasses = table.klass ? [table.klass] : table.columns.pluck('klass').flatten.compact.uniq
+    # klass instance per source row, each with its own fields -- so each klass gets its own file next
+    # to OUTPUT, e.g. out/result.csv -> out/result.Test.csv. Instances of one klass ("Test#1",
+    # "Test#2") are the same kind of record, so share that file, as ndr_parquet does. A mapping with
+    # only one distinct klass, whether set at table or column level, still writes OUTPUT itself.
+    # Same klass list ndr_import's Table#masked_mappings derives, less the "#n" instance suffixes.
+    base_klass = ->(klass) { klass.split('#').first }
+    klasses = (table.klass ? [table.klass] : table.columns.pluck('klass').flatten.compact).map(&base_klass).uniq
     single_klass = klasses.one?
     output_path_for = lambda do |klass|
       return output_path if single_klass
@@ -57,7 +59,9 @@ namespace :import do
 
         columns = Hash.new { |hash, klass| hash[klass] = [] }
         columns[klasses.first] if single_klass # a single-klass OUTPUT is written even with no rows
-        table.transform(rows) { |klass, fields, _index| columns[klass] |= fields.except(:rawtext).keys }
+        table.transform(rows) do |klass, fields, _index|
+          columns[base_klass.call(klass)] |= fields.except(:rawtext).keys
+        end
 
         if parquet
           # Parquet.write_rows pulls rows from an enumerator rather than having them pushed, so each
@@ -65,8 +69,8 @@ namespace :import do
           # ponytail: N klasses = N passes over SOURCE; feed per-klass writer threads if that's slow.
           columns.each do |klass, klass_columns|
             klass_rows = Enumerator.new do |yielder|
-              table.transform(rows) do |row_klass, fields, _index|
-                next unless row_klass == klass
+              table.transform(rows) do |instance, fields, _index|
+                next unless base_klass.call(instance) == klass
 
                 yielder << klass_columns.map { |column| fields[column]&.to_s }
                 row_counts[klass] += 1
@@ -84,7 +88,8 @@ namespace :import do
           [klass, out]
         end
         begin
-          table.transform(rows) do |klass, fields, _index|
+          table.transform(rows) do |instance, fields, _index|
+            klass = base_klass.call(instance)
             values = columns[klass].index_with { |column| fields[column] }
             outputs[klass] << (jsonl ? "#{values.to_json}\n" : values.values)
             row_counts[klass] += 1
