@@ -52,25 +52,56 @@ running a real import as a step in an orchestration tool (Dagster, etc.):
 docker build -t app .
 
 docker run --rm -v /path/to/data:/data -e SECRET_KEY_BASE_DUMMY=1 \
-  app bin/import /data/mapping.yml /data/source.csv /data/out.csv
+  app bin/import /data/mapping.yml /data/source.csv /data/out csv
 ```
 
-`bin/import MAPPING SOURCE OUTPUT [DELIMITER]` reads `SOURCE` (unpacking it first if it's a
-`.zip`/`.7z` archive), runs it through `MAPPING`, and streams the result to `OUTPUT` as CSV, JSONL
-or Parquet, picked from `OUTPUT`'s extension (`.jsonl`, `.parquet`, anything else defaults to CSV
-with a warning if unrecognised). Parquet columns are all nullable strings, the same as the CSV.
-Parquet output also gets a raw file alongside (`out.parquet` -> `out.raw.parquet`) holding each
-record's source values before mapping, keyed by `rawtext_name` or the downcased source column
-name, the same as ndr_parquet's raw files.
+`bin/import MAPPING SOURCE OUTPUT_DIR FORMAT [DELIMITER]` reads `SOURCE` (unpacking it first if it's a
+`.zip`/`.7z` archive), runs it through `MAPPING`, and streams the result into `OUTPUT_DIR` (created
+if missing) as `FORMAT`: `csv`, `jsonl` or `parquet`. Any other `FORMAT` is an error. Parquet
+columns are all nullable strings, the same as the CSV.
 `SOURCE`'s format is auto-detected from its extension via `NdrImport::File::Registry`
 -- CSV, delimited, fixed-width/non-tabular text, Excel, Word, PDF and more, whatever ndr_import
 itself supports -- rather than assuming plain CSV/text.
 
-A mapping with more than one distinct column-level `klass` (and no table-level one) yields one
-record per klass per source row, so it writes one file per klass next to `OUTPUT` instead, named by the snake_cased klass as in
-ndr_parquet, e.g. `out.csv` becomes `out.pathology_klass.csv` and `out.rtds_klass.csv`. Every `#n` instance of a klass (`PathologyKlass#1`,
-`PathologyKlass#2`) goes in that klass's one file, as in ndr_parquet. Under Dagster Pipes, `row_count`
-is the total and `row_count.<klass>` is the count for each klass.
+Output files are named the way ndr_parquet names them, two per klass, whatever the format:
+
+```text
+OUTPUT_DIR/<source>.<klass>.mapped.<format>   # the mapped fields
+OUTPUT_DIR/<source>.<klass>.raw.<format>      # the source values before mapping
+```
+
+`<source>` is `SOURCE`'s file name without its extension (an archive's own name), and `<klass>`
+is the snake_cased klass, with namespaces flattened: `ABC_June.xlsm` with klasses `PathologyKlass`
+and `Rtds::TreatmentKlass` gives `ABC_June.pathology_klass.mapped.csv`,
+`ABC_June.pathology_klass.raw.csv`, `ABC_June.rtds_treatment_klass.mapped.csv` and
+`ABC_June.rtds_treatment_klass.raw.csv`. Raw columns are keyed by `rawtext_name` or the downcased
+source column name, as in ndr_parquet. Every `#n` instance of a klass (`PathologyKlass#1`,
+`PathologyKlass#2`) goes in that klass's files. A klass with no records gets no files, and an
+existing file with the same name is overwritten.
+
+When it finishes, `bin/import` prints a JSON manifest of the files it wrote to stdout (warnings go
+to stderr, so stdout is safe to parse):
+
+```json
+{
+  "source": "/data/source.csv",
+  "mapping": "/data/mapping.yml",
+  "format": "csv",
+  "files": [
+    { "path": "/data/out/source.patient.mapped.csv", "klass": "Patient", "kind": "mapped",
+      "total_rows": 120, "columns": ["nhsnumber", "sex"] },
+    { "path": "/data/out/source.patient.raw.csv", "klass": "Patient", "kind": "raw",
+      "total_rows": 120, "columns": ["nhs number", "sex"] }
+  ],
+  "row_count": 120,
+  "versions": { "ndr_import": "11.7.0", "ruby": "4.0.9" }
+}
+```
+
+On failure it exits non-zero with the message on stderr and prints no manifest. A file written
+before the failure may be left behind, so only trust files listed in a manifest. Under Dagster
+Pipes, the materialization metadata carries the same `files` list, `row_count` (the total) and
+`row_count.<klass>` (the count for each klass).
 
 The image runs in `RAILS_ENV=production` by default, which requires a secret key even for this
 command -- pass either `SECRET_KEY_BASE_DUMMY=1` (as above) or a real `RAILS_MASTER_KEY`.

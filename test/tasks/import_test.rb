@@ -6,6 +6,14 @@ class ImportTaskTest < ActiveSupport::TestCase
     'columns' => [{ 'column' => 'Sex', 'mappings' => [{ 'field' => 'sex', 'map' => { 'M' => '1', 'F' => '2' } }] }]
   }.freeze
 
+  NAMESPACED_MAPPING = {
+    'header_lines' => 1,
+    'columns' => [
+      { 'column' => 'NHS', 'klass' => 'PathologyKlass', 'mappings' => [{ 'field' => 'nhsnumber' }] },
+      { 'column' => 'Code', 'klass' => 'Rtds::TreatmentKlass', 'mappings' => [{ 'field' => 'code' }] }
+    ]
+  }.freeze
+
   # Loads just this task, not Rails.application.load_tasks: a full `rails test` run has already loaded every
   # .rake file once (for test:prepare), and loading the gems' task files again redefines their constants.
   # The tests #execute the task rather than #invoke it, skipping its :environment prerequisite, since
@@ -16,38 +24,93 @@ class ImportTaskTest < ActiveSupport::TestCase
   end
 
   teardown do
-    ENV.delete('MAPPING')
-    ENV.delete('SOURCE')
-    ENV.delete('OUTPUT')
-    ENV.delete('DAGSTER_PIPES_CONTEXT')
-    ENV.delete('DAGSTER_PIPES_MESSAGES')
+    %w[MAPPING SOURCE OUTPUT_DIR FORMAT DAGSTER_PIPES_CONTEXT DAGSTER_PIPES_MESSAGES].each { |name| ENV.delete(name) }
   end
 
-  test 'import:run writes the mapped source as CSV to OUTPUT' do
-    with_import_files(SEX_CODES_MAPPING, "Sex\nF\nM\n") do |output_path|
-      Rake::Task['import:run'].execute
+  %w[csv jsonl parquet].each do |format|
+    test "import:run writes mapped and raw #{format} files for a single-klass mapping" do
+      with_import_files(SEX_CODES_MAPPING, "Sex\nF\nM\n", format) do |output_dir, source_name|
+        manifest = run_import
 
-      assert_equal "sex\n2\n1\n", File.read(output_path)
+        assert_equal [{ 'sex' => '2' }, { 'sex' => '1' }],
+                     read_rows("#{output_dir}/#{source_name}.patient.mapped.#{format}", format)
+        assert_equal [{ 'sex' => 'F' }, { 'sex' => 'M' }],
+                     read_rows("#{output_dir}/#{source_name}.patient.raw.#{format}", format)
+        assert_equal %W[patient.mapped.#{format} patient.raw.#{format}], output_files(output_dir, source_name)
+        assert_equal(manifest['files'].pluck('path'), %w[mapped raw].map do |kind|
+          "#{output_dir}/#{source_name}.patient.#{kind}.#{format}"
+        end)
+      end
+    end
+
+    test "import:run writes one pair of #{format} files per klass, shared by its #n instances" do
+      with_import_files(MULTI_KLASS_MAPPING, "NHS,Name,Test1,Test2\n123,Ann,5,7\n456,,6,8\n", format) do |output_dir, source_name|
+        run_import
+
+        base = "#{output_dir}/#{source_name}"
+        assert_equal [{ 'nhsnumber' => '123', 'name' => 'Ann' }, { 'nhsnumber' => '456', 'name' => nil }],
+                     read_rows("#{base}.patient.mapped.#{format}", format)
+        assert_equal(%w[5 7 6 8], read_rows("#{base}.test.mapped.#{format}", format).pluck('result'))
+        # Raw values are pre-mapping (blank stays ''), and #n instances share the union of their raw columns
+        assert_equal [{ 'nhs' => '123', 'name' => 'Ann' }, { 'nhs' => '456', 'name' => '' }],
+                     read_rows("#{base}.patient.raw.#{format}", format)
+        assert_equal [{ 'nhs' => '123', 'test1' => '5', 'test2' => nil }, { 'nhs' => '123', 'test1' => nil, 'test2' => '7' },
+                      { 'nhs' => '456', 'test1' => '6', 'test2' => nil }, { 'nhs' => '456', 'test1' => nil, 'test2' => '8' }],
+                     read_rows("#{base}.test.raw.#{format}", format)
+        assert_equal %W[patient.mapped.#{format} patient.raw.#{format} test.mapped.#{format} test.raw.#{format}],
+                     output_files(output_dir, source_name)
+      end
+    end
+
+    test "import:run flattens namespaced klasses into #{format} file names" do
+      with_import_files(NAMESPACED_MAPPING, "NHS,Code\n123,X\n", format) do |output_dir, source_name|
+        run_import
+
+        assert_equal %W[pathology_klass.mapped.#{format} pathology_klass.raw.#{format}
+                        rtds_treatment_klass.mapped.#{format} rtds_treatment_klass.raw.#{format}],
+                     output_files(output_dir, source_name)
+      end
     end
   end
 
-  test 'import:run writes the mapped source as JSONL to OUTPUT when it ends in .jsonl' do
-    with_import_files(SEX_CODES_MAPPING, "Sex\nF\nM\n", '.jsonl') do |output_path|
-      Rake::Task['import:run'].execute
+  test 'import:run prints a JSON manifest of the files it wrote to stdout' do
+    with_import_files(MULTI_KLASS_MAPPING, "NHS,Name,Test1,Test2\n123,Ann,5,7\n") do |output_dir, source_name|
+      manifest = run_import
 
-      assert_equal "{\"sex\":\"2\"}\n{\"sex\":\"1\"}\n", File.read(output_path)
+      assert_equal ENV.fetch('SOURCE'), manifest['source']
+      assert_equal ENV.fetch('MAPPING'), manifest['mapping']
+      assert_equal 'csv', manifest['format']
+      assert_equal 3, manifest['row_count']
+      assert_equal({ 'ndr_import' => NdrImport::VERSION, 'ruby' => RUBY_VERSION }, manifest['versions'])
+      assert_equal [
+        { 'path' => "#{output_dir}/#{source_name}.patient.mapped.csv", 'klass' => 'Patient', 'kind' => 'mapped',
+          'total_rows' => 1, 'columns' => %w[nhsnumber name] },
+        { 'path' => "#{output_dir}/#{source_name}.patient.raw.csv", 'klass' => 'Patient', 'kind' => 'raw',
+          'total_rows' => 1, 'columns' => %w[nhs name] },
+        { 'path' => "#{output_dir}/#{source_name}.test.mapped.csv", 'klass' => 'Test', 'kind' => 'mapped',
+          'total_rows' => 2, 'columns' => %w[nhsnumber result] },
+        { 'path' => "#{output_dir}/#{source_name}.test.raw.csv", 'klass' => 'Test', 'kind' => 'raw',
+          'total_rows' => 2, 'columns' => %w[nhs test1 test2] }
+      ], manifest['files']
     end
   end
 
-  test 'import:run writes the mapped source as Parquet to OUTPUT, and the raw source alongside, for .parquet' do
-    with_import_files(SEX_CODES_MAPPING, "Sex\nF\nM\n", '.parquet') do |output_path|
-      Rake::Task['import:run'].execute
+  test 'import:run aborts on an unknown FORMAT, writing nothing' do
+    with_import_files(SEX_CODES_MAPPING, "Sex\nF\n", 'txt') do |output_dir|
+      error = nil
+      assert_output('', /Unknown FORMAT "txt"/) { error = assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
 
-      raw_path = output_path.sub(/\.parquet\z/, '.raw.parquet')
-      assert_equal [{ 'sex' => '2' }, { 'sex' => '1' }], Parquet.each_row(output_path).to_a
-      assert_equal [{ 'sex' => 'F' }, { 'sex' => 'M' }], Parquet.each_row(raw_path).to_a
-    ensure
-      FileUtils.rm_f(raw_path)
+      assert_not error.success?
+      assert_empty Dir.children(output_dir)
+    end
+  end
+
+  test 'import:run creates OUTPUT_DIR if it does not exist' do
+    with_import_files(SEX_CODES_MAPPING, "Sex\nF\n") do |output_dir, source_name|
+      ENV['OUTPUT_DIR'] = "#{output_dir}/nested/out"
+      run_import
+
+      assert_equal %w[patient.mapped.csv patient.raw.csv], output_files(ENV.fetch('OUTPUT_DIR'), source_name)
     end
   end
 
@@ -60,50 +123,16 @@ class ImportTaskTest < ActiveSupport::TestCase
       ]
     }
 
-    with_import_files(mapping, "Sex\nF\nM\n") do |output_path, source_path|
-      Rake::Task['import:run'].execute
+    with_import_files(mapping, "Sex\nF\nM\n") do |output_dir, source_name|
+      run_import
 
-      expected_filename = File.basename(source_path)
-      assert_equal "source_blob,sex\n#{expected_filename},F\n#{expected_filename},M\n", File.read(output_path)
+      expected_filename = File.basename(ENV.fetch('SOURCE'))
+      assert_equal "source_blob,sex\n#{expected_filename},F\n#{expected_filename},M\n",
+                   File.read("#{output_dir}/#{source_name}.patient.mapped.csv")
     end
   end
 
-  test 'import:run reports row_count to Dagster Pipes when launched under it' do
-    mapping = {
-      'klass' => 'Patient', 'header_lines' => 1,
-      'columns' => [{ 'column' => 'Sex', 'mappings' => [{ 'field' => 'sex' }] }]
-    }
-
-    with_import_files(mapping, "Sex\nF\nM\n") do
-      Tempfile.create(['messages', '.jsonl']) do |messages_file|
-        ENV['DAGSTER_PIPES_CONTEXT'] = encode_pipes_param({ 'data' => { 'asset_keys' => ['landing/patients'] } })
-        ENV['DAGSTER_PIPES_MESSAGES'] = encode_pipes_param({ 'path' => messages_file.path })
-
-        Rake::Task['import:run'].execute
-
-        methods = File.readlines(messages_file.path).map { |line| JSON.parse(line)['method'] }
-        assert_equal %w[opened report_asset_materialization closed], methods
-
-        materialization = JSON.parse(File.readlines(messages_file.path)[1])['params']
-        assert_equal({ 'type' => '__infer__', 'raw_value' => 2 }, materialization['metadata']['row_count'])
-      end
-    end
-  end
-
-  test 'import:run warns and defaults to CSV for an unrecognised OUTPUT extension' do
-    mapping = {
-      'klass' => 'Patient', 'header_lines' => 1,
-      'columns' => [{ 'column' => 'Sex', 'mappings' => [{ 'field' => 'sex' }] }]
-    }
-
-    with_import_files(mapping, "Sex\nF\n", '.txt') do |output_path|
-      assert_output(nil, /Unrecognised OUTPUT extension/) { Rake::Task['import:run'].execute }
-
-      assert_equal "sex\nF\n", File.read(output_path)
-    end
-  end
-
-  test 'import:run writes OUTPUT itself when every column shares one column-level klass' do
+  test 'import:run writes one klass\'s files when every column shares one column-level klass' do
     mapping = {
       'header_lines' => 1,
       'columns' => [
@@ -112,91 +141,66 @@ class ImportTaskTest < ActiveSupport::TestCase
       ]
     }
 
-    with_import_files(mapping, "NHS,Name\n123,Ann\n") do |output_path|
-      Rake::Task['import:run'].execute
+    with_import_files(mapping, "NHS,Name\n123,Ann\n") do |output_dir, source_name|
+      run_import
 
-      assert_equal "nhsnumber,name\n123,Ann\n", File.read(output_path)
-      assert_empty Dir["#{output_path.delete_suffix('.csv')}.*.csv"]
+      assert_equal "nhsnumber,name\n123,Ann\n", File.read("#{output_dir}/#{source_name}.patient.mapped.csv")
+      assert_equal %w[patient.mapped.csv patient.raw.csv], output_files(output_dir, source_name)
+    end
+  end
+
+  test 'import:run reports row_count and files to Dagster Pipes when launched under it' do
+    with_import_files(MULTI_KLASS_MAPPING, "NHS,Name,Test1,Test2\n123,Ann,5,7\n") do
+      Tempfile.create(['messages', '.jsonl']) do |messages_file|
+        ENV['DAGSTER_PIPES_CONTEXT'] = encode_pipes_param({ 'data' => { 'asset_keys' => ['landing/patients'] } })
+        ENV['DAGSTER_PIPES_MESSAGES'] = encode_pipes_param({ 'path' => messages_file.path })
+
+        manifest = run_import
+
+        methods = File.readlines(messages_file.path).map { |line| JSON.parse(line)['method'] }
+        assert_equal %w[opened report_asset_materialization closed], methods
+
+        metadata = JSON.parse(File.readlines(messages_file.path)[1])['params']['metadata'].transform_values { _1['raw_value'] }
+        assert_equal({ 'row_count' => 3, 'row_count.Patient' => 1, 'row_count.Test' => 2, 'files' => manifest['files'] },
+                     metadata)
+      end
     end
   end
 
   private
 
-  # Points MAPPING/SOURCE/OUTPUT at tempfiles holding the given mapping and source, for one run.
-  def with_import_files(mapping, source, output_extension = '.csv')
-    Tempfile.create(['mapping', '.yml']) do |mapping_file|
-      mapping_file.write(YAML.dump(mapping))
-      mapping_file.flush
+  # Points MAPPING/SOURCE/OUTPUT_DIR/FORMAT at a temp mapping, source and output directory for one
+  # run, yielding the output directory and the source's basename without its extension.
+  def with_import_files(mapping, source, format = 'csv')
+    Dir.mktmpdir do |dir|
+      ENV['MAPPING'] = File.join(dir, 'mapping.yml').tap { |path| File.write(path, YAML.dump(mapping)) }
+      ENV['SOURCE'] = File.join(dir, 'source_data.csv').tap { |path| File.write(path, source) }
+      ENV['OUTPUT_DIR'] = File.join(dir, 'out').tap { |path| Dir.mkdir(path) }
+      ENV['FORMAT'] = format
 
-      Tempfile.create(['source', '.csv']) do |source_file|
-        source_file.write(source)
-        source_file.flush
+      yield ENV.fetch('OUTPUT_DIR'), 'source_data'
+    end
+  end
 
-        Tempfile.create(['output', output_extension]) do |output_file|
-          ENV['MAPPING'] = mapping_file.path
-          ENV['SOURCE'] = source_file.path
-          ENV['OUTPUT'] = output_file.path
+  # Runs the task, returning the JSON manifest it printed to stdout.
+  def run_import
+    JSON.parse(capture_io { Rake::Task['import:run'].execute }.first)
+  end
 
-          yield output_file.path, source_file.path
-        end
-      end
+  def output_files(output_dir, source_name)
+    Dir.children(output_dir).select { |name| File.file?(File.join(output_dir, name)) }.
+      map { |name| name.delete_prefix("#{source_name}.") }.sort
+  end
+
+  def read_rows(path, format)
+    case format
+    when 'csv' then CSV.read(path, headers: true).map(&:to_h)
+    when 'jsonl' then File.readlines(path).map { |line| JSON.parse(line) }
+    when 'parquet' then Parquet.each_row(path).to_a
     end
   end
 
   def encode_pipes_param(value)
     Base64.strict_encode64(Zlib::Deflate.deflate(value.to_json))
-  end
-
-  test 'import:run writes one OUTPUT file per klass, shared by its #n instances, for a multi-klass mapping' do
-    with_import_files(MULTI_KLASS_MAPPING, "NHS,Name,Test1,Test2\n123,Ann,5,7\n") do |output_path|
-      Rake::Task['import:run'].execute
-
-      base = output_path.delete_suffix('.csv')
-      assert_equal "nhsnumber,name\n123,Ann\n", File.read("#{base}.patient.csv")
-      assert_equal "nhsnumber,result\n123,5\n123,7\n", File.read("#{base}.test.csv")
-      assert_equal %w[patient test], Dir["#{base}.*.csv"].map { |path| path.split('.')[-2] }.sort
-    ensure
-      FileUtils.rm_f(Dir["#{base}.*.csv"])
-    end
-  end
-
-  test 'import:run names per-klass OUTPUT files by the snake_cased klass, as ndr_parquet does' do
-    mapping = {
-      'header_lines' => 1,
-      'columns' => [
-        { 'column' => 'NHS', 'klass' => 'PathologyKlass', 'mappings' => [{ 'field' => 'nhsnumber' }] },
-        { 'column' => 'Code', 'klass' => 'Rtds::TreatmentKlass', 'mappings' => [{ 'field' => 'code' }] }
-      ]
-    }
-
-    with_import_files(mapping, "NHS,Code\n123,X\n") do |output_path|
-      Rake::Task['import:run'].execute
-
-      base = output_path.delete_suffix('.csv')
-      assert_equal %w[pathology_klass rtds_treatment_klass], Dir["#{base}.*.csv"].map { |path| path.split('.')[-2] }.sort
-    ensure
-      FileUtils.rm_f(Dir["#{base}.*.csv"])
-    end
-  end
-
-  test 'import:run writes one Parquet file per klass, shared by its #n instances, for a multi-klass mapping' do
-    with_import_files(MULTI_KLASS_MAPPING, "NHS,Name,Test1,Test2\n123,Ann,5,7\n456,,6,8\n", '.parquet') do |output_path|
-      Rake::Task['import:run'].execute
-
-      base = output_path.delete_suffix('.parquet')
-      assert_equal [{ 'nhsnumber' => '123', 'name' => 'Ann' }, { 'nhsnumber' => '456', 'name' => nil }],
-                   Parquet.each_row("#{base}.patient.parquet").to_a
-      assert_equal(%w[5 7 6 8], Parquet.each_row("#{base}.test.parquet").pluck('result'))
-      # Raw values are pre-mapping (blank stays ''), and #n instances share the union of their raw columns
-      assert_equal [{ 'nhs' => '123', 'name' => 'Ann' }, { 'nhs' => '456', 'name' => '' }],
-                   Parquet.each_row("#{base}.patient.raw.parquet").to_a
-      assert_equal [{ 'nhs' => '123', 'test1' => '5', 'test2' => nil }, { 'nhs' => '123', 'test1' => nil, 'test2' => '7' },
-                    { 'nhs' => '456', 'test1' => '6', 'test2' => nil }, { 'nhs' => '456', 'test1' => nil, 'test2' => '8' }],
-                   Parquet.each_row("#{base}.test.raw.parquet").to_a
-      assert_equal %w[patient.parquet patient.raw.parquet test.parquet test.raw.parquet],
-                   Dir["#{base}.*.parquet"].map { |path| path.delete_prefix("#{base}.") }.sort
-    ensure
-      FileUtils.rm_f(Dir["#{base}.*.parquet"])
-    end
   end
 end

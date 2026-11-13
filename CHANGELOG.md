@@ -20,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Browser prototyper for building [ndr_import](https://github.com/NHSDigital/ndr_import) mappings against real source data, with a live preview.
 - Form and YAML mapping editors, kept in sync, for tabular, fixed-width and non-tabular mappings.
 - Drag-and-drop source files (including zip and 7z), with sampling of large files and a drafted first mapping.
-- `bin/import` command-line import for orchestration tools, with CSV or JSONL output and Dagster Pipes reporting.
+- `bin/import` command-line import for orchestration tools, writing CSV, JSONL or Parquet files named as ndr_parquet does, with a JSON manifest and Dagster Pipes reporting.
 - Docker image, SBOM and weekly vulnerability scan.
-- Multi-klass mappings (column-level `klass`, including `#n` instances): one prototyper output tab per klass instance and one `bin/import` output file per klass, named by the snake_cased klass as in ndr_parquet (shared by its `#n` instances), and a per-column record type field in the form.
-- `bin/import` writes Parquet when `OUTPUT` ends in `.parquet` (every column a nullable string, like the CSV), plus a `.raw.parquet` of the unmapped source values alongside, as ndr_parquet does.
+- Multi-klass mappings (column-level `klass`, including `#n` instances), with a record type field in the form.
