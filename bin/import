@@ -1,8 +1,8 @@
 #!/bin/bash -e
 
-if [ "$#" -lt 3 ]; then
-  echo "Usage: bin/import MAPPING SOURCE OUTPUT [DELIMITER]" >&2
+if [ "$#" -lt 4 ]; then
+  echo "Usage: bin/import MAPPING SOURCE OUTPUT_DIR FORMAT [DELIMITER]   # FORMAT: csv | jsonl | parquet" >&2
   exit 1
 fi
 
-MAPPING="$1" SOURCE="$2" OUTPUT="$3" DELIMITER="${4:-}" exec "$(dirname "$0")/rails" import:run
+MAPPING="$1" SOURCE="$2" OUTPUT_DIR="$3" FORMAT="$4" DELIMITER="${5:-}" exec "$(dirname "$0")/rails" import:run

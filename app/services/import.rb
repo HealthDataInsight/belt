@@ -1,78 +1,88 @@
 require 'csv'
 require 'json'
+require 'parquet'
 require 'ndr_import/universal_importer_helper'
 
-# Runs a real source file through a real ndr_import mapping file and streams the result as CSV or
-# JSONL (based on OUTPUT's extension) -- the CLI equivalent of the browser preview. import:run (and
-# bin/import around it) is the only caller; reporters like DagsterPipes and OpenLineage wrap #run.
+# Runs a real source file through a real ndr_import mapping file and streams the result as CSV,
+# JSONL or Parquet (FORMAT) into OUTPUT_DIR -- the CLI equivalent of the browser preview. import:run
+# (and bin/import around it) is the only caller; reporters like DagsterPipes and OpenLineage wrap #run.
 #
 # Unlike the browser preview (MappingPreview, which slurps the whole source into a String for a
 # textarea), this reads SOURCE via NdrImport::File::Registry -- the same Zip/SevenZip/Excel/Word/
 # PDF/etc handlers the real ndr_import pipeline uses, auto-picked by file extension -- which hands
-# back a lazy row enumerator instead of an in-memory array. Table#transform is run over it twice
-# (once to collect the full column set, once to write rows), so at most one row is ever in memory
-# at a time, however large SOURCE is.
+# back a lazy row enumerator instead of an in-memory array. Table#transform is run over it more than
+# once (once to collect the full column set, then to write rows), so at most one row is ever in
+# memory at a time, however large SOURCE is.
+#
+# Output files are named as ndr_parquet names them, whatever the FORMAT and however many klasses the
+# mapping has: OUTPUT_DIR/<source>.<klass.underscore>.mapped.<format> for the mapped fields, plus a
+# .raw.<format> alongside holding each record's source values before mapping (keyed by rawtext_name
+# or the downcased source column name). <source> is SOURCE's basename without its extension (the
+# archive's own name for a .zip/.7z). Every "#n" instance of a klass ("Test#1", "Test#2") shares its
+# klass's files, and a namespaced klass is flattened ("Rtds::TreatmentKlass" -> rtds_treatment_klass).
+# A klass with no records gets no files.
 class Import
-  attr_reader :table, :source_path, :job_name
+  FORMATS = %w[csv jsonl parquet].freeze
+  # Each record's values for each kind of file.
+  KINDS = { 'mapped' => ->(fields) { fields.except(:rawtext) }, 'raw' => ->(fields) { fields[:rawtext] } }.freeze
 
-  def initialize(mapping_path, source_path, output_path, delimiter = nil)
+  attr_reader :table, :source_path, :job_name, :files
+
+  def self.base_klass(klass)
+    klass.split('#').first
+  end
+
+  def initialize(mapping_path, source_path, output_dir, format, delimiter = nil)
+    unless FORMATS.include?(format)
+      raise ArgumentError,
+            "Unknown FORMAT #{format.inspect}, expected csv, jsonl or parquet"
+    end
+
     mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(mapping_path))
     @table = NdrImportMapping.build_table(mapping)
     @job_name = mapping['canonical_name'].presence || File.basename(mapping_path, '.*')
+    @mapping_path = mapping_path
     @source_path = source_path
-    @output_path = output_path
+    @output_dir = output_dir
+    @format = format
     @delimiter = delimiter
-    @jsonl = File.extname(output_path).downcase == '.jsonl'
-    # Same klass list ndr_import's Table#masked_mappings derives.
-    @klasses = table.klass ? [table.klass] : table.columns.pluck('klass').flatten.compact.uniq
   end
 
-  # A multi-klass mapping (more than one distinct klass across its columns) yields one record per
-  # klass instance per source row, each with its own fields -- so each gets its own file next to
-  # OUTPUT, e.g. out/result.csv -> out/result.Test_1.csv for "Test#1". A mapping with only one
-  # distinct klass, whether set at table or column level, still writes OUTPUT itself.
-  def output_path_for(klass)
-    return @output_path if @klasses.one?
-
-    ext = File.extname(@output_path)
-    File.join(File.dirname(@output_path), "#{File.basename(@output_path, ext)}.#{klass.gsub(/[^\w.-]/, '_')}#{ext}")
+  def path_for(klass, kind)
+    File.join(@output_dir,
+              "#{File.basename(source_path, '.*')}.#{klass.underscore.gsub(/[^\w.-]/, '_')}.#{kind}.#{@format}")
   end
 
-  # Writes the output file(s) and returns their row counts, as reporter metadata.
+  # Writes the output files and returns reporter metadata: row counts and the files written.
   def run
-    warn('Unrecognised OUTPUT extension, defaulting to CSV') unless @jsonl || @output_path.end_with?('.csv')
+    FileUtils.mkdir_p(@output_dir)
+    @row_counts = Hash.new(0)
+    @files = []
+    SourceUnpacker.each_real_path(source_path) { |real_path| write(real_path) }
 
-    row_counts = Hash.new(0)
-    SourceUnpacker.each_real_path(source_path) { |real_path| write(real_path, row_counts) }
-
-    metadata = { 'row_count' => row_counts.values.sum }
-    row_counts.each { |klass, count| metadata["row_count.#{klass}"] = count } unless @klasses.one?
+    metadata = { 'row_count' => @row_counts.values.sum, 'files' => files }
+    @row_counts.each { |klass, count| metadata["row_count.#{klass}"] = count }
     metadata
+  end
+
+  # What #run wrote, for import:run to print as JSON.
+  def manifest
+    { 'source' => source_path, 'mapping' => @mapping_path, 'format' => @format, 'files' => files,
+      'row_count' => @row_counts.values.sum,
+      'versions' => { 'ndr_import' => NdrImport::VERSION, 'ruby' => RUBY_VERSION } }
   end
 
   private
 
-  def write(real_path, row_counts)
+  def write(real_path)
     rows = rows_for(real_path)
     columns = columns_for(rows)
-    outputs = columns.to_h { |klass, klass_columns| [klass, open_output(klass, klass_columns)] }
-    begin
-      table.transform(rows) do |klass, fields, _index|
-        values = columns[klass].index_with { |column| fields[column] }
-        outputs[klass] << (@jsonl ? "#{values.to_json}\n" : values.values)
-        row_counts[klass] += 1
-      end
-    ensure
-      outputs.each_value(&:close)
-    end
-  end
+    @format == 'parquet' ? write_parquet(rows, columns) : write_streamed(rows, columns)
 
-  # {klass => its output columns}, from a first pass over ROWS.
-  def columns_for(rows)
-    columns = Hash.new { |hash, klass| hash[klass] = [] }
-    columns[@klasses.first] if @klasses.one? # a single-klass OUTPUT is written even with no rows
-    table.transform(rows) { |klass, fields, _index| columns[klass] |= fields.except(:rawtext).keys }
-    columns
+    files.concat(columns.map do |(klass, kind), file_columns|
+      { 'path' => path_for(klass, kind), 'klass' => klass, 'kind' => kind,
+        'total_rows' => @row_counts[klass], 'columns' => file_columns.map(&:to_s) }
+    end)
   end
 
   # A mapping column of `:filename` is a virtual column (never present in the source file itself) --
@@ -83,8 +93,51 @@ class Import
     Object.new.extend(NdrImport::UniversalImporterHelper).filename_augmented_rows(table, rows, real_path)
   end
 
-  def open_output(klass, columns)
-    path = output_path_for(klass)
-    @jsonl ? File.open(path, 'w') : CSV.open(path, 'w').tap { |csv| csv << columns }
+  # [klass, kind] => that file's columns, in the order records first reveal them.
+  def columns_for(rows)
+    columns = Hash.new { |hash, key| hash[key] = [] }
+    table.transform(rows) do |instance, fields, _index|
+      KINDS.each { |kind, values_of| columns[[self.class.base_klass(instance), kind]] |= values_of.call(fields).keys }
+    end
+    columns
+  end
+
+  # Parquet.write_rows pulls rows from an enumerator rather than having them pushed, so each file
+  # gets its own transform pass. Every column is a nullable string, same as CSV.
+  # ponytail: 2 passes over SOURCE per klass; feed per-file writer threads if that's slow.
+  def write_parquet(rows, columns)
+    columns.each do |(klass, kind), file_columns|
+      file_rows = Enumerator.new do |yielder|
+        table.transform(rows) do |instance, fields, _index|
+          next unless self.class.base_klass(instance) == klass
+
+          values = KINDS[kind].call(fields)
+          yielder << file_columns.map { |column| values[column]&.to_s }
+          @row_counts[klass] += 1 if kind == 'mapped'
+        end
+      end
+      Parquet.write_rows(file_rows, schema: file_columns.map { |column| { column.to_s => 'string' } },
+                                    write_to: path_for(klass, kind))
+    end
+  end
+
+  def write_streamed(rows, columns)
+    outputs = columns.to_h { |(klass, kind), file_columns| [[klass, kind], open_output(klass, kind, file_columns)] }
+    table.transform(rows) do |instance, fields, _index|
+      klass = self.class.base_klass(instance)
+      KINDS.each do |kind, values_of|
+        values = values_of.call(fields)
+        row = columns[[klass, kind]].index_with { |column| values[column] }
+        outputs[[klass, kind]] << (@format == 'jsonl' ? "#{row.to_json}\n" : row.values)
+      end
+      @row_counts[klass] += 1
+    end
+  ensure
+    outputs&.each_value(&:close)
+  end
+
+  def open_output(klass, kind, columns)
+    path = path_for(klass, kind)
+    @format == 'jsonl' ? File.open(path, 'w') : CSV.open(path, 'w').tap { |csv| csv << columns }
   end
 end

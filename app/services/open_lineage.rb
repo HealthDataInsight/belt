@@ -71,35 +71,47 @@ class OpenLineage
     }
   end
 
-  # One output dataset per klass, each with its fields' column lineage.
+  # One output dataset per file Import writes (a mapped and a raw file per klass), each with its
+  # fields' column lineage. Once the import has run, only the files it actually wrote.
   def outputs
-    output_fields.map do |klass, fields|
+    written = @import.files&.pluck('path')
+    output_fields.sort_by(&:first).filter_map do |(klass, kind), fields|
+      path = @import.path_for(klass, kind)
+      next if written&.exclude?(path)
+
       lineage = fields.transform_values { |inputs| { 'inputFields' => inputs } }
-      dataset(File.expand_path(@import.output_path_for(klass)),
-              schema(fields.keys.map { |name| { 'name' => name } }).
-                merge('columnLineage' => facet(COLUMN_LINEAGE_FACET, 'fields' => lineage)))
+      dataset(File.expand_path(path), schema(fields.keys.map { |name| { 'name' => name } }).
+        merge('columnLineage' => facet(COLUMN_LINEAGE_FACET, 'fields' => lineage)))
     end
   end
 
-  # {klass => {output field => [input field]}}, from ndr_import's own per-klass masking of the columns.
+  # {[klass, kind] => {output field => [input field]}}, from ndr_import's own per-klass masking of the
+  # columns. Every "#n" instance of a klass shares its klass's files, as Import writes them.
   # ponytail: Table#masked_mappings is private, but reusing it beats re-deriving its klass masking.
   def output_fields
-    @table.send(:masked_mappings).transform_values do |columns|
-      columns.reject { |column| column['do_not_capture'] }.each_with_object({}) do |column, fields|
-        name = source_field(column)
-        expanded = expand(column)
-        Array(expanded['mappings']).each do |field_mapping|
-          next unless field_mapping['field']
-
-          (fields[field_mapping['field'].to_s] ||= []) <<
-            { 'namespace' => NAMESPACE, 'name' => @source, 'field' => name,
-              'transformations' => [transformation(expanded, field_mapping)] }
+    @table.send(:masked_mappings).each_with_object({}) do |(instance, columns), outputs|
+      klass = Import.base_klass(instance)
+      columns.reject { |column| column['do_not_capture'] }.each do |column|
+        input = { 'namespace' => NAMESPACE, 'name' => @source, 'field' => source_field(column) }
+        each_output_field(expand(column)) do |kind, field, transformation|
+          inputs = ((outputs[[klass, kind]] ||= {})[field] ||= [])
+          entry = input.merge('transformations' => [transformation])
+          inputs << entry unless inputs.include?(entry)
         end
       end
     end
   end
 
   private
+
+  # Yields each [kind, output field, transformation] that COLUMN (expanded) feeds: its raw value,
+  # named as NdrImport::Mapper#mapped_line names the rawtext key, and each of its mapped fields.
+  def each_output_field(column)
+    yield 'raw', (column['rawtext_name'] || column['column']).to_s.downcase, transformation(column, {})
+    Array(column['mappings']).each do |field_mapping|
+      yield 'mapped', field_mapping['field'].to_s, transformation(column, field_mapping) if field_mapping['field']
+    end
+  end
 
   def run_facets(error)
     return {} unless error

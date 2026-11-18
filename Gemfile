@@ -21,6 +21,9 @@ gem 'dartsass-rails'
 # 11.7 adds the virtual :filename column
 gem 'ndr_import', '~> 11.7'
 
+# Writes Parquet for bin/import FORMAT=parquet (precompiled Rust extension, no system libs)
+gem 'parquet', '~> 0.9'
+
 # Health Data Insight's Rails design system engine (branded adapter for design_system)
 gem 'design_system-hdi', github: 'HealthDataInsight/design_system-hdi',
                          ref: 'e9d7907a49afe00ab3db674f7c31dd1af1bed0d3'

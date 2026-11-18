@@ -4,10 +4,11 @@ class OpenLineageTest < ActiveSupport::TestCase
   teardown { ENV.delete('OPENLINEAGE_URL') }
 
   test 'column lineage for a tabular mapping marks fields IDENTITY or TRANSFORMATION from their options' do
-    output = event_for('01_simple.csv.yml')['outputs'].sole
+    outputs = event_for('01_simple.csv.yml')['outputs']
+    output = outputs.first
     lineage = output.dig('facets', 'columnLineage', 'fields')
 
-    assert_equal '/tmp/out.csv', output['name']
+    assert_equal %w[/tmp/out/source.patient.mapped.csv /tmp/out/source.patient.raw.csv], outputs.pluck('name')
     assert_equal({ 'name' => 'file', 'uri' => 'file:///' }, output.dig('facets', 'dataSource').slice('name', 'uri'))
     assert_equal %w[Surname Forename], lineage.dig('full_name', 'inputFields').pluck('field')
     assert_equal [{ 'type' => 'DIRECT', 'subtype' => 'TRANSFORMATION', 'description' => 'clean: :nhsnumber' }],
@@ -16,7 +17,7 @@ class OpenLineageTest < ActiveSupport::TestCase
 
   test 'a non-tabular source is one content pseudo field that every field is captured from' do
     event = event_for('03_non_tabular.txt.yml')
-    lineage = event['outputs'].sole.dig('facets', 'columnLineage', 'fields')
+    lineage = event['outputs'].first.dig('facets', 'columnLineage', 'fields')
     surname = lineage.dig('surname', 'inputFields').sole
 
     assert_equal ['content'], event['inputs'].sole.dig('facets', 'schema', 'fields').pluck('name')
@@ -37,6 +38,27 @@ class OpenLineageTest < ActiveSupport::TestCase
 
     assert_equal %w[START COMPLETE START FAIL], events.pluck('eventType')
     assert_equal 'boom', events.last.dig('run', 'facets', 'errorMessage', 'message')
+  end
+
+  test 'the raw file gets each source column unchanged, before mapping' do
+    lineage = event_for('01_simple.csv.yml')['outputs'].last.dig('facets', 'columnLineage', 'fields')
+
+    assert_equal ['nhs number', 'surname', 'forename', 'date of birth'], lineage.keys
+    assert_equal [{ 'namespace' => 'file', 'name' => File.expand_path('source.csv'), 'field' => 'NHS Number',
+                    'transformations' => [{ 'type' => 'DIRECT', 'subtype' => 'IDENTITY' }] }],
+                 lineage.dig('nhs number', 'inputFields')
+  end
+
+  test 'once the import has run, only the files it actually wrote are reported' do
+    Dir.mktmpdir do |dir|
+      source = File.join(dir, 'empty.csv').tap { |path| File.write(path, "NHS Number,Surname,Forename,Date of Birth\n") }
+      import = Import.new(Rails.root.join('examples/01_simple.csv.yml'), source, dir, 'csv')
+      lineage = OpenLineage.new(import)
+
+      assert_equal 2, lineage.event('START')['outputs'].size
+      import.run # a header-only source has no records, so no files
+      assert_empty lineage.event('COMPLETE')['outputs']
+    end
   end
 
   test 'events and every facet validate against the published OpenLineage schemas' do
@@ -67,7 +89,7 @@ class OpenLineageTest < ActiveSupport::TestCase
   end
 
   def import_for(example = '01_simple.csv.yml')
-    Import.new(Rails.root.join('examples', example), 'source.csv', '/tmp/out.csv')
+    Import.new(Rails.root.join('examples', example), 'source.csv', '/tmp/out', 'csv')
   end
 
   def event_for(example)
