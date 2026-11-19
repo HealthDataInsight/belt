@@ -30,7 +30,7 @@ jobs:
       BUNDLE_CLEAN: "true"
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Set up Ruby and Node via mise
         uses: jdx/mise-action@v5
