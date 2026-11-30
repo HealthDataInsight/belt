@@ -4,7 +4,7 @@
   "private": true,
   "devDependencies": {
     "eslint": "^10.14.0",
-    "eslint-plugin-cypress": "^7.0.4",
+    "eslint-plugin-cypress": "^7.2.0",
     "globals": "^17.14.0",
     "neostandard": "^0.14.1"
   }
