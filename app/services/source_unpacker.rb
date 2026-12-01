@@ -55,27 +55,9 @@ class SourceUnpacker
   end
 
   def self.extract_first_file(input_path, request_dir)
-    reject_unsafe_7z_entries!(input_path) if File.extname(input_path.to_s).casecmp?('.7z')
     extracted = NdrImport::File::Registry.files(input_path, 'unzip_path' => request_dir.join('unzipped')).first
     raise 'archive has no files in it' unless extracted
 
     extracted
-  end
-
-  # NdrImport::File::SevenZip extracts each entry under its raw archive path, so a "../" or
-  # absolute entry name would be written outside the scratch dir. SafePath#join can't catch this:
-  # it only checks the result stays under the whole "dropped_files" root, and joins absolute paths
-  # beneath it rather than outside it as the extractor does. (The Zip handler extracts by basename.)
-  def self.reject_unsafe_7z_entries!(input_path)
-    File.open(SafeFile.safepath_to_string(input_path), 'rb') do |file|
-      SevenZipRuby::Reader.open(file) do |szr|
-        szr.entries.each do |entry|
-          path = Pathname(entry.path)
-          next unless path.absolute? || path.each_filename.include?('..')
-
-          raise "archive entry #{entry.path.inspect} points outside the archive"
-        end
-      end
-    end
   end
 end
