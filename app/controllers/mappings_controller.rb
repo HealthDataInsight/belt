@@ -86,7 +86,9 @@ class MappingsController < ApplicationController
     cache_source(text)
 
     render plain: SourceSampler.call(text: text, mode: DEFAULT_SAMPLE_MODE)
-  rescue StandardError => e
+  # SecurityError isn't a StandardError; ndr_import raises it for archive entries that would
+  # extract outside the scratch dir
+  rescue StandardError, SecurityError => e
     render plain: "Couldn't read #{file&.original_filename}: #{e.message}", status: :unprocessable_content
   end
 
@@ -94,6 +96,10 @@ class MappingsController < ApplicationController
   # dropdown next to the Source/Captured tabs changes.
   def source_sample
     render plain: SourceSampler.call(text: read_cached_source, mode: params[:mode])
+  # The cache is gone (tmp cleared, restart, new session): say so rather than send back an empty
+  # sample the client would mistake for a genuinely empty file and drop over the source pane.
+  rescue Errno::ENOENT
+    render plain: 'The dropped file is no longer cached; drop it again to re-sample.', status: :not_found
   end
 
   private
@@ -139,8 +145,6 @@ class MappingsController < ApplicationController
 
   def read_cached_source
     SafeFile.read(source_cache_path)
-  rescue Errno::ENOENT
-    ''
   end
 
   def source_cache_path
