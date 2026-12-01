@@ -27,3 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `bin/import` command-line import for orchestration tools, writing CSV, JSONL or Parquet files named as ndr_parquet does, with a JSON manifest and Dagster Pipes reporting.
 - Docker image, whose default command serves the prototyper (no database needed), SBOM and weekly vulnerability scan.
 - Multi-klass mappings (column-level `klass`, including `#n` instances), with a record type field in the form.
+
+### Fixed
+
+- Changing the row-limit dropdown after the cached file is lost, or when the server returns an error, shows a message instead of wiping the source pane.

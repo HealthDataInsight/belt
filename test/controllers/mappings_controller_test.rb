@@ -207,11 +207,11 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "H\n#{(0..49).to_a.join("\n")}", response.body
   end
 
-  test "sampling before anything's been dropped returns nothing to sample" do
+  test "sampling before anything's been dropped is a 404, not an empty sample" do
     post source_sample_path, params: { mode: 'top-3' }
 
-    assert_response :success
-    assert_equal '', response.body
+    assert_response :not_found
+    assert_match(/drop it again/, response.body)
   end
 
   test 'a drop onto an empty mapping drafts one from the column data and resyncs both panes' do
