@@ -31,6 +31,12 @@ class SourceSamplerTest < ActiveSupport::TestCase
     assert_equal SOURCE, SourceSampler.call(text: SOURCE, mode: 'top-100')
   end
 
+  test 'a row count too big for a C long just returns them all' do
+    %w[top bottom random].each do |kind|
+      assert_equal SOURCE, SourceSampler.call(text: SOURCE, mode: "#{kind}-99999999999999999999")
+    end
+  end
+
   test 'preserves a trailing newline' do
     assert_equal "H\n1\n2\n3\n", SourceSampler.call(text: "#{SOURCE}\n", mode: 'top-3')
   end

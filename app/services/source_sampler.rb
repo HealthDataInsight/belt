@@ -18,11 +18,12 @@ class SourceSampler
     return @text unless @match
 
     kind = @match[1]
-    count = @match[2].to_i
     # split drops a trailing empty string (Ruby, unlike JS, doesn't keep one from a trailing
     # separator) -- chomp first and reattach after, so a source ending in a newline still does.
     trailing_newline = @text.end_with?("\n")
     header, *body = @text.chomp.split("\n")
+    # Array#first/last/sample raise RangeError on counts beyond a C long, so clamp first.
+    count = @match[2].to_i.clamp(0, body.size)
 
     sample =
       case kind
