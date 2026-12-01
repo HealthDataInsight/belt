@@ -149,6 +149,23 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match "Couldn't read", response.body
   end
 
+  test 'dropping a 7z file whose entry would escape the scratch dir surfaces an error instead of crashing' do
+    io = StringIO.new(+'')
+    SevenZipRuby::Writer.open(io) { |szw| szw.add_data('unsafe', '../../../../unsafe.txt') }
+    Tempfile.create(['unsafe', '.7z']) do |tmp|
+      tmp.binmode
+      tmp.write(io.string)
+      tmp.flush
+      file = Rack::Test::UploadedFile.new(tmp.path, 'application/x-7z-compressed', original_filename: 'unsafe.7z')
+
+      post source_upload_path, params: { file: file }
+
+      assert_response :unprocessable_entity
+      assert_match "Couldn't read unsafe.7z", response.body
+      assert_not Rails.root.join('tmp/unsafe.txt').exist?
+    end
+  end
+
   test 'dropping a file with non-UTF-8 bytes (e.g. Windows-1252) scrubs them instead of crashing' do
     Tempfile.create(['non_utf8', '.csv']) do |tmp|
       tmp.binmode

@@ -86,7 +86,9 @@ class MappingsController < ApplicationController
     cache_source(text)
 
     render plain: SourceSampler.call(text: text, mode: DEFAULT_SAMPLE_MODE)
-  rescue StandardError => e
+  # SecurityError isn't a StandardError; ndr_import raises it for archive entries that would
+  # extract outside the scratch dir
+  rescue StandardError, SecurityError => e
     render plain: "Couldn't read #{file&.original_filename}: #{e.message}", status: :unprocessable_content
   end
 
