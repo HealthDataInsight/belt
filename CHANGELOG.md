@@ -23,5 +23,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Form and YAML mapping editors, kept in sync, for tabular, fixed-width and non-tabular mappings.
 - Drag-and-drop source files (including zip and 7z), with sampling of large files and a drafted first mapping.
 - `bin/import` command-line import for orchestration tools, writing CSV, JSONL or Parquet files named as ndr_parquet does, with a JSON manifest and Dagster Pipes reporting.
-- Docker image, SBOM and weekly vulnerability scan.
+- Docker image, whose default command serves the prototyper (no database needed), SBOM and weekly vulnerability scan.
 - Multi-klass mappings (column-level `klass`, including `#n` instances), with a record type field in the form.
