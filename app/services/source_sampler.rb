@@ -4,7 +4,7 @@
 # and #source_sample so a dropped 100MB CSV is never round-tripped to the browser whole.
 class SourceSampler
   # Digits capped so the count fits a C long (Array#first/last/sample raise RangeError beyond
-  # one) and a huge digit run isn't converted; a longer count falls through to the whole source.
+  # one) and a huge digit run isn't converted; a longer count falls back to the default sample.
   MODE = /\A(top|bottom|random)-(\d{1,9})\z/
 
   def self.call(text:, mode:)
@@ -13,12 +13,11 @@ class SourceSampler
 
   def initialize(text:, mode:)
     @text = text.to_s
-    @match = MODE.match(mode.to_s)
+    # Fail closed: an unrecognised mode gets the default bounded sample, never the whole source.
+    @match = MODE.match(mode.to_s) || MODE.match(MappingsController::DEFAULT_SAMPLE_MODE)
   end
 
   def call
-    return @text unless @match
-
     kind = @match[1]
     count = @match[2].to_i
     # split drops a trailing empty string (Ruby, unlike JS, doesn't keep one from a trailing

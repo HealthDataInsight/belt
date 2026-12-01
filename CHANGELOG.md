@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docker image upgrades Debian packages at build time.
 - GitHub Actions CI runs `bin/ci` on every PR and daily, with cached gems, plus Dependabot version updates.
 - Re-sampling a source with a huge row count no longer fails with a server error.
+- Re-sampling a source with an unrecognised row limit returns the default 50-row sample instead of the whole file.
 
 ### Added
 
