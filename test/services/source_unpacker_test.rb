@@ -22,6 +22,17 @@ class SourceUnpackerTest < ActiveSupport::TestCase
     assert_equal "A,B\n1,2\n", SourceUnpacker.read(path)
   end
 
+  test 'refuses a 7z entry that would be extracted outside the scratch dir' do
+    escaped = Rails.root.join('tmp/zip_slip_test.txt')
+    io = StringIO.new(+'')
+    SevenZipRuby::Writer.open(io) { |szr| szr.add_data('pwned', '../../../../zip_slip_test.txt') }
+
+    assert_raises(RuntimeError) { SourceUnpacker.unpack('evil.7z', io.string) }
+    assert_not File.exist?(escaped)
+  ensure
+    FileUtils.rm_f(escaped)
+  end
+
   test "raises when the archive can't be unpacked" do
     Tempfile.create(['not_a_zip', '.zip']) do |file|
       file.write('not a zip file')
