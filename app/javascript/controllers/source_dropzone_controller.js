@@ -65,7 +65,14 @@ export default class extends Controller {
     // request's turbo:submit-end fires).
     this.draftFieldTarget.value = ''
 
-    this.sourceTarget.value = await response.text()
+    // Never overwrite the source pane (and its hand edits) with an error page or a lost-cache 404.
+    const text = await response.text()
+    if (!response.ok) {
+      window.alert(response.status === 404 ? text : `Couldn't re-sample (${response.status} ${response.statusText})`)
+      return
+    }
+
+    this.sourceTarget.value = text
     this.sourceTarget.dispatchEvent(new Event('input', { bubbles: true }))
   }
 }
