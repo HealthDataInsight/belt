@@ -22,30 +22,46 @@ class SourceUnpackerTest < ActiveSupport::TestCase
     assert_equal "A,B\n1,2\n", SourceUnpacker.read(path)
   end
 
+  # The scratch dir is tmp/dropped_files/<hex>/unzipped/<HHMMSSLLL>, so four "../" reach tmp/
   test 'refuses a 7z entry that would be extracted outside the scratch dir' do
-    escaped = Rails.root.join('tmp/zip_slip_test.txt')
-    io = StringIO.new(+'')
-    SevenZipRuby::Writer.open(io) { |szr| szr.add_data('pwned', '../../../../zip_slip_test.txt') }
+    unsafe_file = Rails.root.join('tmp/unsafe.txt')
 
-    assert_raises(RuntimeError) { SourceUnpacker.unpack('evil.7z', io.string) }
-    assert_not File.exist?(escaped)
+    assert_raises(SecurityError) { SourceUnpacker.unpack('evil.7z', seven_zip('../../../../unsafe.txt')) }
+    assert_not File.exist?(unsafe_file)
   ensure
-    FileUtils.rm_f(escaped)
+    FileUtils.rm_f(unsafe_file)
+  end
+
+  test 'refuses a 7z entry with an absolute path' do
+    unsafe_file = Rails.root.join('tmp/unsafe_absolute.txt')
+
+    assert_raises(SecurityError) { SourceUnpacker.unpack('evil.7z', seven_zip(unsafe_file.to_s)) }
+    assert_not File.exist?(unsafe_file)
+  ensure
+    FileUtils.rm_f(unsafe_file)
+  end
+
+  # SafePath#verify alone accepts this: "<scratch>/unzipped/120000000evil" starts with
+  # "<scratch>/unzipped/120000000". Without the check, unpack raises Errno::ENOENT instead.
+  test 'refuses a 7z entry that would be extracted into a sibling of the scratch dir' do
+    travel_to Time.current.change(hour: 12, min: 0, sec: 0, usec: 0) do
+      assert_raises(SecurityError) do
+        SourceUnpacker.unpack('evil.7z', seven_zip('../120000000evil/unsafe.txt'))
+      end
+    end
   end
 
   test 'refuses a 7z nested in a zip whose entry would be extracted outside the scratch dir' do
-    escaped = Rails.root.join('tmp/zip_slip_test.txt')
-    io = StringIO.new(+'')
-    SevenZipRuby::Writer.open(io) { |szr| szr.add_data('pwned', '../../../../zip_slip_test.txt') }
+    unsafe_file = Rails.root.join('tmp/unsafe.txt')
     zip = Zip::OutputStream.write_buffer do |out|
       out.put_next_entry('inner.7z')
-      out.write(io.string)
+      out.write(seven_zip('../../../../unsafe.txt'))
     end
 
-    assert_raises(RuntimeError) { SourceUnpacker.unpack('evil.zip', zip.string) }
-    assert_not File.exist?(escaped)
+    assert_raises(SecurityError) { SourceUnpacker.unpack('evil.zip', zip.string) }
+    assert_not File.exist?(unsafe_file)
   ensure
-    FileUtils.rm_f(escaped)
+    FileUtils.rm_f(unsafe_file)
   end
 
   test "raises when the archive can't be unpacked" do
@@ -55,5 +71,17 @@ class SourceUnpackerTest < ActiveSupport::TestCase
 
       assert_raises(StandardError) { SourceUnpacker.read(file.path) }
     end
+  end
+
+  private
+
+  # A 7z holding one entry; add_item rather than add_data, which refuses absolute names that
+  # the 7z format (and a hostile archive) allows
+  def seven_zip(entry_name)
+    io = StringIO.new(+'')
+    SevenZipRuby::Writer.open(io) do |szw|
+      szw.send(:add_item, SevenZipRuby::UpdateInfo.buffer(entry_name, 'unsafe', {}))
+    end
+    io.string
   end
 end
