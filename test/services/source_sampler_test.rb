@@ -34,6 +34,7 @@ class SourceSamplerTest < ActiveSupport::TestCase
   test 'a row count too big for a C long just returns them all' do
     %w[top bottom random].each do |kind|
       assert_equal SOURCE, SourceSampler.call(text: SOURCE, mode: "#{kind}-99999999999999999999")
+      assert_equal SOURCE, SourceSampler.call(text: SOURCE, mode: "#{kind}-#{'9' * 1_000_000}")
     end
   end
 
