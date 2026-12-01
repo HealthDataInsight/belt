@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docker image upgrades Debian packages at build time.
 - GitHub Actions CI runs `bin/ci` on every PR and daily, with cached gems, plus Dependabot version updates.
 - MegaLinter CI no longer uses the PAT or leaves a token in the checkout, and only has read access to repository contents.
+- Re-sampling a source with a huge row count no longer fails with a server error.
 
 ### Added
 
