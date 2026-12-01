@@ -28,11 +28,9 @@ jobs:
     name: MegaLinter
     runs-on: ubuntu-latest
 
-    # Give the default GITHUB_TOKEN write permission to commit and push, comment
-    # issues & post new PR; remove the ones you do not need
+    # Read-only checkout; MegaLinter only needs to comment on the PR
     permissions:
-      contents: write
-      issues: write
+      contents: read
       pull-requests: write
 
     steps:
@@ -40,7 +38,8 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
-          token: ${{ secrets.PAT || secrets.GITHUB_TOKEN }}
+          # Keep the token out of .git/config: MegaLinter runs PR-controlled code
+          persist-credentials: false
 
           # If you use VALIDATE_ALL_CODEBASE = true, you can remove this line to
           # improve performance
