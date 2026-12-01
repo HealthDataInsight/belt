@@ -198,6 +198,15 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "H\n197\n198\n199", response.body
   end
 
+  test 'an unrecognised row-limit mode re-samples to the default, never the whole file' do
+    upload_big_source
+
+    post source_sample_path, params: { mode: 'all' }
+
+    assert_response :success
+    assert_equal "H\n#{(0..49).to_a.join("\n")}", response.body
+  end
+
   test "sampling before anything's been dropped is a 404, not an empty sample" do
     post source_sample_path, params: { mode: 'top-3' }
 
