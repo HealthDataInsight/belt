@@ -77,6 +77,10 @@ jobs:
 
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+          # Diff against the origin/main the full checkout already fetched;
+          # without persisted credentials MegaLinter can't fetch origin/HEAD
+          DEFAULT_BRANCH: main
+
           # ADD YOUR CUSTOM ENV VARIABLES HERE OR DEFINE THEM IN A FILE
           # .mega-linter.yml AT THE ROOT OF YOUR REPOSITORY
 
