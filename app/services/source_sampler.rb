@@ -3,7 +3,9 @@
 # then the requested top/bottom/random N of the rest. Used by MappingsController#source_upload
 # and #source_sample so a dropped 100MB CSV is never round-tripped to the browser whole.
 class SourceSampler
-  MODE = /\A(top|bottom|random)-(\d+)\z/
+  # Digits capped so the count fits a C long (Array#first/last/sample raise RangeError beyond
+  # one) and a huge digit run isn't converted; a longer count falls through to the whole source.
+  MODE = /\A(top|bottom|random)-(\d{1,9})\z/
 
   def self.call(text:, mode:)
     new(text: text, mode: mode).call
