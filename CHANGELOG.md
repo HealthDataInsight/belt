@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docker image upgrades Debian packages at build time.
 - GitHub Actions CI runs `bin/ci` on every PR and daily, with cached gems, plus Dependabot version updates.
 - Re-sampling a source with a huge row count no longer fails with a server error.
+- A `map` written as plain text in the YAML editor no longer breaks the preview; it shows in the form for you to fix.
 
 ### Added
 

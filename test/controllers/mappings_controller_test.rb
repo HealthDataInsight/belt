@@ -33,6 +33,22 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'value="Foo"', response.body
   end
 
+  test 'a yaml-tab request with a scalar map shows it in the rebuilt form instead of failing' do
+    yaml = <<~YAML
+      klass: Foo
+      columns:
+      - column: A
+        mappings:
+        - field: a
+          map: M -> Male
+    YAML
+
+    post preview_path, params: { active_tab: 'yaml', source: "A\nM\n", mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match 'M -&gt; Male</textarea>', response.body
+  end
+
   test "a yaml-tab request with a non-tabular start_line_pattern switches the rebuilt fields' mapping_type" do
     yaml = <<~YAML
       start_line_pattern: !ruby/regexp /^---$/

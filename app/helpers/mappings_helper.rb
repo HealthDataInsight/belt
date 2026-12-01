@@ -11,6 +11,8 @@ module MappingsHelper
   # Inverse of MappingPreview#parse_map, for pre-filling the map textarea.
   def map_to_text(map)
     return '' if map.blank?
+    # A scalar typed into the YAML pane (e.g. `map: M -> Male`) is shown as-is for the user to fix.
+    return map.to_s unless map.is_a?(Enumerable)
 
     map.map { |from, to| "#{from} -> #{to}" }.join("\n")
   end
