@@ -3,9 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "devDependencies": {
-    "eslint": "^10.14.0",
+    "eslint": "^10.16.0",
     "eslint-plugin-cypress": "^7.2.0",
-    "globals": "^17.14.0",
-    "neostandard": "^0.14.1"
+    "globals": "^17.15.0",
+    "neostandard": "^0.14.1",
+    "stylelint": "^18.1.0",
+    "stylelint-config-standard-scss": "^18.0.0"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
   }
 }
