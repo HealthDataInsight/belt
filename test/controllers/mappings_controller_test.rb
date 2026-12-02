@@ -149,6 +149,23 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match "Couldn't read", response.body
   end
 
+  test 'dropping a 7z file whose entry would escape the scratch dir surfaces an error instead of crashing' do
+    io = StringIO.new(+'')
+    SevenZipRuby::Writer.open(io) { |szw| szw.add_data('unsafe', '../../../../unsafe.txt') }
+    Tempfile.create(['unsafe', '.7z']) do |tmp|
+      tmp.binmode
+      tmp.write(io.string)
+      tmp.flush
+      file = Rack::Test::UploadedFile.new(tmp.path, 'application/x-7z-compressed', original_filename: 'unsafe.7z')
+
+      post source_upload_path, params: { file: file }
+
+      assert_response :unprocessable_entity
+      assert_match "Couldn't read unsafe.7z", response.body
+      assert_not Rails.root.join('tmp/unsafe.txt').exist?
+    end
+  end
+
   test 'dropping a file with non-UTF-8 bytes (e.g. Windows-1252) scrubs them instead of crashing' do
     Tempfile.create(['non_utf8', '.csv']) do |tmp|
       tmp.binmode
@@ -181,11 +198,30 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "H\n197\n198\n199", response.body
   end
 
-  test "sampling before anything's been dropped returns nothing to sample" do
-    post source_sample_path, params: { mode: 'top-3' }
+  test 'caching a drop leaves no temporary file behind' do
+    cache_dir = SafeFile.safepath_to_string(SafePath.new(SourceUnpacker::SPACE))
+    before = Dir.glob(File.join(cache_dir, '*.tmp'))
+
+    upload_big_source
 
     assert_response :success
-    assert_equal '', response.body
+    assert_equal before, Dir.glob(File.join(cache_dir, '*.tmp'))
+  end
+
+  test 'an unrecognised row-limit mode re-samples to the default, never the whole file' do
+    upload_big_source
+
+    post source_sample_path, params: { mode: 'all' }
+
+    assert_response :success
+    assert_equal "H\n#{(0..49).to_a.join("\n")}", response.body
+  end
+
+  test "sampling before anything's been dropped is a 404, not an empty sample" do
+    post source_sample_path, params: { mode: 'top-3' }
+
+    assert_response :not_found
+    assert_match(/drop it again/, response.body)
   end
 
   test 'a drop onto an empty mapping drafts one from the column data and resyncs both panes' do

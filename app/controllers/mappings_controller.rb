@@ -86,7 +86,9 @@ class MappingsController < ApplicationController
     cache_source(text)
 
     render plain: SourceSampler.call(text: text, mode: DEFAULT_SAMPLE_MODE)
-  rescue StandardError => e
+  # SecurityError isn't a StandardError; ndr_import raises it for archive entries that would
+  # extract outside the scratch dir
+  rescue StandardError, SecurityError => e
     render plain: "Couldn't read #{file&.original_filename}: #{e.message}", status: :unprocessable_content
   end
 
@@ -94,6 +96,10 @@ class MappingsController < ApplicationController
   # dropdown next to the Source/Captured tabs changes.
   def source_sample
     render plain: SourceSampler.call(text: read_cached_source, mode: params[:mode])
+  # The cache is gone (tmp cleared, restart, new session): say so rather than send back an empty
+  # sample the client would mistake for a genuinely empty file and drop over the source pane.
+  rescue Errno::ENOENT
+    render plain: 'The dropped file is no longer cached; drop it again to re-sample.', status: :not_found
   end
 
   private
@@ -133,14 +139,18 @@ class MappingsController < ApplicationController
   # ponytail: one cache file per session, overwritten on every new drop; nothing proactively
   # deletes it (same as any other tmp file) -- fine for a local prototyping tool, add a sweep if
   # this ever runs multi-tenant long-term.
+  # Written aside then renamed into place, so a concurrent #source_sample never reads a half-written file.
   def cache_source(text)
-    File.write(SafeFile.safepath_to_string(source_cache_path), text)
+    path = SafeFile.safepath_to_string(source_cache_path)
+    tmp = "#{path}.#{SecureRandom.hex(8)}.tmp"
+    File.write(tmp, text)
+    File.rename(tmp, path)
+  ensure
+    FileUtils.rm_f(tmp) if tmp
   end
 
   def read_cached_source
     SafeFile.read(source_cache_path)
-  rescue Errno::ENOENT
-    ''
   end
 
   def source_cache_path

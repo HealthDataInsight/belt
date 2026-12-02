@@ -4,8 +4,6 @@ source 'https://rubygems.org'
 gem 'rails', '~> 8.1.4', '>= 8.1.4.1'
 # The modern asset pipeline for Rails [https://github.com/rails/propshaft]
 gem 'propshaft'
-# Use sqlite3 as the database for Active Record
-gem 'sqlite3', '>= 2.1'
 # Use the Puma web server [https://github.com/puma/puma]
 gem 'puma', '>= 5.0'
 # Use JavaScript with ESM import maps [https://github.com/rails/importmap-rails]
@@ -19,7 +17,7 @@ gem 'dartsass-rails'
 
 # NHS Digital ETL mapping/transform engine [https://github.com/NHSDigital/ndr_import]
 # 11.7 adds the virtual :filename column
-gem 'ndr_import', '~> 11.7'
+gem 'ndr_import', '~> 11.8'
 
 # Writes Parquet for bin/import FORMAT=parquet (precompiled Rust extension, no system libs)
 gem 'parquet', '~> 0.9'
@@ -50,7 +48,7 @@ group :development, :test do
   # Static analysis for security vulnerabilities [https://brakemanscanner.org/]
   gem 'brakeman', require: false
 
-  gem 'ndr_dev_support', '~> 7.3'
+  gem 'ndr_dev_support', '~> 7.4'
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem 'rubocop-rails-omakase', require: false

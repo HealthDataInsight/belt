@@ -20,7 +20,7 @@ If you have general enquiries regarding our cybersecurity, please reach out to u
 
 We build our own production image (see `Dockerfile`), so the SBOM target is
 that image: the Ruby base plus its apt layer (`curl`, `libjemalloc2`,
-`sqlite3`, ...). It complements two checks already wired into `bin/ci`:
+...). It complements two checks already wired into `bin/ci`:
 `bin/bundler-audit` (Ruby gems) and `bin/brakeman` (app code) — neither looks
 at the OS packages the image ships with.
 

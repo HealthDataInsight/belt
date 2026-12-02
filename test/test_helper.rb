@@ -6,10 +6,12 @@ module ActiveSupport
   class TestCase
     # ponytail: no parallelize -- the whole suite runs in well under a second, and once it passed
     # Rails' 50-test threshold the forked workers hung on this database-less app. Reinstate
-    # (with a working parallel DB setup) if the suite ever gets slow.
+    # if the suite ever gets slow.
 
-    # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
-    fixtures :all
+    # ndr_support requires active_record, so rails/test_help mixes in ActiveRecord::TestFixtures even
+    # though the app has no database. Skip fixture setup, which would otherwise demand a connection.
+    def setup_fixtures(*) = nil
+    def teardown_fixtures = nil
 
     # A Patient plus two instances of Test ("Test#1", "Test#2"), for the preview and import:run tests.
     MULTI_KLASS_MAPPING = {

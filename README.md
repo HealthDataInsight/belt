@@ -26,7 +26,7 @@ With Ruby installed (the version pinned in `.mise.toml`; `mise install` sets it 
 [mise](https://mise.jdx.dev)):
 
 ```sh
-bin/setup   # installs gems, prepares the database, then starts bin/dev
+bin/setup   # installs gems, then starts bin/dev
 ```
 
 Or with Docker, no local Ruby needed:

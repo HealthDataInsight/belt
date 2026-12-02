@@ -2,7 +2,7 @@
 # Generates a CycloneDX SBOM for the app image (docker compose config --images)
 # via Trivy, run as a container (no host install needed). Complements
 # bin/bundler-audit, which only covers Ruby gems: this also catches the base
-# Ruby image + apt packages (curl, libjemalloc2, sqlite3, ...).
+# Ruby image + apt packages (curl, libjemalloc2, ...).
 #
 # Pins to the image's sha256 digest (or local .Id if unpublished) in
 # sbom/*.digest.txt, since the image tag is mutable. Output lands in the
