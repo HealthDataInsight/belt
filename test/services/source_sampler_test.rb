@@ -46,4 +46,20 @@ class SourceSamplerTest < ActiveSupport::TestCase
   test "doesn't add a trailing newline that wasn't there" do
     assert_equal "H\n1\n2\n3", SourceSampler.call(text: SOURCE, mode: 'top-3')
   end
+
+  test 'samples CR-only and CRLF sources, keeping their line endings' do
+    ["\r", "\r\n"].each do |newline|
+      text = "#{SOURCE.gsub("\n", newline)}#{newline}"
+
+      assert_equal "H#{newline}1#{newline}2#{newline}", SourceSampler.call(text: text, mode: 'top-2')
+    end
+  end
+
+  test 'caps the sample at MAX_BYTES however few lines it has' do
+    # a single line, cut mid-way through a two-byte character
+    result = SourceSampler.call(text: "x#{'é' * SourceSampler::MAX_BYTES}", mode: 'top-3')
+
+    assert_equal SourceSampler::MAX_BYTES - 1, result.bytesize
+    assert_predicate result, :valid_encoding?
+  end
 end
