@@ -44,13 +44,19 @@ export default class extends Controller {
     this.sampleKindTarget.disabled = true
     this.sampleCountTarget.disabled = true
 
-    const response = await fetch(this.urlValue, { method: 'POST', body, headers: { 'X-CSRF-Token': csrfToken() } })
-    const text = await response.text()
+    let response, text
+    try {
+      response = await fetch(this.urlValue, { method: 'POST', body, headers: { 'X-CSRF-Token': csrfToken() } })
+      text = await response.text()
+    } finally {
+      // Until it succeeds, an upload leaves the server's cache as it was, so re-sampling works as before.
+      if (request === this.#latestRequest) {
+        this.sampleKindTarget.disabled = selectsWereDisabled
+        this.sampleCountTarget.disabled = selectsWereDisabled
+      }
+    }
     if (request !== this.#latestRequest) return
     if (!response.ok) {
-      // A failed upload leaves the server's cache as it was, so re-sampling works as it did before.
-      this.sampleKindTarget.disabled = selectsWereDisabled
-      this.sampleCountTarget.disabled = selectsWereDisabled
       window.alert(text)
       return
     }
