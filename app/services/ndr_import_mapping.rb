@@ -159,11 +159,18 @@ class NdrImportMapping
     }
   end
 
-  # Characters that make a pattern more than literal text; escaped when the form writes a rule.
+  # The replace rows' match dropdown: value => label.
+  REPLACE_MATCHES = {
+    'exact_ignore_case' => 'Exact match (case insensitive)',
+    'exact' => 'Exact match (cAse seNsiTive)',
+    'regexp' => 'Regular Expression'
+  }.freeze
+
+  # Characters that make a pattern more than literal text; escaped when the form writes an exact match.
   REPLACE_METACHARACTERS = /[.*?+^$|()\[\]{}\\]/
 
-  # `replace` as the form's rows -- [{ 'from', 'to', 'ignore_case' }] -- or nil when any rule is
-  # more than a whole-value lookup (unanchored, a real pattern, other flags), so it stays YAML-only.
+  # `replace` as the form's rows -- [{ 'from', 'to', 'match' }] -- or nil when it isn't regexp
+  # keys to string replacements (e.g. a plain-string pattern, or a scalar), so it stays YAML-only.
   def self.replace_to_form(replace)
     return [] if replace.nil?
 
@@ -174,17 +181,27 @@ class NdrImportMapping
     rules if rules.all?
   end
 
+  # An escaped literal between \A and \z is an exact match; anything else is shown as a regular
+  # expression, its flags inline (Regexp#to_s) when it has any, so editing it keeps them.
   def self.replace_rule_to_form(pattern, replacement)
-    return unless pattern.is_a?(Regexp) && replacement.is_a?(String) && pattern.options.nobits?(~Regexp::IGNORECASE)
+    return unless pattern.is_a?(Regexp) && replacement.is_a?(String)
 
-    from = pattern.source[/\A\\A((?:\\[^A-Za-z0-9]|(?!#{REPLACE_METACHARACTERS}).)+)\\z\z/, 1]
-    { 'from' => from.gsub(/\\(.)/, '\1'), 'to' => replacement, 'ignore_case' => pattern.casefold? } if from
+    literal = pattern.source[/\A\\A((?:\\[^A-Za-z0-9]|(?!#{REPLACE_METACHARACTERS}).)+)\\z\z/, 1]
+    from, match = if literal && pattern.options.nobits?(~Regexp::IGNORECASE)
+                    [literal.gsub(/\\(.)/, '\1'), pattern.casefold? ? 'exact_ignore_case' : 'exact']
+                  else
+                    [pattern.options.zero? ? pattern.source : pattern.to_s, 'regexp']
+                  end
+    { 'from' => from, 'to' => replacement, 'match' => match }
   end
 
-  # Inverse of .replace_to_form for one row: a whole-value match, like `/\AADD\z/` in NDRS mappings.
-  def self.replace_pattern(from, ignore_case)
+  # Inverse of .replace_rule_to_form: an exact match is a whole-value pattern like `/\AADD\z/` in NDRS
+  # mappings. Nil for a regular expression that doesn't compile.
+  def self.replace_pattern(from, match)
+    return build_regexp(from) if match == 'regexp'
+
     escaped = from.gsub(REPLACE_METACHARACTERS) { |char| "\\#{char}" }
-    Regexp.new("\\A#{escaped}\\z", ignore_case ? Regexp::IGNORECASE : nil)
+    Regexp.new("\\A#{escaped}\\z", match == 'exact' ? nil : Regexp::IGNORECASE)
   end
 
   def self.regexp_source(value)

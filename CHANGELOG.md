@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Browser prototyper for building [ndr_import](https://github.com/NHSDigital/ndr_import) mappings against real source data, with a live preview.
-- Form and YAML mapping editors, kept in sync, for tabular, fixed-width and non-tabular mappings. The form writes value lookups as whole-value `replace` rules, as NDRS mappings do.
+- Form and YAML mapping editors, kept in sync, for tabular, fixed-width and non-tabular mappings. The form writes value lookups as `replace` rules: exact matches (anchored, as NDRS mappings do) or regular expressions.
 - Drag-and-drop source files (including zip and 7z), with sampling of large files and a drafted first mapping.
 - `bin/import` command-line import for orchestration tools, writing CSV, JSONL or Parquet files named as ndr_parquet does, with a JSON manifest and Dagster Pipes reporting.
 - Docker image, whose default command serves the prototyper (no database needed), SBOM and weekly vulnerability scan.

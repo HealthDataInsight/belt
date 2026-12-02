@@ -33,7 +33,7 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'value="Foo"', response.body
   end
 
-  test 'a yaml-tab request with a scalar map or replace rebuilds the form instead of failing' do
+  test 'a yaml-tab request with a scalar map or replace, or a regexp replace, rebuilds the form instead of failing' do
     yaml = <<~YAML
       klass: Foo
       columns:
@@ -43,16 +43,20 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
           map: M -> Male
         - field: b
           replace: M -> Male
+        - field: c
+          replace:
+          - !ruby/regexp /\AM/: Male
     YAML
 
     post preview_path, params: { active_tab: 'yaml', source: "A\nM\n", mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
-    assert_match "uses patterns the form can't show", response.body
+    assert_match "has rules the form can't show", response.body
+    assert_match '<option selected="selected" value="regexp">Regular Expression</option>', response.body
   end
 
   test 'a form-tab replace row writes an anchored replace rule and applies it' do
-    replace = { '0' => { from: 'm', to: 'Male', ignore_case: '1' } }
+    replace = { '0' => { from: 'm', match: 'exact_ignore_case', to: 'Male' } }
     params = TABULAR_FORM_PARAMS.deep_merge(source: "A\nM\n", mapping: { columns: { '0' => { mappings: { '0' => { replace: replace } } } } })
 
     post preview_path, params: params, headers: TURBO_STREAM_HEADERS

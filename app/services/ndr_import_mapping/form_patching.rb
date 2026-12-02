@@ -181,14 +181,12 @@ class NdrImportMapping
       baseline_rules = replace_to_form(baseline_replace)
       return baseline_replace if baseline_rules.nil?
 
-      rules = as_pairs(rows).filter_map do |_key, row|
-        next if (from = fetch(row, :from).to_s).empty?
-
-        { 'from' => from, 'to' => fetch(row, :to).to_s, 'ignore_case' => truthy?(fetch(row, :ignore_case)) || false }
-      end
+      rules = as_pairs(rows).map { |_key, row| %w[from to match].index_with { |key| fetch(row, key.to_sym).to_s } }
+      rules.reject! { |rule| rule['from'].empty? }
       return baseline_replace if rules == baseline_rules
 
-      rules.map { |rule| { replace_pattern(rule['from'], rule['ignore_case']) => rule['to'] } }.presence
+      patterns = rules.map { |rule| replace_pattern(rule['from'], rule['match']) }
+      rules.zip(patterns).filter_map { |rule, pattern| { pattern => rule['to'] } if pattern }.presence
     end
 
     def build_regexp(pattern)

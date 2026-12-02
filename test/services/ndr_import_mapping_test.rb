@@ -12,7 +12,12 @@ class NdrImportMappingTest < ActiveSupport::TestCase
           'mappings' => [
             {
               'field' => 'sex', 'clean' => 'sex',
-              'replace' => { '0' => { 'from' => 'M', 'to' => 'Male' }, '1' => { 'from' => 'F.', 'to' => 'Female', 'ignore_case' => '1' } }
+              'replace' => {
+                '0' => { 'from' => 'M', 'match' => 'exact', 'to' => 'Male' },
+                '1' => { 'from' => 'F.', 'match' => 'exact_ignore_case', 'to' => 'Female' },
+                '2' => { 'from' => '\AU', 'match' => 'regexp', 'to' => 'Unknown' },
+                '3' => { 'from' => '(', 'match' => 'regexp', 'to' => 'dropped: does not compile' }
+              }
             }
           ]
         }
@@ -27,7 +32,7 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     assert_equal [:base64], column['decode']
     field = column['mappings'].first
     assert_equal :sex, field['clean']
-    assert_equal [{ /\AM\z/ => 'Male' }, { /\AF\.\z/i => 'Female' }], field['replace']
+    assert_equal [{ /\AM\z/ => 'Male' }, { /\AF\.\z/i => 'Female' }, { /\AU/ => 'Unknown' }], field['replace']
   end
 
   test 'to_form_hash is the inverse of build for every form-supported field' do
@@ -52,7 +57,7 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     refute column['decode_word_doc']
     field = column['mappings'].first
     assert_equal 'sex', field['clean']
-    assert_equal [{ 'from' => 'DR A (Smith)', 'to' => 'C1234567', 'ignore_case' => true }], field['replace']
+    assert_equal [{ 'from' => 'DR A (Smith)', 'to' => 'C1234567', 'match' => 'exact_ignore_case' }], field['replace']
   end
 
   test "to_form_hash accepts decode/clean written as plain strings, without Ruby's symbol colon" do
@@ -190,8 +195,20 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     assert_equal({ 'field' => 'a', 'map' => { 'M' => 'Male' } }, built)
   end
 
-  test 'to_form_hash leaves replace YAML-only (nil) unless every rule is an anchored literal' do
-    [/\AM/, /\AM.\z/, /\AM\z/x, 'M -> Male', [{ /\AM\z/ => 1 }]].each do |replace|
+  test 'to_form_hash shows any other regexp as a regular expression, its flags inline' do
+    replace = [{ /\AM\z/ => 'a' }, { /M/ => 'b' }, { /\AM.\z/i => 'c' }]
+    form_hash = NdrImportMapping.to_form_hash('columns' => [{ 'column' => 'a', 'mappings' => [{ 'field' => 'a', 'replace' => replace }] }])
+
+    assert_equal [
+      { 'from' => 'M', 'to' => 'a', 'match' => 'exact' },
+      { 'from' => 'M', 'to' => 'b', 'match' => 'regexp' },
+      { 'from' => '(?i-mx:\AM.\z)', 'to' => 'c', 'match' => 'regexp' }
+    ], form_hash['columns'].first['mappings'].first['replace']
+    assert NdrImportMapping.replace_pattern('(?i-mx:\AM.\z)', 'regexp').match?('mx')
+  end
+
+  test 'to_form_hash leaves replace YAML-only (nil) unless it is regexp keys to string replacements' do
+    [{ 'M' => 'Male' }, 'M -> Male', [{ /\AM\z/ => 1 }]].each do |replace|
       form_hash = NdrImportMapping.to_form_hash('columns' => [{ 'column' => 'a', 'mappings' => [{ 'field' => 'a', 'replace' => replace }] }])
 
       assert_nil form_hash['columns'].first['mappings'].first['replace'], replace.inspect

@@ -25,7 +25,7 @@ class MappingsController < ApplicationController
       { mappings: [[
         :field, :clean, :format, :time, :match, :daysafter, :priority,
         :order, :join, :keep_blank_values, :zip_order, :split_char,
-        { replace: [%i[from to ignore_case]] }
+        { replace: [%i[from match to]] }
       ]] }
     ]] }
   ].freeze

@@ -38,7 +38,7 @@
                 class: "hdi-input text-sm" %>
         </label>
         <div class="flex flex-col gap-1 col-span-2">
-          <span class="text-xs text-slate-500 dark:text-slate-400">Replace whole values (applied before the other options)</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400">Replace values (applied before the other options)</span>
           <%# A new field mapping's template has no "replace" key; nil means rules the rows can't show. %>
           <% if (rules = field_mapping.fetch("replace", [])) %>
             <div data-field-mapping-target="replaceList" class="flex flex-col gap-1">
@@ -55,7 +55,7 @@
                     class="self-start text-xs font-medium text-hdi-indigo dark:text-indigo-300 hover:underline cursor-pointer">+ Add replacement</button>
           <% else %>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-              This field's <code>replace</code> uses patterns the form can't show. Edit it in the YAML tab.
+              This field's <code>replace</code> has rules the form can't show. Edit it in the YAML tab.
             </p>
           <% end %>
         </div>
