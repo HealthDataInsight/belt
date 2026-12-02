@@ -7,6 +7,8 @@ export default class extends Controller {
 
   connect () {
     this.toggleJoin()
+    // Counted before any removal, so a new row's index never repeats a remaining row's.
+    this.replaceIndex = this.hasReplaceListTarget ? this.replaceListTarget.children.length : 0
   }
 
   toggleJoin () {
@@ -14,7 +16,6 @@ export default class extends Controller {
   }
 
   addReplace () {
-    this.replaceIndex ??= this.replaceListTarget.children.length
     const html = this.replaceTemplateTarget.innerHTML.replaceAll('__REPLACE__', this.replaceIndex++)
     this.replaceListTarget.insertAdjacentHTML('beforeend', html)
   }
