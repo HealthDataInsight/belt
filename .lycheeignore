@@ -4,3 +4,8 @@
 ^https://github\.com/NHSDigital/ndr_import
 # Blocks GitHub runners with intermittent 403s (npm funding links)
 ^https://opencollective\.com/
+# Example values inside the vendored OpenLineage 2-0-2 schema (test/fixtures/files/openlineage),
+# kept identical to the published copy: `producer` is an identifying URI, not meant to resolve, and
+# spec version 0-0-1 was never published
+^https://github\.com/OpenLineage/OpenLineage/blob/v1-0-0/client$
+^https://openlineage\.io/spec/0-0-1/OpenLineage\.json$
