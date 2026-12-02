@@ -4,11 +4,13 @@
 name: MegaLinter
 
 "on":
-  # Trigger mega-linter at key points in the PR process, not on every push
-  # (no synchronize), to save GitHub Actions minutes
+  # Re-run on every push to a PR (synchronize): this is the secret-scanning
+  # and SAST gate, so it must cover the commits that get merged
   pull_request:
     types:
       - opened
+      - synchronize
+      - reopened
       - ready_for_review
       - review_requested
 
