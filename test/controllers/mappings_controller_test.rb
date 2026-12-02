@@ -198,6 +198,16 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "H\n197\n198\n199", response.body
   end
 
+  test 'caching a drop leaves no temporary file behind' do
+    cache_dir = SafeFile.safepath_to_string(SafePath.new(SourceUnpacker::SPACE))
+    before = Dir.glob(File.join(cache_dir, '*.tmp'))
+
+    upload_big_source
+
+    assert_response :success
+    assert_equal before, Dir.glob(File.join(cache_dir, '*.tmp'))
+  end
+
   test 'an unrecognised row-limit mode re-samples to the default, never the whole file' do
     upload_big_source
 

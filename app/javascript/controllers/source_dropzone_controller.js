@@ -11,9 +11,14 @@ import { Controller } from '@hotwired/stimulus'
 // preview is also flagged (draft_mapping=1) so the server can propose a first-draft mapping from
 // the column data when there's no mapping yet; the flag is cleared again as soon as that request
 // completes, so ordinary edits never redraft.
+//
+// Uploads and re-samples can overlap, so only the newest request's response is ever applied
+// (#latestRequest), and the selects are disabled while an upload is in flight, since a re-sample
+// then would read the previous file's cache.
 export default class extends Controller {
   static targets = ['source', 'draftField', 'sampleKind', 'sampleCount']
   static values = { url: String, sampleUrl: String }
+  #latestRequest = 0
 
   dragover (event) {
     event.preventDefault()
@@ -34,8 +39,23 @@ export default class extends Controller {
     const body = new FormData()
     body.append('file', file)
 
-    const response = await fetch(this.urlValue, { method: 'POST', body, headers: { 'X-CSRF-Token': csrfToken() } })
-    const text = await response.text()
+    const request = ++this.#latestRequest
+    const selectsWereDisabled = this.sampleKindTarget.disabled
+    this.sampleKindTarget.disabled = true
+    this.sampleCountTarget.disabled = true
+
+    let response, text
+    try {
+      response = await fetch(this.urlValue, { method: 'POST', body, headers: { 'X-CSRF-Token': csrfToken() } })
+      text = await response.text()
+    } finally {
+      // Until it succeeds, an upload leaves the server's cache as it was, so re-sampling works as before.
+      if (request === this.#latestRequest) {
+        this.sampleKindTarget.disabled = selectsWereDisabled
+        this.sampleCountTarget.disabled = selectsWereDisabled
+      }
+    }
+    if (request !== this.#latestRequest) return
     if (!response.ok) {
       window.alert(text)
       return
@@ -57,7 +77,10 @@ export default class extends Controller {
   async sample () {
     const mode = `${this.sampleKindTarget.value}-${this.sampleCountTarget.value}`
     const body = new URLSearchParams({ mode })
+    const request = ++this.#latestRequest
     const response = await fetch(this.sampleUrlValue, { method: 'POST', body, headers: { 'X-CSRF-Token': csrfToken() } })
+    const text = await response.text()
+    if (request !== this.#latestRequest) return
 
     // Belt-and-braces: a sample change should never propose a fresh draft mapping over
     // whatever's in the Form/YAML panes, even if it lands while a just-dropped file's own
@@ -66,7 +89,6 @@ export default class extends Controller {
     this.draftFieldTarget.value = ''
 
     // Never overwrite the source pane (and its hand edits) with an error page or a lost-cache 404.
-    const text = await response.text()
     if (!response.ok) {
       window.alert(response.status === 404 ? text : `Couldn't re-sample (${response.status} ${response.statusText})`)
       return
