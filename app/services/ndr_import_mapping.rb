@@ -182,7 +182,7 @@ class NdrImportMapping
   end
 
   # An escaped literal between \A and \z is an exact match; anything else is shown as a regular
-  # expression, its flags inline (Regexp#to_s) when it has any, so editing it keeps them.
+  # expression, as a /literal/ with its flags (Regexp#inspect) when it has any, so editing it keeps them.
   def self.replace_rule_to_form(pattern, replacement)
     return unless pattern.is_a?(Regexp) && replacement.is_a?(String)
 
@@ -190,7 +190,7 @@ class NdrImportMapping
     from, match = if literal && pattern.options.nobits?(~Regexp::IGNORECASE)
                     [literal.gsub(/\\(.)/, '\1'), pattern.casefold? ? 'exact_ignore_case' : 'exact']
                   else
-                    [pattern.options.zero? ? pattern.source : pattern.to_s, 'regexp']
+                    [pattern.options.zero? ? pattern.source : pattern.inspect, 'regexp']
                   end
     { 'from' => from, 'to' => replacement, 'match' => match }
   end

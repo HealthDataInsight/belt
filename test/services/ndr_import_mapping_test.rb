@@ -202,9 +202,16 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     assert_equal [
       { 'from' => 'M', 'to' => 'a', 'match' => 'exact' },
       { 'from' => 'M', 'to' => 'b', 'match' => 'regexp' },
-      { 'from' => '(?i-mx:\AM.\z)', 'to' => 'c', 'match' => 'regexp' }
+      { 'from' => '/\AM.\z/i', 'to' => 'c', 'match' => 'regexp' }
     ], form_hash['columns'].first['mappings'].first['replace']
+    assert NdrImportMapping.replace_pattern('/\AM.\z/i', 'regexp').match?('mx')
     assert NdrImportMapping.replace_pattern('(?i-mx:\AM.\z)', 'regexp').match?('mx')
+  end
+
+  test 'replace_pattern reads a /literal/flags regular expression, nil for an unknown flag' do
+    assert_equal(/\A.*\z/i, NdrImportMapping.replace_pattern('/\A.*\z/i', 'regexp'))
+    assert NdrImportMapping.replace_pattern('/a\/b/', 'regexp').match?('a/b')
+    assert_nil NdrImportMapping.replace_pattern('/\Amickey\z/oooof', 'regexp')
   end
 
   test 'to_form_hash leaves replace YAML-only (nil) unless it is regexp keys to string replacements' do

@@ -189,10 +189,14 @@ class NdrImportMapping
       rules.zip(patterns).filter_map { |rule, pattern| { pattern => rule['to'] } if pattern }.presence
     end
 
+    # A bare source (`\AM\z`) or a Ruby literal with flags (`/\AM\z/i`, as Regexp#inspect writes it);
+    # nil when it doesn't compile or has a flag other than i, m, x.
+    # ponytail: a source that itself starts and ends with `/` reads as a literal; escape it (`\/usr\/`).
     def build_regexp(pattern)
-      return nil if pattern.blank?
+      source, flags = pattern.to_s.match(%r{\A/(.*)/([a-z]*)\z}m)&.captures || [pattern, '']
+      return nil if source.blank? || !flags.match?(/\A[imx]*\z/)
 
-      Regexp.new(pattern)
+      Regexp.new(source, flags.empty? ? nil : flags)
     rescue RegexpError
       nil
     end

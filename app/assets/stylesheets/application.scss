@@ -10,3 +10,11 @@
 .hdi-select:focus {
   border-width: 2px;
 }
+
+// The gem has no focused-error state: its .hdi-input:focus (more specific) turns an error
+// input's red border blue. Keep it red, with the focus ring in red too.
+// ponytail: belongs upstream (HealthDataInsight/hdi-frontend#88); delete once design_system-hdi ships it.
+.hdi-input--error:focus {
+  border-color: var(--color-error);
+  outline-color: color-mix(in oklab, var(--color-error) 20%, transparent);
+}
