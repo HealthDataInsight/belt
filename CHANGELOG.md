@@ -35,3 +35,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Changing the row-limit dropdown after the cached file is lost, or when the server returns an error, shows a message instead of wiping the source pane.
+- MegaLinter's stylelint check reads `.scss` stylesheets as SCSS instead of failing to parse them as plain CSS.
