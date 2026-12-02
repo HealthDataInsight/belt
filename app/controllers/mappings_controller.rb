@@ -22,9 +22,10 @@ class MappingsController < ApplicationController
     { columns: [[
       :column, :standard_mapping, :klass, :do_not_capture, :decode_base64, :decode_word_doc,
       :non_tabular_lines_from, :non_tabular_lines_to, :non_tabular_capture, :unpack_pattern,
-      { mappings: [%i[
-        field clean format time match daysafter priority map
-        order join keep_blank_values zip_order split_char
+      { mappings: [[
+        :field, :clean, :format, :time, :match, :daysafter, :priority,
+        :order, :join, :keep_blank_values, :zip_order, :split_char,
+        { replace: [%i[from to ignore_case]] }
       ]] }
     ]] }
   ].freeze

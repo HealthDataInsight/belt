@@ -17,12 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docker image upgrades Debian packages at build time.
 - GitHub Actions CI runs `bin/ci` on every PR and daily, with cached gems, plus Dependabot version updates.
 - Re-sampling a source with a huge row count no longer fails with a server error.
-- A `map` written as plain text in the YAML editor no longer breaks the preview; it shows in the form for you to fix.
 
 ### Added
 
 - Browser prototyper for building [ndr_import](https://github.com/NHSDigital/ndr_import) mappings against real source data, with a live preview.
-- Form and YAML mapping editors, kept in sync, for tabular, fixed-width and non-tabular mappings.
+- Form and YAML mapping editors, kept in sync, for tabular, fixed-width and non-tabular mappings. The form writes value lookups as whole-value `replace` rules, as NDRS mappings do.
 - Drag-and-drop source files (including zip and 7z), with sampling of large files and a drafted first mapping.
 - `bin/import` command-line import for orchestration tools, writing CSV, JSONL or Parquet files named as ndr_parquet does, with a JSON manifest and Dagster Pipes reporting.
 - Docker image, whose default command serves the prototyper (no database needed), SBOM and weekly vulnerability scan.

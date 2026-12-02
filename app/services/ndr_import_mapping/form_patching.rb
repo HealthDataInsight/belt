@@ -132,7 +132,7 @@ class NdrImportMapping
 
     # Matches each submitted field-mapping to the baseline one at the same param key, same
     # reasoning as build_columns. Preserves whatever the form can't represent per field-mapping
-    # (e.g. `replace`, `unpack_pattern`, `rawtext_name`, `map_columname_to`).
+    # (e.g. `map`, `unpack_pattern`, `rawtext_name`, `map_columname_to`).
     def build_field_mappings(column, baseline_column)
       baseline_mappings = Array(baseline_column['mappings'])
       as_pairs(fetch(column, :mappings)).filter_map do |key, field_mapping|
@@ -155,7 +155,7 @@ class NdrImportMapping
         },
         join_options(field_mapping),
         zip_options(field_mapping),
-        { 'map' => parse_map(fetch(field_mapping, :map)).presence }
+        { 'replace' => patch_replace(fetch(field_mapping, :replace), baseline_fm['replace']) }
       ).compact
     end
 
@@ -176,16 +176,19 @@ class NdrImportMapping
       { 'zip_order' => zip_order&.to_i, 'split_char' => (zip_order ? fetch(field_mapping, :split_char).presence : nil) }
     end
 
-    # The map textarea holds one "from -> to" replacement per line; already-parsed hashes
-    # (e.g. loaded from YAML) pass through.
-    def parse_map(value)
-      return value if value.is_a?(Hash)
-      return {} if value.blank?
+    # A baseline `replace` the rows can't show (see .replace_to_form), or rows sent back unchanged, keep it as written.
+    def patch_replace(rows, baseline_replace)
+      baseline_rules = replace_to_form(baseline_replace)
+      return baseline_replace if baseline_rules.nil?
 
-      value.to_s.each_line.filter_map do |line|
-        from, to = line.split('->', 2).map { |part| part.to_s.strip }
-        [from, to] if from.present?
-      end.to_h
+      rules = as_pairs(rows).filter_map do |_key, row|
+        next if (from = fetch(row, :from).to_s).empty?
+
+        { 'from' => from, 'to' => fetch(row, :to).to_s, 'ignore_case' => truthy?(fetch(row, :ignore_case)) || false }
+      end
+      return baseline_replace if rules == baseline_rules
+
+      rules.map { |rule| { replace_pattern(rule['from'], rule['ignore_case']) => rule['to'] } }.presence
     end
 
     def build_regexp(pattern)

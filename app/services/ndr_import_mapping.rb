@@ -155,8 +155,36 @@ class NdrImportMapping
       'keep_blank_values' => field_mapping['compact'] == false,
       'zip_order' => field_mapping['zip_order'],
       'split_char' => field_mapping['split_char'],
-      'map' => field_mapping['map']
+      'replace' => replace_to_form(field_mapping['replace'])
     }
+  end
+
+  # Characters that make a pattern more than literal text; escaped when the form writes a rule.
+  REPLACE_METACHARACTERS = /[.*?+^$|()\[\]{}\\]/
+
+  # `replace` as the form's rows -- [{ 'from', 'to', 'ignore_case' }] -- or nil when any rule is
+  # more than a whole-value lookup (unanchored, a real pattern, other flags), so it stays YAML-only.
+  def self.replace_to_form(replace)
+    return [] if replace.nil?
+
+    hashes = replace.is_a?(Array) ? replace : [replace]
+    return nil unless hashes.all?(Hash)
+
+    rules = hashes.flat_map { |hash| hash.map { |pattern, replacement| replace_rule_to_form(pattern, replacement) } }
+    rules if rules.all?
+  end
+
+  def self.replace_rule_to_form(pattern, replacement)
+    return unless pattern.is_a?(Regexp) && replacement.is_a?(String) && pattern.options.nobits?(~Regexp::IGNORECASE)
+
+    from = pattern.source[/\A\\A((?:\\[^A-Za-z0-9]|(?!#{REPLACE_METACHARACTERS}).)+)\\z\z/, 1]
+    { 'from' => from.gsub(/\\(.)/, '\1'), 'to' => replacement, 'ignore_case' => pattern.casefold? } if from
+  end
+
+  # Inverse of .replace_to_form for one row: a whole-value match, like `/\AADD\z/` in NDRS mappings.
+  def self.replace_pattern(from, ignore_case)
+    escaped = from.gsub(REPLACE_METACHARACTERS) { |char| "\\#{char}" }
+    Regexp.new("\\A#{escaped}\\z", ignore_case ? Regexp::IGNORECASE : nil)
   end
 
   def self.regexp_source(value)

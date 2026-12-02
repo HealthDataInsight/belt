@@ -37,12 +37,28 @@
                 field_mapping["daysafter"], placeholder: "e.g. 2012-05-16",
                 class: "hdi-input text-sm" %>
         </label>
-        <label class="flex flex-col gap-0.5 col-span-2">
-          <span class="text-xs text-slate-500 dark:text-slate-400">Replace values, one "from -&gt; to" per line</span>
-          <%= text_area_tag "mapping[columns][#{column_index}][mappings][#{field_index}][map]",
-                map_to_text(field_mapping["map"]), rows: 2, placeholder: "M -> Male\nF -> Female",
-                class: "hdi-input text-sm font-mono" %>
-        </label>
+        <div class="flex flex-col gap-1 col-span-2">
+          <span class="text-xs text-slate-500 dark:text-slate-400">Replace whole values (applied before the other options)</span>
+          <%# A new field mapping's template has no "replace" key; nil means rules the rows can't show. %>
+          <% if (rules = field_mapping.fetch("replace", [])) %>
+            <div data-field-mapping-target="replaceList" class="flex flex-col gap-1">
+              <% rules.each_with_index do |rule, replace_index| %>
+                <%= render "replace_rule_fields", column_index: column_index, field_index: field_index,
+                                                  replace_index: replace_index, rule: rule %>
+              <% end %>
+            </div>
+            <template data-field-mapping-target="replaceTemplate">
+              <%= render "replace_rule_fields", column_index: column_index, field_index: field_index,
+                                                replace_index: "__REPLACE__", rule: {} %>
+            </template>
+            <button type="button" data-action="field-mapping#addReplace"
+                    class="self-start text-xs font-medium text-hdi-indigo dark:text-indigo-300 hover:underline cursor-pointer">+ Add replacement</button>
+          <% else %>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              This field's <code>replace</code> uses patterns the form can't show. Edit it in the YAML tab.
+            </p>
+          <% end %>
+        </div>
       </div>
 
       <p class="mt-3 mb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">

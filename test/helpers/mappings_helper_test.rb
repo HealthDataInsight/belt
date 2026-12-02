@@ -3,12 +3,6 @@ require 'test_helper'
 class MappingsHelperTest < ActionView::TestCase
   Highlight = MappingPreview::Highlight
 
-  test 'map_to_text writes one line per pair and shows a scalar map as-is' do
-    assert_equal "M -> Male\nF -> Female", map_to_text('M' => 'Male', 'F' => 'Female')
-    assert_equal 'M -> Male', map_to_text('M -> Male')
-    assert_equal '5', map_to_text(5)
-  end
-
   test 'highlight_segments returns the whole line untagged when nothing captured it' do
     segments = highlight_segments('hello world', [])
 

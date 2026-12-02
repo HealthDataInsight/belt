@@ -1,0 +1,13 @@
+<% name = "mapping[columns][#{column_index}][mappings][#{field_index}][replace][#{replace_index}]" %>
+<div data-replace-index="<%= replace_index %>" class="flex items-center gap-2">
+  <%= text_field_tag "#{name}[from]", rule["from"], placeholder: "value, e.g. ADD", aria: { label: "Value" },
+        class: "hdi-input flex-1 min-w-0 text-sm font-mono" %>
+  <%= text_field_tag "#{name}[to]", rule["to"], placeholder: "replace with, e.g. RGT01", aria: { label: "Replace with" },
+        class: "hdi-input flex-1 min-w-0 text-sm font-mono" %>
+  <label class="flex items-center gap-1.5">
+    <%= check_box_tag "#{name}[ignore_case]", "1", rule["ignore_case"] %>
+    <span class="text-xs text-slate-500 dark:text-slate-400">Ignore case</span>
+  </label>
+  <button type="button" data-action="field-mapping#removeReplace"
+          class="text-slate-400 hover:text-red-600 dark:hover:text-red-400 px-1 cursor-pointer" title="Remove replacement">&times;</button>
+</div>
