@@ -61,6 +61,7 @@ class MappingsController < ApplicationController
     @output_klass = params[:output_klass].to_s
     assign_mapping
     draft_mapping
+    @invalid_replace_patterns = invalid_replace_patterns
 
     @result = run_preview(@source, @mapping, @delimiter)
 
@@ -116,6 +117,19 @@ class MappingsController < ApplicationController
     else
       @mapping = NdrImportMapping.build(mapping_params, baseline: baseline || {})
       @mapping_yaml = @active_tab == 'yaml' ? params[:mapping_yaml].to_s : YAML.dump(@mapping)
+    end
+  end
+
+  # Regular-expression replace values the form sent that don't compile, which FormPatching leaves
+  # out of the mapping, so the form can mark them invalid (see invalid_replace_controller.js).
+  def invalid_replace_patterns
+    patterns = replace_rows.filter_map { |row| row[:from].presence if row[:match] == 'regexp' }
+    patterns.reject { |pattern| NdrImportMapping.build_regexp(pattern) }.uniq
+  end
+
+  def replace_rows
+    Array(mapping_params[:columns]&.values).flat_map do |column|
+      Array(column[:mappings]&.values).flat_map { |field_mapping| Array(field_mapping[:replace]&.values) }
     end
   end
 
@@ -197,7 +211,7 @@ class MappingsController < ApplicationController
     return nil unless normalized.is_a?(Hash)
 
     normalized
-  rescue Psych::Exception => e
+  rescue Psych::Exception, RegexpError => e
     @yaml_error = "Invalid YAML: #{e.message}"
     nil
   end

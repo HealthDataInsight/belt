@@ -4,8 +4,9 @@
 // resolves as a flex-item percentage), so the gem's focus style (border 2px -> 3px)
 // grows the box by 2px -- shifting the input up ~1px (height, centered) or its right
 // edge right ~2px (width, flex main-axis growth). Pin border-width so only color/
-// outline change on focus.
+// outline change on focus. The gem's error style is 3px too.
 .hdi-input:focus,
+.hdi-input--error,
 .hdi-select:focus {
   border-width: 2px;
 }

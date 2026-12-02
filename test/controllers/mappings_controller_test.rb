@@ -66,6 +66,26 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match '>Male</td>', response.body
   end
 
+  test "a form-tab regular expression that doesn't compile is sent back to be marked invalid" do
+    replace = { '0' => { from: '(', match: 'regexp', to: 'x' }, '1' => { from: '(', match: 'exact', to: 'z' } }
+    params = TABULAR_FORM_PARAMS.deep_merge(mapping: { columns: { '0' => { mappings: { '0' => { replace: replace } } } } })
+
+    post preview_path, params: params, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match 'data-invalid-replace-patterns-value="["("]"', CGI.unescapeHTML(response.body)
+    assert_match '!ruby/regexp /\A\(\z/: z', CGI.unescapeHTML(response.body)
+  end
+
+  test "a yaml-tab regexp that doesn't compile shows an error instead of failing" do
+    yaml = "columns:\n- column: A\n  mappings:\n  - field: a\n    replace:\n    - !ruby/regexp /(/: x\n"
+
+    post preview_path, params: { active_tab: 'yaml', source: "A\n1\n", mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match 'Invalid YAML: end pattern with unmatched parenthesis', response.body
+  end
+
   test "a yaml-tab request with a non-tabular start_line_pattern switches the rebuilt fields' mapping_type" do
     yaml = <<~YAML
       start_line_pattern: !ruby/regexp /^---$/
