@@ -11,6 +11,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Set up Node via mise
-        uses: jdx/mise-action@v5
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - name: Run alex
         run: npx alex --why

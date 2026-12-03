@@ -77,7 +77,10 @@ class MappingsController < ApplicationController
   # never need to see the whole file again, and only a bounded initial sample is sent back --
   # a raw 100MB drop landing whole in the textarea/DOM is what grinds the tab to a halt.
   def source_upload
-    file = params.require(:file)
+    file = params[:file]
+    # Missing, or a plain form field (file=x) rather than an upload
+    return render plain: 'Drop a file to upload.', status: :bad_request unless file.respond_to?(:original_filename)
+
     text = archive?(file.original_filename) ? SourceUnpacker.unpack(file.original_filename, file.read) : file.read
     # Dropped files arrive as raw (often ASCII-8BIT-tagged) bytes -- real-world exports are
     # frequently Windows-1252/Latin-1, not UTF-8, and everything downstream (caching to a file,
@@ -89,9 +92,12 @@ class MappingsController < ApplicationController
 
     render plain: SourceSampler.call(text: text, mode: DEFAULT_SAMPLE_MODE)
   # SecurityError isn't a StandardError; ndr_import raises it for archive entries that would
-  # extract outside the scratch dir
+  # extract outside the scratch dir. Its message (like Errno's) carries absolute server paths, so
+  # it's only logged; the client gets a fixed message.
   rescue StandardError, SecurityError => e
-    render plain: "Couldn't read #{file&.original_filename}: #{e.message}", status: :unprocessable_content
+    logger.warn("source_upload failed: #{e.class}: #{e.message}")
+    render plain: "Couldn't read #{file.original_filename}: check it's a readable text file, zip or 7z.",
+           status: :unprocessable_content
   end
 
   # Re-samples the file most recently cached by #source_upload -- called whenever the row-limit
