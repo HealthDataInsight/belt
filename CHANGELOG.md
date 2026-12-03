@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Actions CI runs `bin/ci` on every PR and daily, with cached gems, plus Dependabot version updates.
 - MegaLinter CI no longer uses the PAT or leaves a token in the checkout, and only has read access to repository contents.
 - MegaLinter (secret scanning and SAST) re-runs on every push to a PR, not only when it is opened.
+- CI pins the MegaLinter custom flavor and mise actions to commit SHAs, so a push to those repositories can't change what runs here.
 - CI and the inclusive language check use the Node version pinned in `.mise.toml`, not whatever the runner ships.
 - Re-sampling a source with a huge row count no longer fails with a server error.
 - Re-sampling a source with an unrecognised row limit returns the default 50-row sample instead of the whole file.
