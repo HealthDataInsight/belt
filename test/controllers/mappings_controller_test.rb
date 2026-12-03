@@ -215,8 +215,15 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :unprocessable_entity
       assert_match "Couldn't read unsafe.7z", response.body
+      assert_no_match Rails.root.to_s, response.body
       assert_not Rails.root.join('tmp/unsafe.txt').exist?
     end
+  end
+
+  test 'posting a plain form field instead of a file is a bad request, not a server error' do
+    post source_upload_path, params: { file: 'x' }
+
+    assert_response :bad_request
   end
 
   test 'dropping a file with non-UTF-8 bytes (e.g. Windows-1252) scrubs them instead of crashing' do
