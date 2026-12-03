@@ -16,6 +16,9 @@ namespace :import do
     OpenLineage.run(import) { DagsterPipes.run { import.run } }
     puts JSON.pretty_generate(import.manifest)
   rescue StandardError => e
+    # The full message stays in this process's own log: it can quote source values (eg ndr_import's
+    # format errors quote the raw cell), so OpenLineage and Dagster are only sent its class.
+    Rails.logger.error(e.full_message(highlight: false))
     abort(e.message)
   end
 end

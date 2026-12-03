@@ -73,7 +73,8 @@ class DagsterPipes
   end
 
   def exception_payload(error)
-    { 'message' => error.message, 'stack' => error.backtrace || [], 'name' => error.class.name,
+    # The class only: the message can quote source values (see import:run, which logs it in full).
+    { 'message' => error.class.name, 'stack' => error.backtrace || [], 'name' => error.class.name,
       'cause' => nil, 'context' => nil }
   end
 

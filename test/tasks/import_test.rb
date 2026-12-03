@@ -95,10 +95,15 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
-  test 'import:run aborts on an unknown FORMAT, writing nothing' do
+  test 'import:run aborts on an unknown FORMAT, writing nothing, and logs the full error' do
     with_import_files(SEX_CODES_MAPPING, "Sex\nF\n", 'txt') do |output_dir|
       error = nil
-      assert_output('', /Unknown FORMAT "txt"/) { error = assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
+      log = StringIO.new
+      with_logger(ActiveSupport::Logger.new(log)) do
+        assert_output('', /Unknown FORMAT "txt"/) { error = assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
+      end
+
+      assert_match(/Unknown FORMAT "txt".*\(ArgumentError\)/, log.string)
 
       assert_not error.success?
       assert_empty Dir.children(output_dir)
@@ -198,6 +203,14 @@ class ImportTaskTest < ActiveSupport::TestCase
     when 'jsonl' then File.readlines(path).map { |line| JSON.parse(line) }
     when 'parquet' then Parquet.each_row(path).to_a
     end
+  end
+
+  def with_logger(logger)
+    original = Rails.logger
+    Rails.logger = logger
+    yield
+  ensure
+    Rails.logger = original
   end
 
   def encode_pipes_param(value)

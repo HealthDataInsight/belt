@@ -116,7 +116,9 @@ class OpenLineage
   def run_facets(error)
     return {} unless error
 
-    { 'errorMessage' => facet(ERROR_FACET, 'message' => error.message, 'programmingLanguage' => 'Ruby',
+    # The class only: the message can quote source values (see import:run, which logs it in full).
+    # The stack trace is code locations only, never values.
+    { 'errorMessage' => facet(ERROR_FACET, 'message' => error.class.name, 'programmingLanguage' => 'Ruby',
                                            'stackTrace' => Array(error.backtrace).join("\n")) }
   end
 

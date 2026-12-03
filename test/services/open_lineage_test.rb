@@ -37,7 +37,8 @@ class OpenLineageTest < ActiveSupport::TestCase
     end
 
     assert_equal %w[START COMPLETE START FAIL], events.pluck('eventType')
-    assert_equal 'boom', events.last.dig('run', 'facets', 'errorMessage', 'message')
+    assert_equal 'RuntimeError', events.last.dig('run', 'facets', 'errorMessage', 'message')
+    assert_not_includes events.last.to_json, 'boom'
   end
 
   test 'the raw file gets each source column unchanged, before mapping' do
