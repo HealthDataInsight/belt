@@ -108,11 +108,21 @@ class OpenLineage
 
   # Yields each [kind, output field, transformation] that COLUMN (expanded) feeds: its raw value,
   # named as NdrImport::Mapper#mapped_line names the rawtext key, and each of its mapped fields.
-  def each_output_field(column)
+  def each_output_field(column, &)
     yield 'raw', (column['rawtext_name'] || column['column']).to_s.downcase, transformation(column, {})
+    each_column_name_field(column, &)
     Array(column['mappings']).each do |field_mapping|
       yield 'mapped', field_mapping['field'].to_s, transformation(column, field_mapping) if field_mapping['field']
     end
+  end
+
+  # map_columname_to writes the mapping's name for the column, not any value from it, into a field
+  # in both files. The column decides that value without its values being copied in: INDIRECT.
+  def each_column_name_field(column)
+    field = column['map_columname_to'].presence or return
+
+    transformation = { 'type' => 'INDIRECT', 'description' => "map_columname_to: the column's name, not its value" }
+    %w[raw mapped].each { |kind| yield kind, field.to_s, transformation }
   end
 
   def run_facets(error)
@@ -151,14 +161,15 @@ class OpenLineage
     name.is_a?(Regexp) ? name.source : name.to_s
   end
 
-  # A `standard_mapping:` column gets its field mappings from config/mappings/standard_mappings.yml,
-  # merged the same way NdrImport::Mapper#standard_mapping does.
+  # A `standard_mapping:` column, unpacked with the column's own options merged over it by
+  # NdrImport::Mapper#standard_mapping itself, exactly as the importer does, so no option it sets
+  # (map_columname_to, rawtext_name, ...) is hidden.
+  # ponytail: #standard_mapping is private, like #masked_mappings; CI breaks first if it changes.
   def expand(column)
-    standard = NdrImport::StandardMappings.mappings[column['standard_mapping']] if column['standard_mapping']
-    return column unless standard
+    return column unless column['standard_mapping']
 
-    standard.merge(column.except('mappings')).
-      merge('mappings' => Array(standard['mappings']) + Array(column['mappings']))
+    @mapper ||= Object.new.extend(NdrImport::Mapper)
+    @mapper.send(:standard_mapping, column['standard_mapping'], column) || column
   end
 
   # IDENTITY means the mapping doesn't change the value it reads. For non-tabular content that

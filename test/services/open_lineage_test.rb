@@ -74,6 +74,33 @@ class OpenLineageTest < ActiveSupport::TestCase
     assert_equal %w[/api/v1/lineage /marquez/api/v1/lineage], paths
   end
 
+  test 'a map_columname_to field comes INDIRECTly from each column whose name it takes, in both files' do
+    mapping = { 'header_lines' => 1, 'columns' => [
+      { 'column' => 'NHS', 'klass' => %w[Test#1 Test#2], 'mappings' => [{ 'field' => 'nhsnumber' }] },
+      { 'column' => 'HbA1c', 'klass' => 'Test#1', 'map_columname_to' => 'test_name', 'mappings' => [{ 'field' => 'result' }] },
+      { 'column' => 'Creatinine', 'klass' => 'Test#2', 'map_columname_to' => 'test_name',
+        'mappings' => [{ 'field' => 'result' }] }
+    ] }
+    mapped, raw = event_for_mapping(mapping)['outputs'].map { |output| output.dig('facets', 'columnLineage') }
+
+    [mapped, raw].each do |lineage|
+      inputs = lineage.dig('fields', 'test_name', 'inputFields')
+      assert_equal %w[HbA1c Creatinine], inputs.pluck('field')
+      assert_equal [{ 'type' => 'INDIRECT', 'description' => "map_columname_to: the column's name, not its value" }],
+                   inputs.flat_map { |input| input['transformations'] }.uniq
+      assert_valid_open_lineage lineage, lineage['_schemaURL']
+    end
+  end
+
+  test "a standard_mapping column's own options are merged over it, as the importer merges them" do
+    mapping = { 'klass' => 'Patient', 'header_lines' => 1,
+                'columns' => [{ 'standard_mapping' => 'surname', 'rawtext_name' => 'family_name' }] }
+    raw = event_for_mapping(mapping)['outputs'].last.dig('facets', 'columnLineage', 'fields')
+
+    assert_equal ['family_name'], raw.keys
+    assert_equal 'surname', raw.dig('family_name', 'inputFields', 0, 'field')
+  end
+
   test 'events and every facet validate against the published OpenLineage schemas' do
     events = %w[01_simple.csv.yml 03_non_tabular.txt.yml].flat_map do |example|
       lineage = OpenLineage.new(import_for(example))
@@ -107,6 +134,14 @@ class OpenLineageTest < ActiveSupport::TestCase
 
   def event_for(example)
     OpenLineage.new(import_for(example)).event('START')
+  end
+
+  def event_for_mapping(mapping)
+    Tempfile.create(['mapping', '.yml']) do |file|
+      file.write(YAML.dump(mapping))
+      file.flush
+      OpenLineage.new(Import.new(file.path, 'source.csv', '/tmp/out', 'csv')).event('START')
+    end
   end
 
   # A throwaway HTTP server that answers COUNT POSTs with 201, returning their [path, JSON body]s.
