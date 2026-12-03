@@ -18,6 +18,8 @@ gem 'dartsass-rails'
 # NHS Digital ETL mapping/transform engine [https://github.com/NHSDigital/ndr_import]
 # 11.7 adds the virtual :filename column
 gem 'ndr_import', '~> 11.8'
+# Pulled in by ndr_import; pinned as a floor for the 5.12.0 security fix
+gem 'ndr_support', '>= 5.12.0'
 
 # Writes Parquet for bin/import FORMAT=parquet (precompiled Rust extension, no system libs)
 gem 'parquet', '~> 0.9'
