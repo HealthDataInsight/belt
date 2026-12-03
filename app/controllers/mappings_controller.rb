@@ -77,8 +77,8 @@ class MappingsController < ApplicationController
   # never need to see the whole file again, and only a bounded initial sample is sent back --
   # a raw 100MB drop landing whole in the textarea/DOM is what grinds the tab to a halt.
   def source_upload
-    file = params.require(:file)
-    # A plain form field (file=x) isn't an upload
+    file = params[:file]
+    # Missing, or a plain form field (file=x) rather than an upload
     return render plain: 'Drop a file to upload.', status: :bad_request unless file.respond_to?(:original_filename)
 
     text = archive?(file.original_filename) ? SourceUnpacker.unpack(file.original_filename, file.read) : file.read

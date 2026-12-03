@@ -224,6 +224,10 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     post source_upload_path, params: { file: 'x' }
 
     assert_response :bad_request
+
+    post source_upload_path
+
+    assert_response :bad_request
   end
 
   test 'dropping a file with non-UTF-8 bytes (e.g. Windows-1252) scrubs them instead of crashing' do
