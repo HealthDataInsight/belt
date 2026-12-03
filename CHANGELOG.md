@@ -15,14 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rails 8.1.4.1, rack 3.2.8, nokogiri 1.19.7, loofah 2.25.3, rails-html-sanitizer 1.7.2, addressable 2.9.2, sqlite3 2.10.2 and msgpack 1.8.7.
 - websocket-driver 0.9.1, puma 8.1.3 and net-ssh 8.2.0 (with net-scp 4.2.2 and net-sftp 4.2.0); minimatch 11 under eslint and typescript-eslint; brakeman 8.1.1 (to ensure latest version).
 - Docker image upgrades Debian packages at build time.
+- Docker image's Ruby base is pinned by digest, so every build of a commit uses the same base.
 - GitHub Actions CI runs `bin/ci` on every PR and daily, with cached gems, plus Dependabot version updates.
 - MegaLinter CI no longer uses the PAT or leaves a token in the checkout, and only has read access to repository contents.
 - MegaLinter (secret scanning and SAST) re-runs on every push to a PR, not only when it is opened.
+- CI pins the MegaLinter custom flavor and mise actions to commit SHAs, so a push to those repositories can't change what runs here.
 - CI and the inclusive language check use the Node version pinned in `.mise.toml`, not whatever the runner ships.
 - Re-sampling a source with a huge row count no longer fails with a server error.
 - Re-sampling a source with an unrecognised row limit returns the default 50-row sample instead of the whole file.
 - Source samples split on CR-only and CRLF line endings too, and are capped at 1 MB, so a file with no LF line breaks or very long lines is no longer sent back whole.
 - `docker compose up` publishes the prototyper on localhost only, not on every network interface.
+- A source file that can't be read gets a fixed error message instead of the server's own error text (which could include server file paths), and posting something that isn't a file gets a clean 400 instead of a server error.
 
 ### Added
 

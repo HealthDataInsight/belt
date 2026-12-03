@@ -47,7 +47,7 @@ jobs:
 
         # You can override MegaLinter flavor used to have faster performances
         # More info at https://megalinter.io/latest/flavors/
-        uses: HealthDataInsight/megalinter-custom-flavor-hdi@main
+        uses: HealthDataInsight/megalinter-custom-flavor-hdi@ff0e45256a4f8a8a6a92a7f5da4a5265289415a1 # main, 3 commits after v10.2.0
 
         id: ml
 
