@@ -1,7 +1,7 @@
 require 'test_helper'
 
 class OpenLineageTest < ActiveSupport::TestCase
-  teardown { ENV.delete('OPENLINEAGE_URL') }
+  teardown { %w[OPENLINEAGE_URL OPENLINEAGE_ENDPOINT].each { |name| ENV.delete(name) } }
 
   test 'column lineage for a tabular mapping marks fields IDENTITY or TRANSFORMATION from their options' do
     outputs = event_for('01_simple.csv.yml')['outputs']
@@ -34,7 +34,7 @@ class OpenLineageTest < ActiveSupport::TestCase
       ENV['OPENLINEAGE_URL'] = url
       OpenLineage.run(import_for) { :done }
       assert_raises(RuntimeError) { OpenLineage.run(import_for) { raise 'boom' } }
-    end
+    end.map(&:last)
 
     assert_equal %w[START COMPLETE START FAIL], events.pluck('eventType')
     assert_equal 'RuntimeError', events.last.dig('run', 'facets', 'errorMessage', 'message')
@@ -60,6 +60,18 @@ class OpenLineageTest < ActiveSupport::TestCase
       import.run # a header-only source has no records, so no files
       assert_empty lineage.event('COMPLETE')['outputs']
     end
+  end
+
+  test 'posts to OPENLINEAGE_URL joined with OPENLINEAGE_ENDPOINT, as the official Python client does' do
+    paths = %w[api/v1/lineage marquez/api/v1/lineage].flat_map do |endpoint|
+      capture_posts(1) do |url|
+        ENV['OPENLINEAGE_URL'] = url
+        ENV['OPENLINEAGE_ENDPOINT'] = endpoint unless endpoint == 'api/v1/lineage'
+        OpenLineage.new(import_for).emit('START')
+      end.map(&:first)
+    end
+
+    assert_equal %w[/api/v1/lineage /marquez/api/v1/lineage], paths
   end
 
   test 'events and every facet validate against the published OpenLineage schemas' do
@@ -97,7 +109,7 @@ class OpenLineageTest < ActiveSupport::TestCase
     OpenLineage.new(import_for(example)).event('START')
   end
 
-  # A throwaway HTTP server that answers COUNT POSTs with 201, returning their JSON bodies.
+  # A throwaway HTTP server that answers COUNT POSTs with 201, returning their [path, JSON body]s.
   def capture_posts(count)
     # 127.0.0.1 is used in testing only (DevSkim DS162092 ignored): a throwaway local server
     # receives the events.
@@ -105,6 +117,7 @@ class OpenLineageTest < ActiveSupport::TestCase
     bodies = Thread.new do
       Array.new(count) do
         socket = server.accept
+        path = socket.gets.split[1]
         length = 0
         while (line = socket.gets) != "\r\n"
           length = line.split(':').last.to_i if line.downcase.start_with?('content-length')
@@ -112,7 +125,7 @@ class OpenLineageTest < ActiveSupport::TestCase
         body = socket.read(length)
         socket.write("HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
         socket.close
-        JSON.parse(body)
+        [path, JSON.parse(body)]
       end
     end
     yield "http://127.0.0.1:#{server.addr[1]}/" # DevSkim: ignore DS162092

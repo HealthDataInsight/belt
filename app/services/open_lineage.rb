@@ -49,7 +49,9 @@ class OpenLineage
 
   # A lineage backend being down mustn't fail the import itself, so this only warns.
   def emit(event_type, error = nil)
-    uri = URI.join(ENV.fetch('OPENLINEAGE_URL'), 'api/v1/lineage')
+    # Resolved as the official Python client resolves them (urljoin), so the same env behaves the same:
+    # a path on OPENLINEAGE_URL is kept only with a trailing slash, or set OPENLINEAGE_ENDPOINT.
+    uri = URI.join(ENV.fetch('OPENLINEAGE_URL'), ENV.fetch('OPENLINEAGE_ENDPOINT', 'api/v1/lineage'))
     request = Net::HTTP::Post.new(uri, 'Content-Type' => 'application/json')
     request['Authorization'] = "Bearer #{ENV['OPENLINEAGE_API_KEY']}" if ENV['OPENLINEAGE_API_KEY'].present?
     request.body = event(event_type, error).to_json

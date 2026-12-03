@@ -116,8 +116,11 @@ changed by the mapping (`TRANSFORMATION`, e.g. `clean: :nhsnumber`). Non-tabular
 columns, so every field comes from one `content` pseudo field, and its transformation description
 starts with the lines and pattern it's captured with. Datasets are named as the OpenLineage
 [naming spec](https://openlineage.io/docs/spec/naming) says for local files: namespace `file`, name the
-path. `OPENLINEAGE_NAMESPACE` sets the job namespace (default `belt`), and `OPENLINEAGE_API_KEY` is sent as a bearer token. If the lineage backend can't be
-reached, the import only warns; it doesn't fail.
+path. `OPENLINEAGE_NAMESPACE` sets the job namespace (default `belt`), and `OPENLINEAGE_API_KEY` is
+sent as a bearer token. As with the official Python client, `OPENLINEAGE_ENDPOINT` (default
+`api/v1/lineage`) is resolved against `OPENLINEAGE_URL`, so a backend under a path prefix needs a
+trailing slash (`http://host/marquez/`) or the prefix in `OPENLINEAGE_ENDPOINT`. If the lineage
+backend can't be reached, the import only warns; it doesn't fail.
 
 To try it locally, clone [Marquez](https://github.com/ilum-cloud/marquez) and run
 `./docker/up.sh --api-port 9000 --api-admin-port 9001 --web-port 3001 --detach` (ports moved off
