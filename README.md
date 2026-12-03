@@ -117,7 +117,8 @@ columns, so every field comes from one `content` pseudo field, and its transform
 starts with the lines and pattern it's captured with. Datasets are named as the OpenLineage
 [naming spec](https://openlineage.io/docs/spec/naming) says for local files: namespace `file`, name the
 path. `OPENLINEAGE_NAMESPACE` sets the job namespace (default `belt`), and `OPENLINEAGE_API_KEY` is
-sent as a bearer token. As with the official Python client, `OPENLINEAGE_ENDPOINT` (default
+sent as a bearer token on every request, so use an `https://` URL unless the backend is on a trusted
+network. As with the official Python client, `OPENLINEAGE_ENDPOINT` (default
 `api/v1/lineage`) is resolved against `OPENLINEAGE_URL`, so a backend under a path prefix needs a
 trailing slash (`http://host/marquez/`) or the prefix in `OPENLINEAGE_ENDPOINT`. If the lineage
 backend can't be reached, the import only warns; it doesn't fail.
