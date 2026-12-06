@@ -21,6 +21,8 @@ class NdrImportMapping
     columns = Array(mapping['columns'])
     raise 'Add at least one column with a field to map it to' if columns.blank?
 
+    check_indices(columns)
+
     # A table-level klass makes ndr_import ignore every column-level one, so only fall back to
     # DEFAULT_KLASS when no column has a klass of its own -- otherwise the gem masks the columns
     # per klass and yields one record per klass (instance, e.g. "Test#1"/"Test#2") per source row.
@@ -36,6 +38,14 @@ class NdrImportMapping
     else
       header_lines = mapping['header_lines'] || DEFAULT_HEADER_LINES
       NdrImport::Table.new(options.merge('header_lines' => header_lines, 'footer_lines' => footer_lines))
+    end
+  end
+
+  # ndr_import uses these as raw Array indices, so a huge one would allocate gigabytes.
+  def self.check_indices(columns)
+    columns.flat_map { |column| Array(column['mappings']) }.product(%w[order priority zip_order]).each do |map, key|
+      value = map[key]
+      raise "#{key} must be between 0 and 1000, not #{value}" if value.is_a?(Numeric) && !value.between?(0, 1000)
     end
   end
 

@@ -38,8 +38,8 @@ at the OS packages the image ships with.
   build (`--exit-code 0`): findings haven't been triaged yet, so start as
   visibility, not a gate.
 - Unlike a vendor base image, this one is ours to patch: a HIGH/CRITICAL
-  finding is generally fixed by bumping `RUBY_VERSION` in the `Dockerfile`
-  or the affected apt package, then rebuilding.
+  finding is generally fixed by bumping the Ruby base image (tag and
+  digest) in the `Dockerfile` or the affected apt package, then rebuilding.
 - **Cyber Essentials patching rule.** CE requires vulnerabilities rated
   **CVSS v3 ≥ 7.0 (or vendor high/critical)** with a fix available to be
   remediated within **14 days of the fix's release**.
@@ -54,4 +54,4 @@ applicable here, the same way the noise gets triaged in other HDI repos.
 |---------------------------------------------|-----------------------------------------------|
 | DSPT — maintained software/asset inventory  | `bin/sbom` CycloneDX output                   |
 | DSPT — vulnerability-management process     | `bin/sbom-scan` + weekly CI + this document   |
-| CE — 14-day patching of CVSS ≥ 7 with a fix | bump `RUBY_VERSION` / apt package and rebuild |
+| CE — 14-day patching of CVSS ≥ 7 with a fix | bump base image / apt package and rebuild     |
