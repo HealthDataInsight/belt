@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Re-sampling a source with a huge row count no longer fails with a server error.
 - Re-sampling a source with an unrecognised row limit returns the default 50-row sample instead of the whole file.
 - Source samples split on CR-only and CRLF line endings too, and are capped at 1 MB, so a file with no LF line breaks or very long lines is no longer sent back whole.
+- `docker compose up` publishes the prototyper on localhost only, not on every network interface.
 - A mapping with a `priority`, `order` or `zip_order` outside 0 to 1000 is refused with a mapping error, instead of letting one small request use gigabytes of memory.
 - A source file that can't be read gets a fixed error message instead of the server's own error text (which could include server file paths), and posting something that isn't a file gets a clean 400 instead of a server error.
 - `docker compose up` publishes the prototyper on localhost only, not on every network interface.
