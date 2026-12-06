@@ -30,6 +30,16 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal Date.new(1985, 7, 4), result.rows.first.fields['date_of_birth'].to_date
   end
 
+  test 'rejects an out-of-range priority, order or zip_order instead of allocating a huge array' do
+    %w[priority order zip_order].each do |option|
+      mapping = { 'columns' => [{ 'column' => 'a', 'mappings' => [{ 'field' => 'x', option => 900_000_000 }] }] }
+
+      result = MappingPreview.call(source: "a\nb\n", mapping: mapping)
+
+      assert_equal "#{option} must be between 0 and 1000, not 900000000", result.error
+    end
+  end
+
   test 'applies a map replacement hash' do
     mapping = {
       'columns' => [
