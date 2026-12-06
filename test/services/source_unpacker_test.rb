@@ -49,6 +49,13 @@ class SourceUnpackerTest < ActiveSupport::TestCase
     end
   end
 
+  # The 7z entry check isn't involved here: this is ndr_support's own check, fixed in 5.12.0
+  test 'SafePath refuses a sibling folder whose name starts with its root' do
+    space = SafePath.new(SourceUnpacker::SPACE)
+
+    assert_raises(SecurityError) { space.path = "#{space}evil/unsafe.txt" }
+  end
+
   test 'refuses a 7z nested in a zip whose entry would be extracted outside the scratch dir' do
     unsafe_file = Rails.root.join('tmp/unsafe.txt')
     zip = Zip::OutputStream.write_buffer do |out|
