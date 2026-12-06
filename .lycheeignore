@@ -4,3 +4,5 @@
 ^https://github\.com/NHSDigital/ndr_import
 # Blocks GitHub runners with intermittent 403s (npm funding links)
 ^https://opencollective\.com/
+# Blocks GitHub runners with 403s (npm funding links)
+^https://www\.patreon\.com/
