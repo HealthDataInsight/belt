@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 7z archives (including ones inside a zip) with entries that would be extracted outside the scratch folder (`../`, absolute paths or sibling folders) are refused instead of written there. Backports the fix made in ndr_import, checked with SafePath.
 - Ruby 4.0.9 (Onigmo regexp fix; ships resolv 0.7.2), crass 1.0.8 and thruster 0.1.27.
 - Rails 8.1.4.1, rack 3.2.8, nokogiri 1.19.7, loofah 2.25.3, rails-html-sanitizer 1.7.2, addressable 2.9.2, sqlite3 2.10.2 and msgpack 1.8.7.
-- ndr_support 5.12.0.
+- ndr_support 5.12.0, in which SafePath no longer accepts sibling folders of its root.
 - websocket-driver 0.9.1, puma 8.1.3 and net-ssh 8.2.0 (with net-scp 4.2.2 and net-sftp 4.2.0); minimatch 11 under eslint and typescript-eslint; brakeman 8.1.1 (to ensure latest version).
 - Docker image upgrades Debian packages at build time.
 - GitHub Actions CI runs `bin/ci` on every PR and daily, with cached gems, plus Dependabot version updates.
