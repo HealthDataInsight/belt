@@ -41,8 +41,6 @@ class SourceUnpackerTest < ActiveSupport::TestCase
     FileUtils.rm_f(unsafe_file)
   end
 
-  # SafePath#verify alone accepts this: "<scratch>/unzipped/120000000evil" starts with
-  # "<scratch>/unzipped/120000000". Without the check, unpack raises Errno::ENOENT instead.
   test 'refuses a 7z entry that would be extracted into a sibling of the scratch dir' do
     travel_to Time.current.change(hour: 12, min: 0, sec: 0, usec: 0) do
       assert_raises(SecurityError) do
