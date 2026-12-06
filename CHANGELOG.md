@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MegaLinter (secret scanning and SAST) re-runs on every push to a PR, not only when it is opened.
 - CI pins the MegaLinter custom flavor and mise actions to commit SHAs, so a push to those repositories can't change what runs here.
 - CI and the inclusive language check use the Node version pinned in `.mise.toml`, not whatever the runner ships.
+- The inclusive language check runs the alex version pinned in `package-lock.json` without install scripts, instead of downloading the latest at run time, and only has read access to repository contents.
 - Re-sampling a source with a huge row count no longer fails with a server error.
 - Re-sampling a source with an unrecognised row limit returns the default 50-row sample instead of the whole file.
 - Source samples split on CR-only and CRLF line endings too, and are capped at 1 MB, so a file with no LF line breaks or very long lines is no longer sent back whole.
