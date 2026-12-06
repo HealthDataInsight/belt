@@ -132,7 +132,7 @@ class NdrImportMapping
 
     # Matches each submitted field-mapping to the baseline one at the same param key, same
     # reasoning as build_columns. Preserves whatever the form can't represent per field-mapping
-    # (e.g. `replace`, `unpack_pattern`, `rawtext_name`, `map_columname_to`).
+    # (e.g. `map`, `unpack_pattern`, `rawtext_name`, `map_columname_to`).
     def build_field_mappings(column, baseline_column)
       baseline_mappings = Array(baseline_column['mappings'])
       as_pairs(fetch(column, :mappings)).filter_map do |key, field_mapping|
@@ -155,7 +155,7 @@ class NdrImportMapping
         },
         join_options(field_mapping),
         zip_options(field_mapping),
-        { 'map' => parse_map(fetch(field_mapping, :map)).presence }
+        { 'replace' => patch_replace(fetch(field_mapping, :replace), baseline_fm['replace']) }
       ).compact
     end
 
@@ -176,22 +176,27 @@ class NdrImportMapping
       { 'zip_order' => zip_order&.to_i, 'split_char' => (zip_order ? fetch(field_mapping, :split_char).presence : nil) }
     end
 
-    # The map textarea holds one "from -> to" replacement per line; already-parsed hashes
-    # (e.g. loaded from YAML) pass through.
-    def parse_map(value)
-      return value if value.is_a?(Hash)
-      return {} if value.blank?
+    # A baseline `replace` the rows can't show (see .replace_to_form), or rows sent back unchanged, keep it as written.
+    def patch_replace(rows, baseline_replace)
+      baseline_rules = replace_to_form(baseline_replace)
+      return baseline_replace if baseline_rules.nil?
 
-      value.to_s.each_line.filter_map do |line|
-        from, to = line.split('->', 2).map { |part| part.to_s.strip }
-        [from, to] if from.present?
-      end.to_h
+      rules = as_pairs(rows).map { |_key, row| %w[from to match].index_with { |key| fetch(row, key.to_sym).to_s } }
+      rules.reject! { |rule| rule['from'].empty? }
+      return baseline_replace if rules == baseline_rules
+
+      patterns = rules.map { |rule| replace_pattern(rule['from'], rule['match']) }
+      rules.zip(patterns).filter_map { |rule, pattern| { pattern => rule['to'] } if pattern }.presence
     end
 
+    # A bare source (`\AM\z`) or a Ruby literal with flags (`/\AM\z/i`, as Regexp#inspect writes it);
+    # nil when it doesn't compile or has a flag other than i, m, x.
+    # ponytail: a source that itself starts and ends with `/` reads as a literal; escape it (`\/usr\/`).
     def build_regexp(pattern)
-      return nil if pattern.blank?
+      source, flags = pattern.to_s.match(%r{\A/(.*)/([a-z]*)\z}m)&.captures || [pattern, '']
+      return nil if source.blank? || !flags.match?(/\A[imx]*\z/)
 
-      Regexp.new(pattern)
+      Regexp.new(source, flags.empty? ? nil : flags)
     rescue RegexpError
       nil
     end

@@ -21,6 +21,8 @@ class NdrImportMapping
     columns = Array(mapping['columns'])
     raise 'Add at least one column with a field to map it to' if columns.blank?
 
+    check_indices(columns)
+
     # A table-level klass makes ndr_import ignore every column-level one, so only fall back to
     # DEFAULT_KLASS when no column has a klass of its own -- otherwise the gem masks the columns
     # per klass and yields one record per klass (instance, e.g. "Test#1"/"Test#2") per source row.
@@ -36,6 +38,14 @@ class NdrImportMapping
     else
       header_lines = mapping['header_lines'] || DEFAULT_HEADER_LINES
       NdrImport::Table.new(options.merge('header_lines' => header_lines, 'footer_lines' => footer_lines))
+    end
+  end
+
+  # ndr_import uses these as raw Array indices, so a huge one would allocate gigabytes.
+  def self.check_indices(columns)
+    columns.flat_map { |column| Array(column['mappings']) }.product(%w[order priority zip_order]).each do |map, key|
+      value = map[key]
+      raise "#{key} must be between 0 and 1000, not #{value}" if value.is_a?(Numeric) && !value.between?(0, 1000)
     end
   end
 
@@ -155,8 +165,53 @@ class NdrImportMapping
       'keep_blank_values' => field_mapping['compact'] == false,
       'zip_order' => field_mapping['zip_order'],
       'split_char' => field_mapping['split_char'],
-      'map' => field_mapping['map']
+      'replace' => replace_to_form(field_mapping['replace'])
     }
+  end
+
+  # The replace rows' match dropdown: value => label.
+  REPLACE_MATCHES = {
+    'exact_ignore_case' => 'Exact match (case insensitive)',
+    'exact' => 'Exact match (cAse seNsiTive)',
+    'regexp' => 'Regular Expression'
+  }.freeze
+
+  # Characters that make a pattern more than literal text; escaped when the form writes an exact match.
+  REPLACE_METACHARACTERS = /[.*?+^$|()\[\]{}\\]/
+
+  # `replace` as the form's rows -- [{ 'from', 'to', 'match' }] -- or nil when it isn't regexp
+  # keys to string replacements (e.g. a plain-string pattern, or a scalar), so it stays YAML-only.
+  def self.replace_to_form(replace)
+    return [] if replace.nil?
+
+    hashes = replace.is_a?(Array) ? replace : [replace]
+    return nil unless hashes.all?(Hash)
+
+    rules = hashes.flat_map { |hash| hash.map { |pattern, replacement| replace_rule_to_form(pattern, replacement) } }
+    rules if rules.all?
+  end
+
+  # An escaped literal between \A and \z is an exact match; anything else is shown as a regular
+  # expression, as a /literal/ with its flags (Regexp#inspect) when it has any, so editing it keeps them.
+  def self.replace_rule_to_form(pattern, replacement)
+    return unless pattern.is_a?(Regexp) && replacement.is_a?(String)
+
+    literal = pattern.source[/\A\\A((?:\\[^A-Za-z0-9]|(?!#{REPLACE_METACHARACTERS}).)+)\\z\z/, 1]
+    from, match = if literal && pattern.options.nobits?(~Regexp::IGNORECASE)
+                    [literal.gsub(/\\(.)/, '\1'), pattern.casefold? ? 'exact_ignore_case' : 'exact']
+                  else
+                    [pattern.options.zero? ? pattern.source : pattern.inspect, 'regexp']
+                  end
+    { 'from' => from, 'to' => replacement, 'match' => match }
+  end
+
+  # Inverse of .replace_rule_to_form: an exact match is a whole-value pattern like `/\AADD\z/` in NDRS
+  # mappings. Nil for a regular expression that doesn't compile.
+  def self.replace_pattern(from, match)
+    return build_regexp(from) if match == 'regexp'
+
+    escaped = from.gsub(REPLACE_METACHARACTERS) { |char| "\\#{char}" }
+    Regexp.new("\\A#{escaped}\\z", match == 'exact' ? nil : Regexp::IGNORECASE)
   end
 
   def self.regexp_source(value)

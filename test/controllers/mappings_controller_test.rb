@@ -33,6 +33,59 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'value="Foo"', response.body
   end
 
+  test 'a yaml-tab request with a scalar map or replace, or a regexp replace, rebuilds the form instead of failing' do
+    yaml = <<~YAML
+      klass: Foo
+      columns:
+      - column: A
+        mappings:
+        - field: a
+          map: M -> Male
+        - field: b
+          replace: M -> Male
+        - field: c
+          replace:
+          - !ruby/regexp /\AM/: Male
+    YAML
+
+    post preview_path, params: { active_tab: 'yaml', source: "A\nM\n", mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match "has rules the form can't show", response.body
+    assert_match '<option selected="selected" value="regexp">Regular Expression</option>', response.body
+  end
+
+  test 'a form-tab replace row writes an anchored replace rule and applies it' do
+    replace = { '0' => { from: 'm', match: 'exact_ignore_case', to: 'Male' } }
+    params = TABULAR_FORM_PARAMS.deep_merge(source: "A\nM\n", mapping: { columns: { '0' => { mappings: { '0' => { replace: replace } } } } })
+
+    post preview_path, params: params, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match '!ruby/regexp /\Am\z/i', CGI.unescapeHTML(response.body)
+    assert_match '>Male</td>', response.body
+  end
+
+  test "a form-tab regular expression that doesn't compile is sent back to be marked invalid" do
+    replace = { '0' => { from: '(', match: 'regexp', to: 'x' }, '1' => { from: '(', match: 'exact', to: 'z' } }
+    params = TABULAR_FORM_PARAMS.deep_merge(mapping: { columns: { '0' => { mappings: { '0' => { replace: replace } } } } })
+
+    post preview_path, params: params, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match 'data-invalid-replace-patterns-value="["("]"', CGI.unescapeHTML(response.body)
+    assert_match '!ruby/regexp /\A\(\z/: z', CGI.unescapeHTML(response.body)
+  end
+
+  test "a yaml-tab regexp that doesn't compile shows an error instead of failing" do
+    yaml = "columns:\n- column: A\n  mappings:\n  - field: a\n    replace:\n    - !ruby/regexp /(/: x\n"
+
+    post preview_path, params: { active_tab: 'yaml', source: "A\n1\n", mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match 'Invalid YAML: end pattern with unmatched parenthesis', response.body
+  end
+
   test "a yaml-tab request with a non-tabular start_line_pattern switches the rebuilt fields' mapping_type" do
     yaml = <<~YAML
       start_line_pattern: !ruby/regexp /^---$/
@@ -162,8 +215,19 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
 
       assert_response :unprocessable_entity
       assert_match "Couldn't read unsafe.7z", response.body
+      assert_no_match Rails.root.to_s, response.body
       assert_not Rails.root.join('tmp/unsafe.txt').exist?
     end
+  end
+
+  test 'posting a plain form field instead of a file is a bad request, not a server error' do
+    post source_upload_path, params: { file: 'x' }
+
+    assert_response :bad_request
+
+    post source_upload_path
+
+    assert_response :bad_request
   end
 
   test 'dropping a file with non-UTF-8 bytes (e.g. Windows-1252) scrubs them instead of crashing' do

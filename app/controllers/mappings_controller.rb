@@ -22,9 +22,10 @@ class MappingsController < ApplicationController
     { columns: [[
       :column, :standard_mapping, :klass, :do_not_capture, :decode_base64, :decode_word_doc,
       :non_tabular_lines_from, :non_tabular_lines_to, :non_tabular_capture, :unpack_pattern,
-      { mappings: [%i[
-        field clean format time match daysafter priority map
-        order join keep_blank_values zip_order split_char
+      { mappings: [[
+        :field, :clean, :format, :time, :match, :daysafter, :priority,
+        :order, :join, :keep_blank_values, :zip_order, :split_char,
+        { replace: [%i[from match to]] }
       ]] }
     ]] }
   ].freeze
@@ -60,6 +61,7 @@ class MappingsController < ApplicationController
     @output_klass = params[:output_klass].to_s
     assign_mapping
     draft_mapping
+    @invalid_replace_patterns = invalid_replace_patterns
 
     @result = run_preview(@source, @mapping, @delimiter)
 
@@ -75,7 +77,10 @@ class MappingsController < ApplicationController
   # never need to see the whole file again, and only a bounded initial sample is sent back --
   # a raw 100MB drop landing whole in the textarea/DOM is what grinds the tab to a halt.
   def source_upload
-    file = params.require(:file)
+    file = params[:file]
+    # Missing, or a plain form field (file=x) rather than an upload
+    return render plain: 'Drop a file to upload.', status: :bad_request unless file.respond_to?(:original_filename)
+
     text = archive?(file.original_filename) ? SourceUnpacker.unpack(file.original_filename, file.read) : file.read
     # Dropped files arrive as raw (often ASCII-8BIT-tagged) bytes -- real-world exports are
     # frequently Windows-1252/Latin-1, not UTF-8, and everything downstream (caching to a file,
@@ -87,9 +92,12 @@ class MappingsController < ApplicationController
 
     render plain: SourceSampler.call(text: text, mode: DEFAULT_SAMPLE_MODE)
   # SecurityError isn't a StandardError; ndr_import raises it for archive entries that would
-  # extract outside the scratch dir
+  # extract outside the scratch dir. Its message (like Errno's) carries absolute server paths, so
+  # it's only logged; the client gets a fixed message.
   rescue StandardError, SecurityError => e
-    render plain: "Couldn't read #{file&.original_filename}: #{e.message}", status: :unprocessable_content
+    logger.warn("source_upload failed: #{e.class}: #{e.message}")
+    render plain: "Couldn't read #{file.original_filename}: check it's a readable text file, zip or 7z.",
+           status: :unprocessable_content
   end
 
   # Re-samples the file most recently cached by #source_upload -- called whenever the row-limit
@@ -119,6 +127,19 @@ class MappingsController < ApplicationController
     else
       @mapping = NdrImportMapping.build(mapping_params, baseline: baseline || {})
       @mapping_yaml = @active_tab == 'yaml' ? params[:mapping_yaml].to_s : YAML.dump(@mapping)
+    end
+  end
+
+  # Regular-expression replace values the form sent that don't compile, which FormPatching leaves
+  # out of the mapping, so the form can mark them invalid (see invalid_replace_controller.js).
+  def invalid_replace_patterns
+    patterns = replace_rows.filter_map { |row| row[:from].presence if row[:match] == 'regexp' }
+    patterns.reject { |pattern| NdrImportMapping.build_regexp(pattern) }.uniq
+  end
+
+  def replace_rows
+    Array(mapping_params[:columns]&.values).flat_map do |column|
+      Array(column[:mappings]&.values).flat_map { |field_mapping| Array(field_mapping[:replace]&.values) }
     end
   end
 
@@ -204,7 +225,7 @@ class MappingsController < ApplicationController
     return nil unless normalized.is_a?(Hash)
 
     normalized
-  rescue Psych::Exception => e
+  rescue Psych::Exception, RegexpError => e
     @yaml_error = "Invalid YAML: #{e.message}"
     nil
   end

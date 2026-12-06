@@ -4,8 +4,17 @@
 // resolves as a flex-item percentage), so the gem's focus style (border 2px -> 3px)
 // grows the box by 2px -- shifting the input up ~1px (height, centered) or its right
 // edge right ~2px (width, flex main-axis growth). Pin border-width so only color/
-// outline change on focus.
+// outline change on focus. The gem's error style is 3px too.
 .hdi-input:focus,
+.hdi-input--error,
 .hdi-select:focus {
   border-width: 2px;
+}
+
+// The gem has no focused-error state: its .hdi-input:focus (more specific) turns an error
+// input's red border blue. Keep it red, with the focus ring in red too.
+// ponytail: belongs upstream (HealthDataInsight/hdi-frontend#88); delete once design_system-hdi ships it.
+.hdi-input--error:focus {
+  border-color: var(--color-error);
+  outline-color: color-mix(in oklab, var(--color-error) 20%, transparent);
 }
