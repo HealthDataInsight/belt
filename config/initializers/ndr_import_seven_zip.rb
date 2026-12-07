@@ -24,13 +24,8 @@ module NdrImportSevenZipEntryCheck
 
   # Raises SecurityError if the entry would be extracted outside destination
   def verify_entry_path!(jail, destination, entry)
-    path = File.expand_path(entry.path, destination)
-    jail.path = path
-
-    # Stopgap: SafePath#verify is a bare prefix match, so also block sibling folders like
-    # "<destination>evil/". Remove once https://github.com/NHSDigital/ndr_support/issues/78 is fixed.
-    return if path.start_with?(destination.to_s + File::SEPARATOR)
-
+    jail.path = File.expand_path(entry.path, destination)
+  rescue SecurityError
     raise SecurityError, "7zip entry #{entry.path.inspect} would be extracted outside #{destination}"
   end
 end

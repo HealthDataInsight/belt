@@ -41,14 +41,19 @@ class SourceUnpackerTest < ActiveSupport::TestCase
     FileUtils.rm_f(unsafe_file)
   end
 
-  # SafePath#verify alone accepts this: "<scratch>/unzipped/120000000evil" starts with
-  # "<scratch>/unzipped/120000000". Without the check, unpack raises Errno::ENOENT instead.
   test 'refuses a 7z entry that would be extracted into a sibling of the scratch dir' do
     travel_to Time.current.change(hour: 12, min: 0, sec: 0, usec: 0) do
       assert_raises(SecurityError) do
         SourceUnpacker.unpack('evil.7z', seven_zip('../120000000evil/unsafe.txt'))
       end
     end
+  end
+
+  # The 7z entry check isn't involved here: this is ndr_support's own check, fixed in 5.12.0
+  test 'SafePath refuses a sibling folder whose name starts with its root' do
+    space = SafePath.new(SourceUnpacker::SPACE)
+
+    assert_raises(SecurityError) { space.path = "#{space}evil/unsafe.txt" }
   end
 
   test 'refuses a 7z nested in a zip whose entry would be extracted outside the scratch dir' do
