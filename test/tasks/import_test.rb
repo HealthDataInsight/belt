@@ -105,6 +105,28 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test 'import:run keeps a bad source value out of stderr and the Dagster Pipes exception' do
+    mapping = {
+      'klass' => 'Patient', 'header_lines' => 1,
+      'columns' => [{ 'column' => 'DOB', 'mappings' => [{ 'field' => 'dob', 'format' => 'yyyymmdd' }] }]
+    }
+
+    with_import_files(mapping, "DOB\n19701345\n") do
+      Tempfile.create(['messages', '.jsonl']) do |messages_file|
+        ENV['DAGSTER_PIPES_CONTEXT'] = encode_pipes_param({ 'data' => { 'asset_keys' => ['landing/patients'] } })
+        ENV['DAGSTER_PIPES_MESSAGES'] = encode_pipes_param({ 'path' => messages_file.path })
+
+        _stdout, stderr = capture_io { assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
+
+        exception = JSON.parse(File.readlines(messages_file.path).last)['params']['exception']
+        assert_equal 'ArgumentError', exception['name']
+        assert_match(/ArgumentError \(message redacted/, stderr)
+        assert_not_includes stderr, '19701345'
+        assert_not_includes exception.to_json, '19701345'
+      end
+    end
+  end
+
   test 'import:run creates OUTPUT_DIR if it does not exist' do
     with_import_files(SEX_CODES_MAPPING, "Sex\nF\n") do |output_dir, source_name|
       ENV['OUTPUT_DIR'] = "#{output_dir}/nested/out"
