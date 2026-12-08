@@ -58,3 +58,32 @@ jobs:
 
       - name: Run bin/ci
         run: bin/ci
+
+  # bin/ci only runs the test environment, so boot the production image with
+  # its default CMD to catch startup regressions (see #77)
+  docker-smoke:
+    name: docker-smoke
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build -t belt-smoke .
+
+      # Polls the image's own HEALTHCHECK (curl GET /up), more often than its
+      # 30s default
+      - name: Boot with default CMD and wait for GET /up
+        run: |
+          docker run -d --name belt-smoke --health-interval=2s \
+            -e SECRET_KEY_BASE_DUMMY=1 belt-smoke
+          for _ in $(seq 60); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' belt-smoke)
+            [ "$status" = healthy ] && exit 0
+            [ "$(docker inspect -f '{{.State.Running}}' belt-smoke)" = true ] || break
+            sleep 2
+          done
+          docker logs belt-smoke
+          exit 1
