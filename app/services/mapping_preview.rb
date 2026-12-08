@@ -39,7 +39,7 @@ class MappingPreview
   end
 
   def call
-    rows = Timeout.timeout(TIMEOUT, Timeout::Error, "Preview took over #{TIMEOUT} seconds: try simpler patterns") do
+    rows = Timeout.timeout(TIMEOUT, nil, "Preview took over #{TIMEOUT} seconds: try simpler patterns") do
       build_rows
     end
     columns = rows.flat_map { |row| row.fields.keys }.uniq
