@@ -31,9 +31,10 @@ class DagsterPipes
   end
 
   # ndr_import puts source cell values in some messages (eg Mapper's "invalid date value \"1970-13-45\""),
-  # so only the exception class leaves the process; the backtrace shows where it was raised.
+  # so only the exception class and where it was raised (a code location, never data) leave the process.
   def self.redacted_message(error)
-    "#{error.class.name} (message redacted: it can contain source data)"
+    location = " at #{error.backtrace.first}" if error.backtrace
+    "#{error.class.name}#{location} (message redacted: it can contain source data)"
   end
 
   def initialize

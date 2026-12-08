@@ -39,8 +39,8 @@ class DagsterPipesTest < ActiveSupport::TestCase
 
       closed = read_messages(messages_file.path).last
       assert_equal 'closed', closed['method']
-      assert_equal 'RuntimeError (message redacted: it can contain source data)',
-                   closed['params']['exception']['message']
+      assert_match(/\ARuntimeError at .*dagster_pipes_test\.rb:\d+.* \(message redacted: it can contain source data\)\z/,
+                   closed['params']['exception']['message'])
       assert_equal 'RuntimeError', closed['params']['exception']['name']
       assert_not_empty closed['params']['exception']['stack']
     end

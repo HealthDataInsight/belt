@@ -120,7 +120,7 @@ class ImportTaskTest < ActiveSupport::TestCase
 
         exception = JSON.parse(File.readlines(messages_file.path).last)['params']['exception']
         assert_equal 'ArgumentError', exception['name']
-        assert_match(/ArgumentError \(message redacted/, stderr)
+        assert_match(/ArgumentError at .* \(message redacted/, stderr)
         assert_not_includes stderr, '19701345'
         assert_not_includes exception.to_json, '19701345'
       end
