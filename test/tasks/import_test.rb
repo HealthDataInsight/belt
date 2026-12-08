@@ -105,6 +105,25 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test 'import:run keeps a bad source value out of stderr and the Dagster Pipes exception' do
+    mapping = {
+      'klass' => 'Patient', 'header_lines' => 1,
+      'columns' => [{ 'column' => 'DOB', 'mappings' => [{ 'field' => 'dob', 'format' => 'yyyymmdd' }] }]
+    }
+
+    with_import_files(mapping, "DOB\n19701345\n") do
+      with_pipes_messages do |messages_file|
+        _stdout, stderr = capture_io { assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
+
+        exception = JSON.parse(File.readlines(messages_file.path).last)['params']['exception']
+        assert_equal 'ArgumentError', exception['name']
+        assert_match(/ArgumentError at .* \(message redacted/, stderr)
+        assert_not_includes stderr, '19701345'
+        assert_not_includes exception.to_json, '19701345'
+      end
+    end
+  end
+
   test 'import:run creates OUTPUT_DIR if it does not exist' do
     with_import_files(SEX_CODES_MAPPING, "Sex\nF\n") do |output_dir, source_name|
       ENV['OUTPUT_DIR'] = "#{output_dir}/nested/out"
@@ -151,10 +170,7 @@ class ImportTaskTest < ActiveSupport::TestCase
 
   test 'import:run reports row_count and files to Dagster Pipes when launched under it' do
     with_import_files(MULTI_KLASS_MAPPING, "NHS,Name,Test1,Test2\n123,Ann,5,7\n") do
-      Tempfile.create(['messages', '.jsonl']) do |messages_file|
-        ENV['DAGSTER_PIPES_CONTEXT'] = encode_pipes_param({ 'data' => { 'asset_keys' => ['landing/patients'] } })
-        ENV['DAGSTER_PIPES_MESSAGES'] = encode_pipes_param({ 'path' => messages_file.path })
-
+      with_pipes_messages do |messages_file|
         manifest = run_import
 
         methods = File.readlines(messages_file.path).map { |line| JSON.parse(line)['method'] }
@@ -197,6 +213,15 @@ class ImportTaskTest < ActiveSupport::TestCase
     when 'csv' then CSV.read(path, headers: true).map(&:to_h)
     when 'jsonl' then File.readlines(path).map { |line| JSON.parse(line) }
     when 'parquet' then Parquet.each_row(path).to_a
+    end
+  end
+
+  # Launches the task as if under Dagster Pipes, with one asset in scope, yielding the messages file.
+  def with_pipes_messages
+    Tempfile.create(['messages', '.jsonl']) do |messages_file|
+      ENV['DAGSTER_PIPES_CONTEXT'] = encode_pipes_param({ 'data' => { 'asset_keys' => ['landing/patients'] } })
+      ENV['DAGSTER_PIPES_MESSAGES'] = encode_pipes_param({ 'path' => messages_file.path })
+      yield messages_file
     end
   end
 

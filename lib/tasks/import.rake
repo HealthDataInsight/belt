@@ -120,6 +120,6 @@ namespace :import do
     end
     puts JSON.pretty_generate(manifest)
   rescue StandardError => e
-    abort(e.message)
+    abort(DagsterPipes.redacted_message(e))
   end
 end
