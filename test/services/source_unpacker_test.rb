@@ -69,6 +69,29 @@ class SourceUnpackerTest < ActiveSupport::TestCase
     FileUtils.rm_f(unsafe_file)
   end
 
+  test 'refuses a zip or 7z that declares more than the byte limit, before extracting it' do
+    %w[source.zip source.7z].each do |fixture|
+      SourceUnpacker.scratch_dir do |dir|
+        input_path = dir.join(fixture)
+        FileUtils.cp(file_fixture(fixture), SafeFile.safepath_to_string(input_path))
+
+        error = assert_raises(SourceUnpacker::LimitExceeded) do
+          SourceUnpacker.extract_first_file(input_path, dir, 'max_extracted_bytes' => 4)
+        end
+        assert_equal 'it unpacks to over 4 Bytes', error.message
+        assert_empty Dir.glob(SafeFile.safepath_to_string(dir.join('unzipped/**/*.csv')))
+      end
+    end
+  end
+
+  test 'unpacks archives nested up to the depth limit, and refuses one deeper' do
+    allowed = nested_zip(NdrImportExtractionLimits::MAX_DEPTH)
+
+    assert_equal 'A,B', SourceUnpacker.unpack('nested.zip', allowed)
+    error = assert_raises(SourceUnpacker::LimitExceeded) { SourceUnpacker.unpack('nested.zip', nested_zip(4)) }
+    assert_equal 'it nests archives more than 3 deep', error.message
+  end
+
   test "raises when the archive can't be unpacked" do
     Tempfile.create(['not_a_zip', '.zip']) do |file|
       file.write('not a zip file')
@@ -79,6 +102,17 @@ class SourceUnpackerTest < ActiveSupport::TestCase
   end
 
   private
+
+  # A zip holding a zip ... +depth+ zips deep, around one CSV
+  def nested_zip(depth)
+    depth.times.reduce(['source.csv', 'A,B']) do |(name, data), level|
+      zip = Zip::OutputStream.write_buffer do |out|
+        out.put_next_entry(name)
+        out.write(data)
+      end
+      ["level#{level}.zip", zip.string]
+    end.last
+  end
 
   # A 7z holding one entry; add_item rather than add_data, which refuses absolute names that
   # the 7z format (and a hostile archive) allows
