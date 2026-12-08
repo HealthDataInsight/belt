@@ -33,7 +33,6 @@ namespace :import do
     require 'csv'
     require 'json'
     require 'parquet'
-    require 'ndr_import/universal_importer_helper'
 
     mapping_path = ENV.fetch('MAPPING') { abort('MAPPING=path/to/mapping.yml is required') }
     source_path = ENV.fetch('SOURCE') { abort('SOURCE=path/to/source_file is required') }

@@ -1,3 +1,5 @@
+require 'ndr_import/universal_importer_helper'
+
 # Reads every file in a source (every entry of a .zip/.7z) and every table or sheet in each file,
 # picking a mapping for each by its filename_pattern/tablename_pattern -- ndr_import's own
 # UniversalImporterHelper#extract, as ndr_parquet uses -- and remembers what it read and skipped,
