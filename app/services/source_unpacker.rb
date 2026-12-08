@@ -11,6 +11,11 @@
 class SourceUnpacker
   SPACE = 'dropped_files'.freeze
   ARCHIVE_EXTENSIONS = %w[.zip .7z].freeze
+  # The most a dropped file may be, before and after unpacking -- it's held in memory several
+  # times over (read, scrubbed, cached, sampled), so this bounds what one drop can cost.
+  MAX_BYTES = 200.megabytes
+  # Its message completes "Couldn't read <file>: ...", and never carries a server path.
+  class LimitExceeded < StandardError; end
 
   # ponytail: picks the first extracted file; add an entry picker if users need to choose among
   # several files in one archive. Password-protected archives aren't supported by the underlying
@@ -21,12 +26,25 @@ class SourceUnpacker
     unpack(File.basename(path), File.binread(path))
   end
 
+  # A browser-dropped file (an ActionDispatch::Http::UploadedFile), refused if it's too big.
+  def self.read_upload(file)
+    if file.size > MAX_BYTES
+      raise LimitExceeded, "it's over #{ActiveSupport::NumberHelper.number_to_human_size(MAX_BYTES)}"
+    end
+
+    archive?(file.original_filename) ? unpack(file.original_filename, file.read) : file.read
+  end
+
+  def self.archive?(filename)
+    ARCHIVE_EXTENSIONS.include?(File.extname(filename.to_s).downcase)
+  end
+
   def self.unpack(filename, bytes)
     scratch_dir do |dir|
       input_path = dir.join(filename)
       File.binwrite(SafeFile.safepath_to_string(input_path), bytes)
 
-      SafeFile.read(extract_first_file(input_path, dir))
+      SafeFile.read(extract_first_file(input_path, dir, 'max_extracted_bytes' => MAX_BYTES))
     end
   end
 
@@ -54,8 +72,10 @@ class SourceUnpacker
     FileUtils.remove_entry(SafeFile.safepath_to_string(request_dir), true) if request_dir
   end
 
-  def self.extract_first_file(input_path, request_dir)
-    extracted = NdrImport::File::Registry.files(input_path, 'unzip_path' => request_dir.join('unzipped')).first
+  # See config/initializers/ndr_import_extraction_limits.rb for the options' limits.
+  def self.extract_first_file(input_path, request_dir, options = {})
+    options = options.merge('unzip_path' => request_dir.join('unzipped'))
+    extracted = NdrImport::File::Registry.files(input_path, options).first
     raise 'archive has no files in it' unless extracted
 
     extracted

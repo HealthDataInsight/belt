@@ -23,6 +23,13 @@ class MappingPreview
   # the capturing column's own column-level klass(es), nil when it belongs to every row.
   Highlight = Struct.new(:row_index, :column, :klasses, :line_number, :start, :finish, keyword_init: true)
 
+  # The preview runs on every debounced keystroke, with user-written regexes, so it's bounded:
+  # a source over a dropped file's sample size is refused, and one run gets TIMEOUT seconds
+  # (Regexp.timeout, in config/initializers/regexp_timeout.rb, returns control from a single
+  # runaway match so this deadline can fire).
+  MAX_SOURCE_BYTES = SourceSampler::MAX_BYTES
+  TIMEOUT = 5
+
   def self.call(...) = new(...).call
 
   def initialize(source:, mapping:, delimiter: ',')
@@ -32,7 +39,9 @@ class MappingPreview
   end
 
   def call
-    rows = build_rows
+    rows = Timeout.timeout(TIMEOUT, Timeout::Error, "Preview took over #{TIMEOUT} seconds: try simpler patterns") do
+      build_rows
+    end
     columns = rows.flat_map { |row| row.fields.keys }.uniq
     Result.new(columns: columns, rows: rows, error: nil, highlights: @highlights || [],
                record_line_numbers: @record_line_numbers || [])
@@ -43,6 +52,11 @@ class MappingPreview
   private
 
   def build_rows
+    if @source.bytesize > MAX_SOURCE_BYTES
+      raise "Source is over #{ActiveSupport::NumberHelper.number_to_human_size(MAX_SOURCE_BYTES)}: " \
+            'preview a smaller sample'
+    end
+
     table = build_table
     lines = non_tabular? || fixed_width? ? @source.split("\n") : CSV.parse(@source, col_sep: @delimiter)
 
