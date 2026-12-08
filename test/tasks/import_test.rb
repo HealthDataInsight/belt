@@ -187,6 +187,16 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test 'import:run fails, instead of hanging, when a Parquet file cannot be written' do
+    rows = "Sex\n#{"F\n" * 2000}" # more rows than a Parquet writer's queue holds
+    with_import_files(SEX_CODES_MAPPING, rows, 'parquet') do |output_dir, source_name|
+      Dir.mkdir("#{output_dir}/#{source_name}.patient.mapped.parquet")
+
+      stdout, = capture_io { assert_raises(SystemExit) { Timeout.timeout(30) { Rake::Task['import:run'].execute } } }
+      assert_empty stdout
+    end
+  end
+
   test 'import:run takes DELIMITER for a table with no delimiter of its own' do
     with_import_files(SEX_CODES_MAPPING.merge('columns' => [{ 'column' => 'NHS', 'mappings' => [{ 'field' => 'nhsnumber' }] },
                                                             *SEX_CODES_MAPPING['columns']]), "NHS|Sex\n123|F\n") do |output_dir, source_name|

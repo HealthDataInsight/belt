@@ -28,7 +28,7 @@
 # gets no files. On success a JSON manifest of the inputs read and files written is printed to
 # stdout -- the only thing this task prints there.
 namespace :import do
-  desc 'Run SOURCE through MAPPING and write FORMAT (csv/jsonl/parquet) files to OUTPUT_DIR (optional: DELIMITER, for tables with no delimiter)'
+  desc 'Run SOURCE through MAPPING and write FORMAT (csv/jsonl/parquet) files to OUTPUT_DIR (optional: DELIMITER)'
   task run: :environment do
     require 'csv'
     require 'json'
