@@ -84,6 +84,16 @@ class SourceUnpackerTest < ActiveSupport::TestCase
     end
   end
 
+  test 'refuses a dropped file over the byte limit, before reading it' do
+    upload = Rack::Test::UploadedFile.new(file_fixture('source.zip'), 'application/zip')
+    upload.define_singleton_method(:read) { raise 'read an oversized upload' }
+
+    stub_const(SourceUnpacker, :MAX_BYTES, upload.size - 1) do
+      error = assert_raises(SourceUnpacker::LimitExceeded) { SourceUnpacker.read_upload(upload) }
+      assert_match(/\Ait's over /, error.message)
+    end
+  end
+
   test 'unpacks archives nested up to the depth limit, and refuses one deeper' do
     allowed = nested_zip(NdrImportExtractionLimits::MAX_DEPTH)
 
