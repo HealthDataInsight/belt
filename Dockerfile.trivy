@@ -1,0 +1,10 @@
+# Pins the Trivy image bin/sbom and bin/sbom-scan run (bin/sbom-common reads
+# the FROM line). Never built. It's a Dockerfile only so Dependabot's docker
+# updates bump the tag and digest. Pinned by digest because Trivy's own tags
+# were hijacked in March 2026 (GHSA-69fq-xp46-6x23), and this image runs with
+# the Docker socket mounted.
+FROM docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+# ponytail: inert, only here to keep Dockerfile linters (Trivy, Checkov) quiet
+USER 65534
+HEALTHCHECK NONE

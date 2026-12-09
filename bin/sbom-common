@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 SBOM_DIR="${SBOM_DIR:-sbom}"
-TRIVY_IMAGE="${TRIVY_IMAGE:-aquasec/trivy:latest}"
+# Pinned by tag and digest in Dockerfile.trivy, which Dependabot bumps.
+TRIVY_IMAGE="${TRIVY_IMAGE:-$(awk '/^FROM /{print $2}' Dockerfile.trivy)}"
 mkdir -p "$SBOM_DIR"
 
 sock="$(docker context inspect -f '{{.Endpoints.docker.Host}}' | sed 's#^unix://##')"
