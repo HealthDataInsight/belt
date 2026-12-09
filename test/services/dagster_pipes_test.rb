@@ -25,7 +25,7 @@ class DagsterPipesTest < ActiveSupport::TestCase
     end
   end
 
-  test 'reports a structured exception in the closed message and re-raises' do
+  test 'reports a structured exception, without its message, in the closed message and re-raises' do
     Tempfile.create('messages') do |messages_file|
       set_pipes_env(asset_keys: ['landing/sim_sact_regimen'], messages: { 'path' => messages_file.path })
 
@@ -36,8 +36,10 @@ class DagsterPipesTest < ActiveSupport::TestCase
 
       closed = read_messages(messages_file.path).last
       assert_equal 'closed', closed['method']
-      assert_equal 'RuntimeError', closed['params']['exception']['message']
-      assert_not_includes closed.to_json, 'boom'
+      assert_match(/\ARuntimeError at .*dagster_pipes_test\.rb:\d+.* \(message redacted: it can contain source data\)\z/,
+                   closed['params']['exception']['message'])
+      assert_equal 'RuntimeError', closed['params']['exception']['name']
+      assert_not_empty closed['params']['exception']['stack']
     end
   end
 

@@ -136,6 +136,9 @@ switch it to `file` to list the datasets. It also only reads the deprecated fiel
 builds (resolved from `docker-compose.yml` via `docker compose config`), and
 `bin/sbom-scan` adds a HIGH/CRITICAL CVE triage report. Both use
 [Trivy](https://trivy.dev) run as a container, so no local install is needed.
+The Trivy image is pinned by tag and digest in `Dockerfile.trivy`, which
+Dependabot bumps; that container gets the Docker socket, so it must never
+float on a mutable tag.
 
 ```sh
 bin/sbom       # CycloneDX SBOM → sbom/ (gitignored)

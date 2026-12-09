@@ -81,7 +81,7 @@ class MappingsController < ApplicationController
     # Missing, or a plain form field (file=x) rather than an upload
     return render plain: 'Drop a file to upload.', status: :bad_request unless file.respond_to?(:original_filename)
 
-    text = archive?(file.original_filename) ? SourceUnpacker.unpack(file.original_filename, file.read) : file.read
+    text = SourceUnpacker.read_upload(file)
     # Dropped files arrive as raw (often ASCII-8BIT-tagged) bytes -- real-world exports are
     # frequently Windows-1252/Latin-1, not UTF-8, and everything downstream (caching to a file,
     # rendering as the response body, the source textarea itself) assumes valid UTF-8. Scrub
@@ -91,6 +91,8 @@ class MappingsController < ApplicationController
     cache_source(text)
 
     render plain: SourceSampler.call(text: text, mode: DEFAULT_SAMPLE_MODE)
+  rescue SourceUnpacker::LimitExceeded => e
+    render plain: "Couldn't read #{file.original_filename}: #{e.message}.", status: :content_too_large
   # SecurityError isn't a StandardError; ndr_import raises it for archive entries that would
   # extract outside the scratch dir. Its message (like Errno's) carries absolute server paths, so
   # it's only logged; the client gets a fixed message.
@@ -147,14 +149,11 @@ class MappingsController < ApplicationController
   # first draft from the column data. Both panes get resynced from it (preview.turbo_stream.erb).
   def draft_mapping
     return unless params[:draft_mapping].present? && Array(@mapping['columns']).blank?
+    return if @source.bytesize > MappingPreview::MAX_SOURCE_BYTES
 
     @drafted = (draft = MappingDraft.call(source: @source, delimiter: @delimiter)).present?
     @mapping = draft if @drafted
     @mapping_yaml = YAML.dump(@mapping) if @drafted
-  end
-
-  def archive?(filename)
-    SourceUnpacker::ARCHIVE_EXTENSIONS.include?(File.extname(filename.to_s).downcase)
   end
 
   # ponytail: one cache file per session, overwritten on every new drop; nothing proactively

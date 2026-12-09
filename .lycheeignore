@@ -9,3 +9,5 @@
 # spec version 0-0-1 was never published
 ^https://github\.com/OpenLineage/OpenLineage/blob/v1-0-0/client$
 ^https://openlineage\.io/spec/0-0-1/OpenLineage\.json$
+# Blocks GitHub runners with 403s (npm funding links)
+^https://www\.patreon\.com/

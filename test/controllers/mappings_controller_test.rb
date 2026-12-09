@@ -220,6 +220,27 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'dropping an archive over the unpacking limits says why, as content too large' do
+    inner = 'A'
+    %w[a.csv 1.zip 2.zip 3.zip].each do |name|
+      inner = Zip::OutputStream.write_buffer do |out|
+        out.put_next_entry(name)
+        out.write(inner)
+      end.string
+    end
+    Tempfile.create(['nested', '.zip']) do |tmp|
+      tmp.binmode
+      tmp.write(inner)
+      tmp.flush
+      file = Rack::Test::UploadedFile.new(tmp.path, 'application/zip', original_filename: 'nested.zip')
+
+      post source_upload_path, params: { file: file }
+
+      assert_response :content_too_large
+      assert_equal "Couldn't read nested.zip: it nests archives more than 3 deep.", response.body
+    end
+  end
+
   test 'posting a plain form field instead of a file is a bad request, not a server error' do
     post source_upload_path, params: { file: 'x' }
 
@@ -300,6 +321,17 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'standard_mapping: nhsnumber', response.body
     assert_match 'value="Surname"', response.body
     assert_match '1111111111', response.body
+  end
+
+  test 'a drop over the preview size limit is not drafted' do
+    source = "NHS Number\n#{"111 111 1111\n" * (MappingPreview::MAX_SOURCE_BYTES / 13)}"
+    post preview_path, params: {
+      active_tab: 'form', draft_mapping: '1', source: source, mapping_yaml: "columns: []\n"
+    }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_no_match 'standard_mapping: nhsnumber', response.body
+    assert_match 'Source is over 1 MB', response.body
   end
 
   test 'a drop onto an existing mapping leaves it alone' do

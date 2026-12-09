@@ -40,6 +40,22 @@ class MappingPreviewTest < ActiveSupport::TestCase
     end
   end
 
+  test 'refuses a source over the size limit instead of parsing it' do
+    source = "a\n" * ((MappingPreview::MAX_SOURCE_BYTES / 2) + 1)
+
+    result = MappingPreview.call(source: source, mapping: MAPPING)
+
+    assert_equal 'Source is over 1 MB: preview a smaller sample', result.error
+  end
+
+  test 'a runaway user-written regex times out with an error instead of pinning the thread' do
+    mapping = NON_TABULAR_ID_MAPPING.merge('start_line_pattern' => /^(\w+\s?)*\1$/)
+
+    result = MappingPreview.call(source: "#{'a' * 30}!\n", mapping: mapping)
+
+    assert_match(/timeout/i, result.error)
+  end
+
   test 'applies a map replacement hash' do
     mapping = {
       'columns' => [

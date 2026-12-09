@@ -28,6 +28,11 @@ at the OS packages the image ships with.
   written to the gitignored `sbom/` directory with the scanned `sha256:`
   digest recorded alongside (the tag is mutable; the digest pins
   reproducibility).
+- The scanner itself is pinned by tag and digest in `Dockerfile.trivy`
+  (Dependabot bumps it), not `aquasec/trivy:latest`: it runs with the
+  Docker socket mounted, and Trivy's own tags were hijacked in March 2026
+  ([GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23)).
+  The Trivy version is recorded in both the SBOM and the CVE report.
 - Regenerable on demand, so it isn't committed — it's surfaced as a CI
   artifact by `.github/workflows/sbom.yml` (weekly + on demand, 90-day
   retention).
