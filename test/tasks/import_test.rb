@@ -24,7 +24,7 @@ class ImportTaskTest < ActiveSupport::TestCase
   end
 
   teardown do
-    %w[MAPPING SOURCE OUTPUT_DIR FORMAT DAGSTER_PIPES_CONTEXT DAGSTER_PIPES_MESSAGES].each { |name| ENV.delete(name) }
+    %w[MAPPING SOURCE OUTPUT_DIR FORMAT DELIMITER DAGSTER_PIPES_CONTEXT DAGSTER_PIPES_MESSAGES].each { |name| ENV.delete(name) }
   end
 
   %w[csv jsonl parquet].each do |format|
@@ -71,6 +71,31 @@ class ImportTaskTest < ActiveSupport::TestCase
                      output_files(output_dir, source_name)
       end
     end
+
+    test "import:run writes every mapped #{format} column in mapping order, even one blank in every row" do
+      mapping = SEX_CODES_MAPPING.merge('columns' => [
+                                          { 'column' => 'Name', 'mappings' => [{ 'field' => 'name' }] },
+                                          *SEX_CODES_MAPPING['columns']
+                                        ])
+
+      with_import_files(mapping, "Name,Sex\n,F\n", format) do |output_dir, source_name|
+        manifest = run_import
+
+        assert_equal [{ 'name' => nil, 'sex' => '2' }], read_rows("#{output_dir}/#{source_name}.patient.mapped.#{format}", format)
+        assert_equal [%w[name sex], %w[name sex]], manifest['files'].pluck('columns')
+      end
+    end
+
+    test "import:run reads the source once for #{format}, however many files it writes" do
+      with_import_files(MULTI_KLASS_MAPPING, "NHS,Name,Test1,Test2\n123,Ann,5,7\n", format) do
+        reads = 0 # passes ndr_import's CSV reader makes over the source
+        trace = TracePoint.new(:call) { |tp| reads += 1 if tp.method_id == :delimited_rows }
+        manifest = trace.enable { run_import }
+
+        assert_equal 4, manifest['files'].size
+        assert_equal 1, reads
+      end
+    end
   end
 
   test 'import:run prints a JSON manifest of the files it wrote to stdout' do
@@ -82,6 +107,8 @@ class ImportTaskTest < ActiveSupport::TestCase
       assert_equal 'csv', manifest['format']
       assert_equal 3, manifest['row_count']
       assert_equal({ 'ndr_import' => NdrImport::VERSION, 'ruby' => RUBY_VERSION }, manifest['versions'])
+      assert_equal [{ 'file' => 'source_data.csv', 'table' => nil, 'mapping' => 0, 'row_count' => 3 }], manifest['inputs']
+      assert_empty manifest['skipped']
       assert_equal [
         { 'path' => "#{output_dir}/#{source_name}.patient.mapped.csv", 'klass' => 'Patient', 'kind' => 'mapped',
           'total_rows' => 1, 'columns' => %w[nhsnumber name] },
@@ -92,6 +119,91 @@ class ImportTaskTest < ActiveSupport::TestCase
         { 'path' => "#{output_dir}/#{source_name}.test.raw.csv", 'klass' => 'Test', 'kind' => 'raw',
           'total_rows' => 2, 'columns' => %w[nhs test1 test2] }
       ], manifest['files']
+    end
+  end
+
+  test 'import:run merges every table of a mapping file and every file of an archive into one file per klass' do
+    mapping = [
+      { 'klass' => 'Patient', 'header_lines' => 1, 'filename_pattern' => /\Apatients_a/,
+        'columns' => [{ 'column' => 'NHS', 'mappings' => [{ 'field' => 'nhsnumber' }] }] },
+      { 'klass' => 'Patient', 'header_lines' => 1, 'filename_pattern' => /\Apatients_b/,
+        'columns' => [{ 'column' => 'ID', 'mappings' => [{ 'field' => 'nhsnumber' }] },
+                      { 'column' => 'Sex', 'mappings' => [{ 'field' => 'sex' }] }] }
+    ]
+    archive = Zip::OutputStream.write_buffer do |zip|
+      { 'patients_a.csv' => "NHS\n123\n", 'patients_b.csv' => "ID,Sex\n456,F\n", 'notes.txt' => "hello\n" }.each do |name, body|
+        zip.put_next_entry(name)
+        zip.write(body)
+      end
+    end
+
+    with_import_files(mapping, archive.string, source_filename: 'batch.zip') do |output_dir|
+      stdout, stderr = capture_io { Rake::Task['import:run'].execute }
+      manifest = JSON.parse(stdout)
+
+      assert_equal [{ 'nhsnumber' => '123', 'sex' => nil }, { 'nhsnumber' => '456', 'sex' => 'F' }],
+                   read_rows("#{output_dir}/batch.patient.mapped.csv", 'csv')
+      assert_equal "nhs,id,sex\n123,,\n,456,F\n", File.read("#{output_dir}/batch.patient.raw.csv")
+      assert_equal [{ 'file' => 'patients_a.csv', 'table' => nil, 'mapping' => 0, 'row_count' => 1 },
+                    { 'file' => 'patients_b.csv', 'table' => nil, 'mapping' => 1, 'row_count' => 1 }], manifest['inputs']
+      assert_equal [{ 'file' => 'notes.txt', 'table' => nil }], manifest['skipped']
+      assert_match(/Skipped notes\.txt: no mapping matches it/, stderr)
+    end
+  end
+
+  test 'import:run reads every sheet of a workbook that the mapping matches, and reports the others' do
+    workbook = file_fixture('two_sheets.xlsx').binread
+    mapping = SEX_CODES_MAPPING.merge('columns' => [{ 'column' => 'NHS', 'mappings' => [{ 'field' => 'nhsnumber' }] },
+                                                    *SEX_CODES_MAPPING['columns']])
+
+    with_import_files(mapping, workbook, source_filename: 'two_sheets.xlsx') do |output_dir, source_name|
+      manifest = run_import
+
+      assert_equal [{ 'nhsnumber' => '123', 'sex' => '2' }, { 'nhsnumber' => '456', 'sex' => '1' }],
+                   read_rows("#{output_dir}/#{source_name}.patient.mapped.csv", 'csv')
+      assert_equal(%w[Patients More], manifest['inputs'].pluck('table'))
+    end
+
+    with_import_files(mapping.merge('tablename_pattern' => /\APatients\z/), workbook,
+                      source_filename: 'two_sheets.xlsx') do |output_dir, source_name|
+      manifest = run_import
+
+      assert_equal(%w[123], read_rows("#{output_dir}/#{source_name}.patient.mapped.csv", 'csv').pluck('nhsnumber'))
+      assert_equal [{ 'file' => 'two_sheets.xlsx', 'table' => 'More' }], manifest['skipped']
+    end
+  end
+
+  test 'import:run fails on a record field that is not in the mapping schema' do
+    # A regexp column's raw name is only known from the source's header, so without a rawtext_name
+    # its raw value has no column.
+    mapping = { 'klass' => 'Patient', 'header_lines' => 1,
+                'columns' => [{ 'column' => /\Asex\z/i, 'mappings' => [{ 'field' => 'sex' }] }] }
+
+    with_import_files(mapping, "Sex\nF\n") do
+      stdout, stderr = capture_io { assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
+
+      assert_empty stdout
+      assert_match(/RuntimeError at .*import\.rake/, stderr)
+    end
+  end
+
+  test 'import:run fails, instead of hanging, when a Parquet file cannot be written' do
+    rows = "Sex\n#{"F\n" * 2000}" # more rows than a Parquet writer's queue holds
+    with_import_files(SEX_CODES_MAPPING, rows, 'parquet') do |output_dir, source_name|
+      Dir.mkdir("#{output_dir}/#{source_name}.patient.mapped.parquet")
+
+      stdout, = capture_io { assert_raises(SystemExit) { Timeout.timeout(30) { Rake::Task['import:run'].execute } } }
+      assert_empty stdout
+    end
+  end
+
+  test 'import:run takes DELIMITER for a table with no delimiter of its own' do
+    with_import_files(SEX_CODES_MAPPING.merge('columns' => [{ 'column' => 'NHS', 'mappings' => [{ 'field' => 'nhsnumber' }] },
+                                                            *SEX_CODES_MAPPING['columns']]), "NHS|Sex\n123|F\n") do |output_dir, source_name|
+      ENV['DELIMITER'] = '|'
+      run_import
+
+      assert_equal "nhsnumber,sex\n123,2\n", File.read("#{output_dir}/#{source_name}.patient.mapped.csv")
     end
   end
 
@@ -187,14 +299,14 @@ class ImportTaskTest < ActiveSupport::TestCase
 
   # Points MAPPING/SOURCE/OUTPUT_DIR/FORMAT at a temp mapping, source and output directory for one
   # run, yielding the output directory and the source's basename without its extension.
-  def with_import_files(mapping, source, format = 'csv')
+  def with_import_files(mapping, source, format = 'csv', source_filename: 'source_data.csv')
     Dir.mktmpdir do |dir|
       ENV['MAPPING'] = File.join(dir, 'mapping.yml').tap { |path| File.write(path, YAML.dump(mapping)) }
-      ENV['SOURCE'] = File.join(dir, 'source_data.csv').tap { |path| File.write(path, source) }
+      ENV['SOURCE'] = File.join(dir, source_filename).tap { |path| File.binwrite(path, source) }
       ENV['OUTPUT_DIR'] = File.join(dir, 'out').tap { |path| Dir.mkdir(path) }
       ENV['FORMAT'] = format
 
-      yield ENV.fetch('OUTPUT_DIR'), 'source_data'
+      yield ENV.fetch('OUTPUT_DIR'), File.basename(source_filename, '.*')
     end
   end
 
