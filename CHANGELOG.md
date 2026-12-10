@@ -17,11 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - websocket-driver 0.9.2, puma 8.1.3 and net-ssh 8.2.0 (with net-scp 4.2.2 and net-sftp 4.2.0); minimatch 11 under eslint and typescript-eslint; brakeman 8.1.1 (to ensure latest version).
 - Docker image upgrades Debian packages at build time.
 - Docker image's Ruby base is pinned by digest, so every build of a commit uses the same base.
-- SBOM and CVE scans run a digest-pinned Trivy (bumped by Dependabot) instead of `aquasec/trivy:latest`, which runs with the Docker socket mounted, and the SBOM workflow pins its actions to commit SHAs.
+- SBOM and CVE scans run a digest-pinned Trivy (bumped by Dependabot) instead of `aquasec/trivy:latest`, which runs with the Docker socket mounted.
 - GitHub Actions CI runs `bin/ci` on every PR and daily, with cached gems, plus Dependabot version updates.
 - MegaLinter CI no longer uses the PAT or leaves a token in the checkout, and only has read access to repository contents.
 - MegaLinter (secret scanning and SAST) re-runs on every push to a PR, not only when it is opened.
-- CI pins the MegaLinter custom flavor and mise actions to commit SHAs, so a push to those repositories can't change what runs here.
+- Every GitHub Action in CI, including GitHub's own (checkout, cache, upload-artifact), is pinned to a commit SHA, so a push or a moved tag in those repositories can't change what runs here.
 - CI and the inclusive language check use the Node version pinned in `.mise.toml`, not whatever the runner ships.
 - The inclusive language check runs the alex version pinned in `package-lock.json` without install scripts, instead of downloading the latest at run time, and only has read access to repository contents.
 - Re-sampling a source with a huge row count no longer fails with a server error.
