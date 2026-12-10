@@ -16,6 +16,7 @@ each_image() {
   for image in $(docker compose config --images); do
     docker image inspect "$image" >/dev/null 2>&1 || docker compose build
     digest="$(docker inspect --format='{{if .RepoDigests}}{{index .RepoDigests 0}}{{else}}{{.Id}}{{end}}' "$image")"
+    digest="${digest##*@}" # RepoDigests entries are repo@sha256:..., keep just the digest
     name="$(echo "$image" | sed -E 's@[/:]@-@g')"
     "$callback" "$image" "$digest" "$name"
   done

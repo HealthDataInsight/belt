@@ -50,3 +50,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changing the row-limit dropdown while a dropped file is still uploading, or changing it twice quickly, no longer shows a sample of the wrong file.
 - MegaLinter's stylelint check reads `.scss` stylesheets as SCSS instead of failing to parse them as plain CSS.
 - MegaLinter's eslint and stylelint checks install the project's dev dependencies, so they no longer fail with a missing `node_modules/.bin` executable.
+- The SBOM's `*.digest.txt` records `image@sha256:…` instead of repeating the image name (`image@image@sha256:…`) when Docker reports a repo digest, as it does on the CI runner.
