@@ -1,10 +1,10 @@
 # Runs pasted source data through an already-built ndr_import mapping (the real gem shape --
 # see NdrImportMapping and MappingsController#preview, which build it before calling here).
-# Supports three of ndr_import's table types: tabular (delimited source data, NdrImport::Table),
-# fixed-width (raw lines unpacked by column width, NdrImport::FixedWidth::Table), and non-tabular
-# (free-text records delimited by a start/end line pattern, NdrImport::NonTabular::Table) --
-# told apart by whether "start_line_pattern" is present (the one field the gem itself requires
-# for non-tabular mappings) or any column carries an "unpack_pattern".
+# Supports four of ndr_import's table types: tabular (delimited source data, NdrImport::Table),
+# fixed-width (raw lines unpacked by column width, NdrImport::FixedWidth::Table), non-tabular
+# (free-text records delimited by a start/end line pattern, NdrImport::NonTabular::Table) and XML
+# (one record per xml_record_xpath element, NdrImport::Xml::Table) -- told apart by whether
+# "start_line_pattern" or "xml_record_xpath" is present or any column carries an "unpack_pattern".
 class MappingPreview
   Row = Struct.new(:index, :klass, :fields, keyword_init: true)
   Result = Struct.new(:columns, :rows, :error, :highlights, :record_line_numbers, keyword_init: true) do
@@ -58,13 +58,43 @@ class MappingPreview
     end
 
     table = build_table
-    lines = non_tabular? || fixed_width? ? @source.split("\n") : CSV.parse(@source, col_sep: @delimiter)
+    lines = if NdrImportMapping.xml?(@mapping) then xml_records
+            elsif non_tabular? || fixed_width? then @source.split("\n")
+            else CSV.parse(@source, col_sep: @delimiter)
+            end
 
     return build_non_tabular_rows(table, lines) if non_tabular?
+    return build_xml_rows(table, lines) if NdrImportMapping.xml?(@mapping)
 
+    transform(table, lines)
+  end
+
+  def transform(table, lines)
     table.transform(lines).map do |klass, fields, index|
       Row.new(index: index, klass: klass, fields: fields.except(:rawtext))
     end
+  end
+
+  # The element or attribute each column read, per record, as ndr_import itself recorded it
+  # (config/initializers/ndr_import_capture_tracking.rb), placed in the source by XmlHighlights.
+  def build_xml_rows(table, records)
+    Thread.current[:ndr_import_xml_nodes] = []
+    rows = transform(table, records)
+    @highlights = XmlHighlights.call(@source, Thread.current[:ndr_import_xml_nodes], table)
+    rows
+  ensure
+    Thread.current[:ndr_import_xml_nodes] = nil
+  end
+
+  # The record elements, picked out of the source as NdrImport::File::Xml#record_elements picks them
+  # for import:run. Nokogiri's default parse options recover from bad markup but never load DTDs,
+  # external entities or anything off the network.
+  def xml_records
+    xpath = @mapping['xml_record_xpath'].presence || raise('Say which element is a record (xml_record_xpath)')
+    root = Nokogiri::XML(@source).root || raise('Source is not XML')
+    return root.xpath(xpath) unless @mapping['pattern_match_record_xpath']
+
+    root.element_children.select { |element| element.name.match?(Regexp.new(xpath)) }
   end
 
   # Reads back the NdrImport::NonTabular::Record (and its Lines) that produced each row --
@@ -73,9 +103,7 @@ class MappingPreview
   # ranges alongside the rows.
   def build_non_tabular_rows(table, lines)
     Thread.current[:ndr_import_capture_records] = []
-    rows = table.transform(lines).map do |klass, fields, index|
-      Row.new(index: index, klass: klass, fields: fields.except(:rawtext))
-    end
+    rows = transform(table, lines)
     @highlights = build_highlights(Thread.current[:ndr_import_capture_records], rows)
     # Per source line, the line's position within its own record (nil outside any record) --
     # what `non_tabular_cell.lines` in the mapping YAML actually indexes against, rather than

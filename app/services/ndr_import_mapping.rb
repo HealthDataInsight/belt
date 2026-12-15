@@ -9,12 +9,13 @@
 # the exported YAML).
 class NdrImportMapping
   extend FormPatching
+  extend XmlForm
 
   DEFAULT_KLASS = 'Record'.freeze
   DEFAULT_HEADER_LINES = 1
   NON_TABULAR_TABLE_OPTIONS = %w[start_line_pattern end_line_pattern start_in_a_record end_in_a_record].freeze
 
-  # Builds the real NdrImport::Table (or FixedWidth::Table/NonTabular::Table) a normalized
+  # Builds the real NdrImport::Table (or FixedWidth::Table/NonTabular::Table/Xml::Table) a normalized
   # mapping describes, so both MappingPreview (browser) and import:run (CLI) run data
   # through the exact same table -- told apart the same way .to_form_hash/.fixed_width? are.
   # +source_options+ are any other Table options (filename_pattern, delimiter, ...), which
@@ -25,11 +26,9 @@ class NdrImportMapping
 
     check_indices(columns)
 
-    # A table-level klass makes ndr_import ignore every column-level one, so only fall back to
-    # DEFAULT_KLASS when no column has a klass of its own -- otherwise the gem masks the columns
-    # per klass and yields one record per klass (instance, e.g. "Test#1"/"Test#2") per source row.
-    klass = mapping['klass'] || (DEFAULT_KLASS if columns.none? { |column| column['klass'] })
-    options = source_options.merge('klass' => klass, 'columns' => columns) # a nil klass is left unset
+    options = source_options.merge('klass' => klass_for(mapping, columns), 'columns' => columns)
+    return xml_table(mapping, options) if xml?(mapping)
+
     footer_lines = mapping['footer_lines'] || 0
     if non_tabular?(mapping)
       NdrImport::NonTabular::Table.new(options.merge(mapping.slice(*NON_TABULAR_TABLE_OPTIONS)))
@@ -51,9 +50,21 @@ class NdrImportMapping
     end
   end
 
-  def self.non_tabular?(mapping)
-    mapping.key?('start_line_pattern')
+  # A table-level klass makes ndr_import ignore every column-level one, so only fall back to
+  # DEFAULT_KLASS when no column has a klass of its own -- otherwise the gem masks the columns
+  # per klass and yields one record per klass (instance, e.g. "Test#1"/"Test#2") per source row.
+  # A nil klass is left unset.
+  def self.klass_for(mapping, columns) = mapping['klass'] || (DEFAULT_KLASS if columns.none? { |col| col['klass'] })
+
+  # NdrImport::File::Xml only reads a source whose table says format: xml_table.
+  def self.xml_table(mapping, options)
+    NdrImport::Xml::Table.new({ 'format' => 'xml_table' }.merge(options, mapping.slice(*NdrImport::Xml::Table::XML_OPTIONS)))
   end
+
+  # An XML mapping says which element is a record; ndr_import needs nothing else to tell it apart.
+  def self.xml?(mapping) = mapping.key?('xml_record_xpath')
+
+  def self.non_tabular?(mapping) = mapping.key?('start_line_pattern')
 
   # A loaded mapping can be a plain Hash, an Array wrapping one (ndr_import mapping files can
   # define more than one table per file; this app only ever uses the first), or a real
@@ -75,9 +86,7 @@ class NdrImportMapping
   # A fixed-width mapping has the exact same top-level shape as a plain tabular one (no field of
   # its own to key off, unlike non-tabular's "start_line_pattern") -- told apart only by whether
   # any of its columns carry an `unpack_pattern`.
-  def self.fixed_width?(mapping)
-    Array(mapping['columns']).any? { |column| column['unpack_pattern'].present? }
-  end
+  def self.fixed_width?(mapping) = Array(mapping['columns']).any? { |column| column['unpack_pattern'].present? }
 
   # A loaded example can round-trip as a real NdrImport::Table/NonTabular::Table instance
   # (when its YAML uses a `!ruby/object:...` tag) rather than a plain Hash. Extracts its
@@ -92,11 +101,13 @@ class NdrImportMapping
 
   def self.tabular_to_form(mapping, fixed_width: false)
     {
-      'mapping_type' => fixed_width ? 'fixed_width' : 'tabular',
+      # An XML mapping is a tabular one whose rows are the record elements (see .build_table).
+      'mapping_type' => ('xml' if xml?(mapping)) || (fixed_width ? 'fixed_width' : 'tabular'),
       'klass' => mapping['klass'],
       'header_lines' => mapping['header_lines'],
+      'xml_record_xpath' => mapping['xml_record_xpath'],
       'columns' => Array(mapping['columns']).map do |column|
-        column_to_form(column, non_tabular: false, fixed_width: fixed_width)
+        column_to_form(column, non_tabular: false, fixed_width: fixed_width).merge(xml_cell_to_form(column['xml_cell']))
       end
     }
   end
@@ -134,9 +145,7 @@ class NdrImportMapping
   end
 
   # %w[Patient Test#1] -> "Patient, Test#1" (inverse of FormPatching#build_klass).
-  def self.klass_to_form(klass)
-    Array(klass).flatten.join(', ').presence
-  end
+  def self.klass_to_form(klass) = Array(klass).flatten.join(', ').presence
 
   def self.non_tabular_cell_to_form(cell)
     cell ||= {}
@@ -216,7 +225,5 @@ class NdrImportMapping
     Regexp.new("\\A#{escaped}\\z", match == 'exact' ? nil : Regexp::IGNORECASE)
   end
 
-  def self.regexp_source(value)
-    value.is_a?(Regexp) ? value.source : value
-  end
+  def self.regexp_source(value) = value.is_a?(Regexp) ? value.source : value
 end

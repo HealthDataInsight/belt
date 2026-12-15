@@ -34,6 +34,8 @@ class MappingDraft
   ].freeze
 
   def self.call(source:, delimiter: ',')
+    return draft_xml(source) if SourceSampler.xml?(source)
+
     header, *rows = CSV.parse(source.to_s, col_sep: delimiter.presence || ',')
     # ponytail: fewer than two columns is more likely free text than a table; add a
     # column-count consistency check if real single-column CSVs need drafting.
@@ -45,6 +47,32 @@ class MappingDraft
     { 'header_lines' => 1, 'columns' => columns }
   rescue CSV::MalformedCSVError
     nil
+  end
+
+  # Records are the root's first kind of child element. ndr_import wants every populated leaf of a
+  # record mapped, so each one found in any record gets a column -- named, and found, the way
+  # NdrImport::Xml::Table itself names and finds them -- and a field: a detected one, or one named
+  # after its path.
+  def self.draft_xml(source)
+    records = Nokogiri::XML(source).root&.element_children.to_a
+    return nil if records.empty?
+
+    records = records.select { |record| record.name == records.first.name }
+    gem_table = NdrImport::Xml::Table.new('klass' => 'Record', 'columns' => [])
+    # [2]-style indices mark a repeated element; ndr_import maps each repeat by its unindexed column.
+    xpaths = records.flat_map { |record| gem_table.send(:mappable_xpaths_from, record) }
+    xpaths = xpaths.map { |xpath| xpath.gsub(/\[\d+\]/, '') }.uniq
+    { 'xml_record_xpath' => records.first.name,
+      'columns' => xpaths.map { |xpath| xml_column(gem_table, records, xpath) } }
+  end
+
+  def self.xml_column(gem_table, records, xpath)
+    parts = gem_table.send(:labelled_xpath_components_from, xpath.dup)
+    cell = { 'relative_path' => parts[:column_relative_path], 'attribute' => parts[:column_attribute] }.compact
+    field = field_name(xpath.delete('@').tr('/', ' '))
+    values = records.filter_map { |record| record.at_xpath(xpath)&.text.presence }
+    { 'column' => parts[:column_name], 'xml_cell' => cell.presence }.compact.
+      merge(propose(field, values).presence || { 'mappings' => [{ 'field' => field }] })
   end
 
   def self.propose(header, values)

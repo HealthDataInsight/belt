@@ -18,10 +18,11 @@ class MappingsController < ApplicationController
   # ({ "0" => {...} }), which `expect` only accepts through its double-bracket array-of-hashes form.
   MAPPING_PARAMS = [
     :mapping_type, :klass, :header_lines,
-    :start_line_pattern, :end_line_pattern, :start_in_a_record, :end_in_a_record,
+    :start_line_pattern, :end_line_pattern, :start_in_a_record, :end_in_a_record, :xml_record_xpath,
     { columns: [[
       :column, :standard_mapping, :klass, :do_not_capture, :decode_base64, :decode_word_doc,
       :non_tabular_lines_from, :non_tabular_lines_to, :non_tabular_capture, :unpack_pattern,
+      :xml_relative_path, :xml_attribute,
       { mappings: [[
         :field, :clean, :format, :time, :match, :daysafter, :priority,
         :order, :join, :keep_blank_values, :zip_order, :split_char,
@@ -205,7 +206,7 @@ class MappingsController < ApplicationController
   # Parses YAML submitted from the YAML tab. Unlike the trusted example fixtures above, this is
   # live user input, so permitted_classes is a closed, explicit list rather than plain unsafe
   # loading: Symbol/Regexp/Range/RegexpRange are simple value objects safe to allocate directly;
-  # NdrImport::Table/FixedWidth::Table/NonTabular::Table are included too so pasting in a real,
+  # NdrImport::Table/FixedWidth::Table/NonTabular::Table/Xml::Table are included too so pasting in a real,
   # `!ruby/object:`-tagged mapping file (like the shipped examples) round-trips. None of these
   # classes define a custom init_with/yaml_initialize, so Psych allocates them and sets their
   # ivars directly -- #initialize (and NonTabular::Table's guarded tablename_pattern= etc) never
@@ -217,7 +218,7 @@ class MappingsController < ApplicationController
       yaml_text.to_s,
       permitted_classes: [
         Symbol, Regexp, Range, RegexpRange,
-        NdrImport::Table, NdrImport::FixedWidth::Table, NdrImport::NonTabular::Table
+        NdrImport::Table, NdrImport::FixedWidth::Table, NdrImport::NonTabular::Table, NdrImport::Xml::Table
       ]
     )
     normalized = NdrImportMapping.normalize(parsed)

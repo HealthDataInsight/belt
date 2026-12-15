@@ -38,4 +38,21 @@ class MappingDraftTest < ActiveSupport::TestCase
     assert_nil MappingDraft.call(source: "just some prose\nwith no delimiters\n")
     assert_nil MappingDraft.call(source: '')
   end
+
+  test 'drafts an XML mapping with a column for every leaf, the way ndr_import finds them' do
+    source = '<root><r><nhs>9434765919</nhs><d><dob>01/02/1990</dob><sex code="F"/></d></r>' \
+             '<r><nhs>9434765870</nhs><d><dob>03/04/1980</dob><sex code="M"/><note>x</note></d></r></root>'
+
+    draft = MappingDraft.call(source: source)
+
+    assert_equal 'r', draft['xml_record_xpath']
+    assert_equal [
+      { 'column' => 'nhs', 'standard_mapping' => 'nhsnumber' },
+      { 'column' => 'dob', 'xml_cell' => { 'relative_path' => 'd' },
+        'mappings' => [{ 'field' => 'd_dob', 'format' => 'dd/mm/yyyy' }] },
+      { 'column' => 'sex', 'xml_cell' => { 'relative_path' => 'd', 'attribute' => 'code' }, 'standard_mapping' => 'sex' },
+      { 'column' => 'note', 'xml_cell' => { 'relative_path' => 'd' }, 'mappings' => [{ 'field' => 'd_note' }] }
+    ], draft['columns']
+    assert_nil MappingPreview.call(source: source, mapping: draft).error
+  end
 end

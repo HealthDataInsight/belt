@@ -47,7 +47,7 @@ namespace :import do
     loaded = YAML.unsafe_load_file(mapping_path)
     tables = (loaded.is_a?(Array) ? loaded : [loaded]).map do |entry|
       mapping = NdrImportMapping.normalize(entry)
-      unless NdrImportMapping.non_tabular?(mapping)
+      unless NdrImportMapping.non_tabular?(mapping) || NdrImportMapping.xml?(mapping)
         mapping = { 'delimiter' => ENV['DELIMITER'].presence }.compact.merge(mapping)
       end
       NdrImportMapping.build_table(mapping, mapping)

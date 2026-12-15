@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<patients>
+  <patient>
+    <nhs_number>9434765919</nhs_number>
+    <demographics>
+      <surname>Doe</surname>
+      <forename>Jane</forename>
+      <birth_date>1985-07-04</birth_date>
+      <sex code="F"/>
+    </demographics>
+  </patient>
+  <patient>
+    <nhs_number>9434765870</nhs_number>
+    <demographics>
+      <surname>Smith</surname>
+      <forename>John</forename>
+      <birth_date>1990-12-23</birth_date>
+      <sex code="M"/>
+    </demographics>
+  </patient>
+</patients>

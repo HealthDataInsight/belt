@@ -294,4 +294,53 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal([[0, 'id', %w[A B]], [0, 'x', %w[B]], [1, 'id', %w[A B]], [1, 'x', %w[B]]],
                  result.highlights.map { |h| [h.row_index, h.column, h.klasses] })
   end
+
+  test 'an XML mapping reads one row per record element, including nested elements and attributes' do
+    mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(Rails.root.join('examples/04_patients.xml.yml')))
+
+    result = MappingPreview.call(source: Rails.root.join('examples/04_patients.xml.txt').read, mapping: mapping)
+
+    assert_nil result.error
+    assert_equal(['Jane Doe', 'John Smith'], result.rows.map { |row| row.fields['full_name'] })
+    assert_equal(%w[2 1], result.rows.map { |row| row.fields['sex'] })
+  end
+
+  test 'an XML mapping says what is missing rather than failing obscurely' do
+    mapping = { 'xml_record_xpath' => '', 'columns' => [{ 'column' => 'a', 'mappings' => [{ 'field' => 'a' }] }] }
+
+    assert_match 'xml_record_xpath', MappingPreview.call(source: '<r><a>1</a></r>', mapping: mapping).error
+    assert_equal 'Source is not XML',
+                 MappingPreview.call(source: "a\n1\n", mapping: mapping.merge('xml_record_xpath' => 'a')).error
+  end
+
+  test 'an XML mapping highlights each value in the source, under the field it fills' do
+    mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(Rails.root.join('examples/04_patients.xml.yml')))
+    source = Rails.root.join('examples/04_patients.xml.txt').read
+    captured = ->(text) { MappingPreview.call(source: text, mapping: mapping).highlights.map { |h| [h.row_index, h.column, text.split("\n")[h.line_number][h.start...h.finish]] } }
+
+    expected = [[0, 'nhsnumber', '9434765919'], [0, 'full_name', 'Doe'], [0, 'full_name', 'Jane'],
+                [0, 'birth_date', '1985-07-04'], [0, 'sex', 'F']]
+    assert_equal expected, captured.call(source).first(5)
+    # One line, and a comment holding a tag the scan has to skip
+    assert_equal expected, captured.call(source.gsub(/>\s+</, '><').sub('<patients>', '<patients><!-- <patient> -->')).first(5)
+    # Markup the scan can't pair with the parse gets no highlights rather than wrong ones
+    assert_empty captured.call(source.sub('<patients>', '<patients><![CDATA[x]]x>'))
+  end
+
+  test 'an XML mapping highlights each repeat of an element under the klass ndr_import gave it' do
+    source = "<root>\n<r><id>1</id><t><v>a</v></t><t><v>b</v></t></r>\n</root>"
+    mapping = {
+      'xml_record_xpath' => 'r',
+      'columns' => [
+        { 'column' => 'id', 'klass' => 'P', 'mappings' => [{ 'field' => 'id' }] },
+        { 'column' => 'v', 'klass' => 'T#1', 'xml_cell' => { 'relative_path' => 't' }, 'mappings' => [{ 'field' => 'v' }] }
+      ]
+    }
+
+    result = MappingPreview.call(source: source, mapping: mapping)
+
+    assert_equal %w[P T#1#1 T#1#2], result.rows.map(&:klass)
+    assert_equal([['id', ['P'], '1'], ['v', ['T#1#1'], 'a'], ['v', ['T#1#2'], 'b']],
+                 result.highlights.map { |h| [h.column, h.klasses, source.split("\n")[h.line_number][h.start...h.finish]] })
+  end
 end

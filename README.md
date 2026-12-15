@@ -68,7 +68,9 @@ matches, and lists it on stderr and in the manifest. `DELIMITER` is used only fo
 `delimiter` of its own.
 `SOURCE`'s format is auto-detected from its extension via `NdrImport::File::Registry`
 -- CSV, delimited, fixed-width/non-tabular text, Excel, Word, PDF and more, whatever ndr_import
-itself supports -- rather than assuming plain CSV/text.
+itself supports -- rather than assuming plain CSV/text. XML is the exception: ndr_import reads an XML
+file only for a table that says which element is a record, so give the mapping an `xml_record_xpath`
+(`format: xml_table` is then filled in for you), or pick the XML mapping type in the prototyper.
 
 Output files are named the way ndr_parquet names them, two per klass, whatever the format:
 

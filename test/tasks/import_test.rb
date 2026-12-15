@@ -245,6 +245,31 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test 'import:run reads an XML source, one record per xml_record_xpath element' do
+    mapping = {
+      'klass' => 'Patient', 'xml_record_xpath' => 'record',
+      'columns' => [
+        { 'column' => 'name', 'mappings' => [{ 'field' => 'name' }] },
+        { 'column' => 'sex', 'xml_cell' => { 'relative_path' => 'demographics', 'attribute' => 'code' },
+          'mappings' => [{ 'field' => 'sex', 'map' => { 'M' => '1', 'F' => '2' } }] }
+      ]
+    }
+    source = '<?xml version="1.0"?><root>' \
+             '<record><name>Ann</name><demographics><sex code="F"/></demographics></record>' \
+             '<record><name>Bob</name><demographics><sex code="M"/></demographics></record></root>'
+
+    with_import_files(mapping, source, source_filename: 'source_data.xml') do |output_dir, source_name|
+      ENV['DELIMITER'] = '|' # ignored: an XML table has no delimiter
+      manifest = run_import
+
+      assert_equal [{ 'name' => 'Ann', 'sex' => '2' }, { 'name' => 'Bob', 'sex' => '1' }],
+                   read_rows("#{output_dir}/#{source_name}.patient.mapped.csv", 'csv')
+      assert_equal [{ 'name' => 'Ann', 'sex' => 'F' }, { 'name' => 'Bob', 'sex' => 'M' }],
+                   read_rows("#{output_dir}/#{source_name}.patient.raw.csv", 'csv')
+      assert_equal 2, manifest['row_count']
+    end
+  end
+
   test 'import:run maps the virtual :filename column onto every row' do
     mapping = {
       'klass' => 'Patient', 'header_lines' => 1,
