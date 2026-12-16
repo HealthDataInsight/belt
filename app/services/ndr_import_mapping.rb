@@ -17,7 +17,9 @@ class NdrImportMapping
   # Builds the real NdrImport::Table (or FixedWidth::Table/NonTabular::Table) a normalized
   # mapping describes, so both MappingPreview (browser) and import:run (CLI) run data
   # through the exact same table -- told apart the same way .to_form_hash/.fixed_width? are.
-  def self.build_table(mapping)
+  # +source_options+ are any other Table options (filename_pattern, delimiter, ...), which
+  # import:run needs to pick and read each file and table.
+  def self.build_table(mapping, source_options = {})
     columns = Array(mapping['columns'])
     raise 'Add at least one column with a field to map it to' if columns.blank?
 
@@ -27,7 +29,7 @@ class NdrImportMapping
     # DEFAULT_KLASS when no column has a klass of its own -- otherwise the gem masks the columns
     # per klass and yields one record per klass (instance, e.g. "Test#1"/"Test#2") per source row.
     klass = mapping['klass'] || (DEFAULT_KLASS if columns.none? { |column| column['klass'] })
-    options = { 'klass' => klass, 'columns' => columns }.compact
+    options = source_options.merge('klass' => klass, 'columns' => columns) # a nil klass is left unset
     footer_lines = mapping['footer_lines'] || 0
     if non_tabular?(mapping)
       NdrImport::NonTabular::Table.new(options.merge(mapping.slice(*NON_TABULAR_TABLE_OPTIONS)))

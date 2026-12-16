@@ -48,18 +48,17 @@ class SourceUnpacker
     end
   end
 
-  # Resolves +path+, a real file already on disk, to a SafePath NdrImport::File::Registry can
-  # read (extracting it first if it's an archive), yielding that path for the duration of the
-  # block -- so a caller can stream rows from it before the scratch directory is cleaned up.
-  # Copies via IO.copy_stream rather than reading the file into memory, so this stays cheap even
-  # for a large SOURCE.
-  def self.each_real_path(path)
+  # Copies +path+, a real file already on disk, to a SafePath NdrImport::File::Registry can read,
+  # yielding that path and its scratch directory for the duration of the block -- so a caller can
+  # extract and stream rows from it before the scratch directory is cleaned up. Copies via
+  # IO.copy_stream rather than reading the file into memory, so this stays cheap even for a large
+  # SOURCE.
+  def self.with_scratch_copy(path)
     scratch_dir do |dir|
       input_path = dir.join(File.basename(path))
       IO.copy_stream(path.to_s, SafeFile.safepath_to_string(input_path))
 
-      archive = ARCHIVE_EXTENSIONS.include?(File.extname(path.to_s).downcase)
-      yield(archive ? extract_first_file(input_path, dir) : input_path)
+      yield input_path, dir
     end
   end
 

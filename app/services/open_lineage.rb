@@ -42,7 +42,7 @@ class OpenLineage
 
   def initialize(import)
     @import = import
-    @table = import.table
+    @tables = import.tables
     @source = File.expand_path(import.source_path)
     @run_id = SecureRandom.uuid_v7
   end
@@ -87,11 +87,12 @@ class OpenLineage
     end
   end
 
-  # {[klass, kind] => {output field => [input field]}}, from ndr_import's own per-klass masking of the
-  # columns. Every "#n" instance of a klass shares its klass's files, as Import writes them.
+  # {[klass, kind] => {output field => [input field]}}, from ndr_import's own per-klass masking of
+  # every table's columns. Every "#n" instance of a klass, from every table, shares its klass's
+  # files, as Import writes them.
   # ponytail: Table#masked_mappings is private, but reusing it beats re-deriving its klass masking.
   def output_fields
-    @table.send(:masked_mappings).each_with_object({}) do |(instance, columns), outputs|
+    @tables.flat_map { _1.send(:masked_mappings).to_a }.each_with_object({}) do |(instance, columns), outputs|
       klass = Import.base_klass(instance)
       columns.reject { |column| column['do_not_capture'] }.each do |column|
         input = { 'namespace' => NAMESPACE, 'name' => @source, 'field' => source_field(column) }
@@ -134,11 +135,11 @@ class OpenLineage
                                            'stackTrace' => Array(error.backtrace).join("\n")) }
   end
 
-  # The source's fields. Only a plain tabular column is a real column in SOURCE: non-tabular
+  # The source's fields, from every table. Only a plain tabular column is a real column in SOURCE: non-tabular
   # content, a fixed-width slice or the virtual :filename column is a pseudo field, so its
   # description says where its value really comes from.
   def input_fields
-    @table.columns.reject { |column| column['do_not_capture'] }.map do |column|
+    @tables.flat_map(&:columns).reject { |column| column['do_not_capture'] }.map do |column|
       { 'name' => source_field(column), 'description' => pseudo_field_description(column) }.compact
     end.uniq
   end

@@ -2,7 +2,7 @@
 # Dagster shell/pipes op) -- see Import for the import itself and the files it writes, and bin/import
 # for the plain-CLI wrapper around this task. Named "import" rather than "transform" since a mapping
 # can also just extract/reshape data, not always transform it. On success a JSON manifest of the
-# files written is printed to stdout -- the only thing this task prints there.
+# inputs read and files written is printed to stdout -- the only thing this task prints there.
 namespace :import do
   desc 'Run SOURCE through MAPPING and write FORMAT (csv/jsonl/parquet) files to OUTPUT_DIR (optional: DELIMITER)'
   task run: :environment do
@@ -18,6 +18,7 @@ namespace :import do
   rescue StandardError => e
     # The full message stays in this process's own log: it can quote source values (eg ndr_import's
     # format errors quote the raw cell), so stderr, Dagster and OpenLineage only get it redacted.
+    # In production that log is stdout too (config/environments/production.rb), but only on failure.
     Rails.logger.error(e.full_message(highlight: false))
     abort(DagsterPipes.redacted_message(e))
   end

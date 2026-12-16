@@ -101,6 +101,20 @@ class OpenLineageTest < ActiveSupport::TestCase
     assert_equal 'surname', raw.dig('family_name', 'inputFields', 0, 'field')
   end
 
+  test 'a mapping file of several tables gives the lineage of every table, into the files they share' do
+    mapping = [
+      { 'klass' => 'Patient', 'header_lines' => 1, 'filename_pattern' => /\Aa/,
+        'columns' => [{ 'column' => 'NHS', 'mappings' => [{ 'field' => 'nhsnumber' }] }] },
+      { 'klass' => 'Patient', 'header_lines' => 1, 'filename_pattern' => /\Ab/,
+        'columns' => [{ 'column' => 'ID', 'mappings' => [{ 'field' => 'nhsnumber' }] }] }
+    ]
+    event = event_for_mapping(mapping)
+
+    assert_equal %w[NHS ID], event['inputs'].first.dig('facets', 'schema', 'fields').pluck('name')
+    mapped = event['outputs'].first.dig('facets', 'columnLineage', 'fields')
+    assert_equal %w[NHS ID], mapped.dig('nhsnumber', 'inputFields').pluck('field')
+  end
+
   test 'events and every facet validate against the published OpenLineage schemas' do
     events = %w[01_simple.csv.yml 03_non_tabular.txt.yml].flat_map do |example|
       lineage = OpenLineage.new(import_for(example))

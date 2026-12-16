@@ -55,10 +55,17 @@ docker run --rm -v /path/to/data:/data -e SECRET_KEY_BASE_DUMMY=1 \
   app bin/import /data/mapping.yml /data/source.csv /data/out csv
 ```
 
-`bin/import MAPPING SOURCE OUTPUT_DIR FORMAT [DELIMITER]` reads `SOURCE` (unpacking it first if it's a
+`bin/import MAPPING SOURCE OUTPUT_DIR FORMAT [DELIMITER]` reads `SOURCE` (every file in it if it's a
 `.zip`/`.7z` archive), runs it through `MAPPING`, and streams the result into `OUTPUT_DIR` (created
 if missing) as `FORMAT`: `csv`, `jsonl` or `parquet`. Any other `FORMAT` is an error. Parquet
-columns are all nullable strings, the same as the CSV.
+columns are all nullable strings, the same as the CSV. `SOURCE` is read once, whatever the format.
+
+`MAPPING` is a list of tables, as in ndr_import's own mapping files. A file with one table (as the
+prototyper exports) is a list of one. Each file, and each table or sheet in a file, is read with the
+first table whose `filename_pattern` and `tablename_pattern` match it. A table with no patterns
+matches every file and every sheet of a workbook. `bin/import` skips a file or sheet that no table
+matches, and lists it on stderr and in the manifest. `DELIMITER` is used only for a table with no
+`delimiter` of its own.
 `SOURCE`'s format is auto-detected from its extension via `NdrImport::File::Registry`
 -- CSV, delimited, fixed-width/non-tabular text, Excel, Word, PDF and more, whatever ndr_import
 itself supports -- rather than assuming plain CSV/text.
@@ -76,8 +83,13 @@ and `Rtds::TreatmentKlass` gives `ABC_June.pathology_klass.mapped.csv`,
 `ABC_June.pathology_klass.raw.csv`, `ABC_June.rtds_treatment_klass.mapped.csv` and
 `ABC_June.rtds_treatment_klass.raw.csv`. Raw columns are keyed by `rawtext_name` or the downcased
 source column name, as in ndr_parquet. Every `#n` instance of a klass (`PathologyKlass#1`,
-`PathologyKlass#2`) goes in that klass's files. A klass with no records gets no files, and an
-existing file with the same name is overwritten.
+`PathologyKlass#2`), and every file and table that maps to a klass, goes in that klass's files. A
+klass with no records gets no files, and an existing file with the same name is overwritten.
+
+A klass's columns come from the mapping, not the data: every field mapped to that klass, in mapping
+order. A field that is blank in every row still gets an empty column. A record field that isn't in
+the mapping (for example, the raw value of a column given as a regular expression with no
+`rawtext_name`) stops the import.
 
 When it finishes, `bin/import` prints a JSON manifest of the files it wrote to stdout (warnings go
 to stderr, so stdout is safe to parse):
@@ -87,6 +99,10 @@ to stderr, so stdout is safe to parse):
   "source": "/data/source.csv",
   "mapping": "/data/mapping.yml",
   "format": "csv",
+  "inputs": [
+    { "file": "source.csv", "table": null, "mapping": 0, "row_count": 120 }
+  ],
+  "skipped": [],
   "files": [
     { "path": "/data/out/source.patient.mapped.csv", "klass": "Patient", "kind": "mapped",
       "total_rows": 120, "columns": ["nhsnumber", "sex"] },
@@ -97,6 +113,10 @@ to stderr, so stdout is safe to parse):
   "versions": { "ndr_import": "11.7.0", "ruby": "4.0.9" }
 }
 ```
+
+`inputs` lists each file and table read (`table` is the sheet name, or `null` for a file with one
+table), the index of its table in `MAPPING`, and its record count. `skipped` lists each file and
+table that no table in `MAPPING` matches.
 
 On failure it exits non-zero with the message on stderr and prints no manifest. A file written
 before the failure may be left behind, so only trust files listed in a manifest. Under Dagster
