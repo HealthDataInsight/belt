@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rails 8.1.4.1, rack 3.2.8, nokogiri 1.19.7, loofah 2.25.3, rails-html-sanitizer 1.7.2, addressable 2.9.2, sqlite3 2.10.2 and msgpack 1.8.7.
 - ndr_support 5.12.0, in which SafePath no longer accepts sibling folders of its root.
 - websocket-driver 0.9.2, puma 8.1.3 and net-ssh 8.2.0 (with net-scp 4.2.2 and net-sftp 4.2.0); minimatch 11 under eslint and typescript-eslint; brakeman 8.1.1 (to ensure latest version).
+- alex runs on unified-engine 12 (via an npm override, as alex 11.0.1 is the latest release), replacing vulnerable glob 8/10 and minimatch 9 with glob 14 and minimatch 11.
 - Docker image upgrades Debian packages at build time.
 - Docker image's Ruby base is pinned by digest, so every build of a commit uses the same base.
 - SBOM and CVE scans run a digest-pinned Trivy (bumped by Dependabot) instead of `aquasec/trivy:latest`, which runs with the Docker socket mounted.
