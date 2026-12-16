@@ -52,11 +52,13 @@ class OpenLineage
     # Resolved as the official Python client resolves them (urljoin), so the same env behaves the same:
     # a path on OPENLINEAGE_URL is kept only with a trailing slash, or set OPENLINEAGE_ENDPOINT.
     uri = URI.join(ENV.fetch('OPENLINEAGE_URL'), ENV.fetch('OPENLINEAGE_ENDPOINT', 'api/v1/lineage'))
-    request = Net::HTTP::Post.new(uri, 'Content-Type' => 'application/json')
+    # Posting to OPENLINEAGE_URL is this class's whole job, so DevSkim's outbound-HTTP notice
+    # (DS137038) is ignored on the two lines that make the request.
+    request = Net::HTTP::Post.new(uri, 'Content-Type' => 'application/json') # DevSkim: ignore DS137038
     request['Authorization'] = "Bearer #{ENV['OPENLINEAGE_API_KEY']}" if ENV['OPENLINEAGE_API_KEY'].present?
     request.body = event(event_type, error).to_json
-    response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https',
-                                                   open_timeout: 5, read_timeout: 10) { |http| http.request(request) }
+    options = { use_ssl: uri.scheme == 'https', open_timeout: 5, read_timeout: 10 }
+    response = Net::HTTP.start(uri.host, uri.port, **options) { _1.request(request) } # DevSkim: ignore DS137038
     warn("OpenLineage: #{event_type} event rejected (HTTP #{response.code})") unless response.is_a?(Net::HTTPSuccess)
   rescue StandardError => e
     warn("OpenLineage: couldn't send #{event_type} event: #{e.message}")
