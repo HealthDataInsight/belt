@@ -62,6 +62,23 @@ class OpenLineageTest < ActiveSupport::TestCase
     end
   end
 
+  test 'no value read from the source reaches an event, even where ndr_import rewrites the mapping with it' do
+    Dir.mktmpdir do |dir|
+      # header_lines set on a source with no header: the regexp column "matches" a record's value.
+      source = File.join(dir, 'source.csv').tap { |path| File.write(path, "SECRET_VALUE\nOTHER_VALUE\n") }
+      mapping = File.join(dir, 'mapping.yml').tap do |path|
+        File.write(path, YAML.dump('klass' => 'Patient', 'header_lines' => 1,
+                                   'columns' => [{ 'column' => /secret/i, 'rawtext_name' => 'raw',
+                                                   'mappings' => [{ 'field' => 'sex' }] }]))
+      end
+      import = Import.new(mapping, source, dir, 'csv')
+      lineage = OpenLineage.new(import)
+      import.run
+
+      assert_not_includes lineage.event('COMPLETE', RuntimeError.new('SECRET_VALUE')).to_json, 'VALUE'
+    end
+  end
+
   test 'posts to OPENLINEAGE_URL joined with OPENLINEAGE_ENDPOINT, as the official Python client does' do
     paths = %w[api/v1/lineage marquez/api/v1/lineage].flat_map do |endpoint|
       capture_posts(1) do |url|

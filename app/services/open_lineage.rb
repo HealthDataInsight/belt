@@ -45,6 +45,10 @@ class OpenLineage
     @tables = import.tables
     @source = File.expand_path(import.source_path)
     @run_id = SecureRandom.uuid_v7
+    # Worked out now, from the mapping alone: reading the source rewrites a regexp column as the cell
+    # it matched (a header, or a record's value if header_lines is wrong), which no event may carry.
+    @input_fields = input_fields
+    @output_fields = output_fields
   end
 
   # A lineage backend being down mustn't fail the import itself, so this only warns.
@@ -69,7 +73,7 @@ class OpenLineage
       'eventType' => event_type, 'eventTime' => Time.now.utc.iso8601(3),
       'run' => { 'runId' => @run_id, 'facets' => run_facets(error) },
       'job' => { 'namespace' => ENV.fetch('OPENLINEAGE_NAMESPACE', 'belt'), 'name' => @import.job_name },
-      'inputs' => [dataset(@source, schema(input_fields))],
+      'inputs' => [dataset(@source, schema(@input_fields))],
       'outputs' => outputs,
       'producer' => PRODUCER, 'schemaURL' => RUN_EVENT_SCHEMA
     }
@@ -79,7 +83,7 @@ class OpenLineage
   # fields' column lineage. Once the import has run, only the files it actually wrote.
   def outputs
     written = @import.files&.pluck('path')
-    output_fields.sort_by(&:first).filter_map do |(klass, kind), fields|
+    @output_fields.sort_by(&:first).filter_map do |(klass, kind), fields|
       path = @import.path_for(klass, kind)
       next if written&.exclude?(path)
 
