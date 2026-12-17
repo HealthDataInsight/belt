@@ -10,16 +10,13 @@ namespace :import do
     source_path = ENV.fetch('SOURCE') { abort('SOURCE=path/to/source_file is required') }
     output_dir = ENV.fetch('OUTPUT_DIR') { abort('OUTPUT_DIR=path/to/output_dir is required') }
     format = ENV.fetch('FORMAT') { abort('FORMAT=csv|jsonl|parquet is required') }
+    abort("Unknown FORMAT #{format.inspect}, expected csv, jsonl or parquet") unless Import::FORMATS.include?(format)
 
     import = Import.new(mapping_path, source_path, output_dir, format, ENV['DELIMITER'].presence)
     # Each reporter is a no-op unless its env is set, wraps the run, and reports what it returns.
     OpenLineage.run(import) { DagsterPipes.run { import.run } }
     puts JSON.pretty_generate(import.manifest)
   rescue StandardError => e
-    # The full message stays in this process's own log: it can quote source values (eg ndr_import's
-    # format errors quote the raw cell), so stderr, Dagster and OpenLineage only get it redacted.
-    # In production that log is stdout too (config/environments/production.rb), but only on failure.
-    Rails.logger.error(e.full_message(highlight: false))
     abort(DagsterPipes.redacted_message(e))
   end
 end
