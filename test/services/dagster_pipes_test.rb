@@ -6,18 +6,15 @@ class DagsterPipesTest < ActiveSupport::TestCase
     ENV.delete('DAGSTER_PIPES_MESSAGES')
   end
 
-  test '.run yields nil and skips the protocol when not launched under Dagster Pipes' do
-    yielded = :not_called
-    DagsterPipes.run { |pipes| yielded = pipes }
-
-    assert_nil yielded
+  test '.run just runs the block when not launched under Dagster Pipes' do
+    assert_equal({ 'row_count' => 2 }, DagsterPipes.run { { 'row_count' => 2 } })
   end
 
   test 'reports opened, a materialization and closed to a file channel' do
     Tempfile.create('messages') do |messages_file|
       set_pipes_env(asset_keys: ['landing/sim_sact_regimen'], messages: { 'path' => messages_file.path })
 
-      DagsterPipes.run { |pipes| pipes.report_asset_materialization('row_count' => 2) }
+      DagsterPipes.run { { 'row_count' => 2 } }
 
       methods = read_messages(messages_file.path).map { |message| message['method'] }
       assert_equal %w[opened report_asset_materialization closed], methods

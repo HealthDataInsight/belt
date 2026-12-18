@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `bin/import` command-line import for orchestration tools. It reads every table in a mapping file and every sheet and archived file in the source in one pass, and writes CSV, JSONL or Parquet files named as ndr_parquet does, with columns from the mapping, a JSON manifest and Dagster Pipes reporting.
 - Docker image, whose default command serves the prototyper (no database needed), SBOM and weekly vulnerability scan.
 - Multi-klass mappings (column-level `klass`, including `#n` instances), with a record type field in the form.
+- OpenLineage events from `bin/import` (set `OPENLINEAGE_URL`), with column-level lineage recording whether each field is transformed, and one `content` pseudo field for non-tabular sources.
 - CI boots the Docker image with its default command and waits for its `/up` health check to pass.
 
 ### Fixed

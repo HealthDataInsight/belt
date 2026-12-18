@@ -12,22 +12,22 @@ require 'zlib'
 class DagsterPipes
   PROTOCOL_VERSION = '0.1'.freeze
 
-  # Yields a DagsterPipes for the block's duration (or nil, if not launched under Dagster Pipes),
-  # returning the block's value, and reporting the block's exception back to the orchestrator, if
-  # any, before re-raising it.
+  # Runs the block, reporting the metadata it returns (eg row_count) as the asset's materialization,
+  # or its exception, if any, before re-raising it. Just runs it if not launched under Dagster Pipes.
   def self.run
-    return yield(nil) unless ENV['DAGSTER_PIPES_CONTEXT']
+    return yield unless ENV['DAGSTER_PIPES_CONTEXT']
 
     pipes = new
     pipes.write('opened', 'extras' => {})
     begin
-      result = yield(pipes)
+      metadata = yield
     rescue StandardError => e
       pipes.write('closed', 'exception' => pipes.send(:exception_payload, e))
       raise
     end
+    pipes.report_asset_materialization(metadata)
     pipes.write('closed', {})
-    result
+    metadata
   end
 
   # ndr_import puts source cell values in some messages (eg Mapper's "invalid date value \"1970-13-45\""),
