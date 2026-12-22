@@ -191,7 +191,7 @@ class MappingsController < ApplicationController
     params.expect(mapping: MAPPING_PARAMS)
   end
 
-  # Example stem, e.g. "01_basic" for "01_basic.yml" + its source "01_basic.csv".
+  # Example stem, e.g. "01_basic_csv" for "01_basic_csv.yml" + its source "01_basic_csv.csv".
   def example_names
     Dir.glob(EXAMPLES_DIR.join('*.yml')).map { |path| File.basename(path, '.yml') }.sort
   end

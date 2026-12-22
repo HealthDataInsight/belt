@@ -407,7 +407,7 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'the mapping UI distinguishes extraction from transformation' do
-    get root_path, params: { example: '01_basic' }
+    get root_path, params: { example: '01_basic_csv' }
 
     assert_response :success
     assert_select 'title', 'belt'

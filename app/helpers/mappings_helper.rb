@@ -10,7 +10,7 @@ module MappingsHelper
     value.to_s
   end
 
-  # "01_basic" -> "basic", for the examples dropdown.
+  # "01_basic_csv" -> "basic_csv", for the examples dropdown.
   def example_label(name)
     name.sub(/\A\d+_/, '')
   end
