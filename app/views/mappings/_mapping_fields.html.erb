@@ -93,6 +93,6 @@
     <%= render "column_fields", column_index: "__COLUMN__", column: {}, mapping_type: mapping["mapping_type"] %>
   </template>
   <template data-mapping-builder-target="fieldTemplate">
-    <%= render "field_mapping_fields", column_index: "__COLUMN__", field_index: "__FIELD__", field_mapping: {} %>
+    <%= render "field_mapping_fields", column_index: "__COLUMN__", field_index: "__FIELD__", field_mapping: {}, mapping_type: mapping["mapping_type"] %>
   </template>
 </section>

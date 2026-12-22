@@ -143,7 +143,7 @@ class NdrImportMapping
       as_pairs(fetch(column, :mappings)).filter_map do |key, field_mapping|
         next if fetch(field_mapping, :field).blank?
 
-        build_field_mapping(field_mapping, baseline_mappings[key.to_i] || {})
+        build_field_mapping(field_mapping, baseline_mappings[key.to_i] || {}).merge(array_option(field_mapping)).compact
       end
     end
 

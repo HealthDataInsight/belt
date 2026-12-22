@@ -165,22 +165,15 @@ class NdrImportMapping
     }
   end
 
+  # The form fields that show a field mapping's own value as it is.
+  FIELD_MAPPING_FORM_KEYS = %w[field format time match daysafter priority order join zip_order split_char array].freeze
+
   def self.field_mapping_to_form(field_mapping)
-    {
-      'field' => field_mapping['field'],
-      'format' => field_mapping['format'],
-      'time' => field_mapping['time'],
+    FIELD_MAPPING_FORM_KEYS.index_with { field_mapping[_1] }.merge(
       'clean' => field_mapping['clean']&.to_s,
-      'match' => field_mapping['match'],
-      'daysafter' => field_mapping['daysafter'],
-      'priority' => field_mapping['priority'],
-      'order' => field_mapping['order'],
-      'join' => field_mapping['join'],
       'keep_blank_values' => field_mapping['compact'] == false,
-      'zip_order' => field_mapping['zip_order'],
-      'split_char' => field_mapping['split_char'],
       'replace' => replace_to_form(field_mapping['replace'])
-    }
+    )
   end
 
   # The replace rows' match dropdown: value => label.

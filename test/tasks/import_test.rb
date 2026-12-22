@@ -258,6 +258,25 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test 'import:run writes array: true fields as lists, mapped and raw, on one row per record or section' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_cosd.xml.yml'))
+    source = Rails.root.join('examples/05_cosd.xml.txt').read
+
+    with_import_files(mapping, source, 'jsonl', source_filename: 'cosd.xml') do |output_dir, source_name|
+      run_import
+
+      read = ->(name) { read_rows("#{output_dir}/#{source_name}.#{name}.jsonl", 'jsonl') }
+      assert_equal [{ 'id' => 'REC-1', 'planned' => %w[01 02 05] }, { 'id' => 'REC-2', 'planned' => %w[06] }],
+                   read.call('cosd_record.mapped')
+      assert_equal [{ 'id' => 'REC-1', 'plannedcancertreatmenttype' => %w[01 02 05] },
+                    { 'id' => 'REC-2', 'plannedcancertreatmenttype' => %w[06] }], read.call('cosd_record.raw')
+      assert_equal [{ 'start' => '2024-02-01', 'surgeon' => %w[C111] },
+                    { 'start' => '2024-03-01', 'surgeon' => %w[C222 C333 C444] },
+                    { 'start' => '2024-04-01', 'surgeon' => %w[C555 C666] }], read.call('cosd_treatment.mapped')
+      assert_equal read.call('cosd_treatment.mapped'), read.call('cosd_treatment.raw')
+    end
+  end
+
   test 'import:run reads an XML source, one record per xml_record_xpath element' do
     mapping = {
       'klass' => 'Patient', 'xml_record_xpath' => 'record',

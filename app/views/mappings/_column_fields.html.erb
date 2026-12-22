@@ -97,7 +97,7 @@
   <div class="hdi-card mb-2 <%= "hidden" if Array(column["mappings"]).empty? %>" data-fields-card>
     <div class="hdi-card__content" data-fields-list>
       <% Array(column["mappings"]).each_with_index do |field_mapping, field_index| %>
-        <%= render "field_mapping_fields", column_index: column_index, field_index: field_index, field_mapping: field_mapping %>
+        <%= render "field_mapping_fields", column_index: column_index, field_index: field_index, field_mapping: field_mapping, mapping_type: mapping_type %>
       <% end %>
     </div>
   </div>

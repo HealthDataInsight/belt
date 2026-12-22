@@ -46,7 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Multi-klass mappings (column-level `klass`, including `#n` instances), with a record type field in the form.
 - OpenLineage events from `bin/import` (set `OPENLINEAGE_URL`), with column-level lineage recording whether each field is transformed, and one `content` pseudo field for non-tabular sources.
 - CI boots the Docker image with its default command and waits for its `/up` health check to pass.
-- XML mappings can land a repeating element as one list field with `array: true` (alongside `xml_cell: {multiple: true}`); `bin/import` refuses such fields for CSV.
+- XML mappings can land a repeating element as one list with `array: true`, on its record's row or, given a `klass_section`, on each section's row; the raw value is a list too. The `xml_cell` settings that keep repeats on one row are implied. `bin/import` refuses such fields for CSV. The prototyper has a "Collect repeats into a list" option, shows lists item by item, drafts repeated elements as lists, and ships a COSD-shaped example.
 
 ### Fixed
 

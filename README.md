@@ -59,7 +59,8 @@ docker run --rm -v /path/to/data:/data -e SECRET_KEY_BASE_DUMMY=1 \
 `.zip`/`.7z` archive), runs it through `MAPPING`, and streams the result into `OUTPUT_DIR` (created
 if missing) as `FORMAT`: `csv`, `jsonl` or `parquet`. Any other `FORMAT` is an error. Parquet
 columns are all nullable strings, the same as the CSV. `SOURCE` is read once, whatever the format.
-A CSV cell can't hold a list, so `csv` refuses a mapping with an `array: true` field.
+A CSV cell can't hold a list, so `csv` refuses a mapping with an `array: true` field, and `parquet`
+writes a list as a string for now (#143).
 
 `MAPPING` is a list of tables, as in ndr_import's own mapping files. A file with one table (as the
 prototyper exports) is a list of one. Each file, and each table or sheet in a file, is read with the
@@ -72,6 +73,12 @@ matches, and lists it on stderr and in the manifest. `DELIMITER` is used only fo
 itself supports -- rather than assuming plain CSV/text. XML is the exception: ndr_import reads an XML
 file only for a table that says which element is a record, so give the mapping an `xml_record_xpath`
 (`format: xml_table` is then filled in for you), or pick the XML mapping type in the prototyper.
+
+An XML element that repeats within a record lands as one list on that record's row, mapped and raw,
+when its field has `array: true` ("Collect repeats into a list" in the prototyper). Inside a repeated
+section, give the column a `klass_section` and the list lands on each section's row instead.
+`examples/05_cosd.xml` has both. ndr_import's own `xml_cell` settings for repeats (`multiple`,
+`build_new_record`) are filled in to suit, and a column that sets one itself keeps it.
 
 Output files are named the way ndr_parquet names them, two per klass, whatever the format:
 

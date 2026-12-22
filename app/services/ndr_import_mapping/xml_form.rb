@@ -13,6 +13,9 @@ class NdrImportMapping
                                'attribute' => fetch(column, :xml_attribute).presence).compact.presence
     end
 
+    # array: true (config/initializers/ndr_import_xml_arrays.rb), only written when ticked.
+    def array_option(field_mapping) = { 'array' => truthy?(fetch(field_mapping, :array)) || nil }
+
     # Left on a mapping switched to another type, they'd still make ndr_import read it as XML.
     def drop_xml_options!(baseline)
       baseline.except!(*NdrImport::Xml::Table::XML_OPTIONS)

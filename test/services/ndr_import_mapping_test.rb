@@ -320,4 +320,15 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     assert_equal %w[klass columns], tabular.keys
     assert_instance_of NdrImport::Table, NdrImportMapping.build_table(tabular)
   end
+
+  test 'array: true round-trips through the form, and unticking it drops it' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_cosd.xml.yml')).first
+
+    form = NdrImportMapping.to_form_hash(mapping)
+    assert_equal([nil, true, nil, true], form['columns'].map { _1['mappings'].first['array'] })
+    assert_equal mapping, NdrImportMapping.build(form, baseline: mapping)
+
+    form['columns'][1]['mappings'].first['array'] = '0'
+    assert_nil NdrImportMapping.build(form, baseline: mapping)['columns'][1]['mappings'].first['array']
+  end
 end

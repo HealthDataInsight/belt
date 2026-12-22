@@ -2,7 +2,9 @@
 module MappingsHelper
   # ndr_import maps dates/times to Date/DateTime/Time objects; render them
   # as plain dates rather than full ISO timestamps.
+  # An array: true field's list shows as its items (styled in show.html.erb).
   def format_cell(value)
+    return safe_join(value.map { content_tag(:span, format_cell(_1), class: 'cell-list-item') }) if value.is_a?(Array)
     return value.strftime('%Y-%m-%d') if value.respond_to?(:strftime)
 
     value.to_s

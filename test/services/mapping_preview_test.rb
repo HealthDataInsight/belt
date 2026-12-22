@@ -343,4 +343,19 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal([['id', ['P'], '1'], ['v', ['T#1#1'], 'a'], ['v', ['T#1#2'], 'b']],
                  result.highlights.map { |h| [h.column, h.klasses, source.split("\n")[h.line_number][h.start...h.finish]] })
   end
+
+  test 'an array: true field previews as one list per row, each item highlighted on its own' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_cosd.xml.yml')).first
+    source = Rails.root.join('examples/05_cosd.xml.txt').read
+
+    result = MappingPreview.call(source: source, mapping: mapping)
+
+    assert_nil result.error
+    assert_equal([['CosdRecord', %w[01 02 05]], ['CosdTreatment#1', %w[C111]], ['CosdTreatment#2', %w[C222 C333 C444]],
+                  ['CosdRecord', %w[06]], ['CosdTreatment', %w[C555 C666]]],
+                 result.rows.map { |row| [row.klass, row.fields['planned'] || row.fields['surgeon']] })
+    surgeons = result.highlights.select { _1.column == 'surgeon' }
+    assert_equal([[['CosdTreatment#1'], 'C111'], [['CosdTreatment#2'], 'C222'], [['CosdTreatment#2'], 'C333']],
+                 surgeons.first(3).map { |h| [h.klasses, source.split("\n")[h.line_number][h.start...h.finish]] })
+  end
 end
