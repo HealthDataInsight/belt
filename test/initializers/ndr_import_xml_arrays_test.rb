@@ -130,4 +130,14 @@ class NdrImportXmlArraysTest < ActiveSupport::TestCase
                   { 'id' => 'REC-2', 'start' => '2024-04-01', 'planned' => %w[06], 'surgeon' => %w[C555 C666] }],
                  records(columns, klass: 'CosdRecord').map(&:second)
   end
+
+  test 'an element repeated directly in the record, with no xml_cell, is a list with array: true and a record each without' do
+    records = Nokogiri::XML('<x><r><code>a</code><v>1</v><v>2</v></r></x>').root.xpath('r')
+    columns = ->(array) { [{ 'column' => 'code', 'mappings' => [{ 'field' => 'code' }] }, { 'column' => 'v', 'mappings' => [{ 'field' => 'v', 'array' => array }.compact] }] }
+    transform = ->(array) { NdrImport::Xml::Table.new(klass: 'R', columns: columns.call(array)).transform(records).map { _2 } }
+
+    # ndr_import itself fails here (NoMethodError) for want of an xml_cell, with or without array: true.
+    assert_equal [{ 'code' => 'a', 'v' => %w[1 2], rawtext: { 'code' => 'a', 'v' => %w[1 2] } }], transform.call(true)
+    assert_equal({ 'code' => 'a', 'v' => '2' }, transform.call(nil).first.except(:rawtext))
+  end
 end

@@ -277,6 +277,41 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test 'import:run writes array: true fields as list<string> Parquet columns, mapped and raw' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_cosd.xml.yml'))
+    source = Rails.root.join('examples/05_cosd.xml.txt').read
+
+    with_import_files(mapping, source, 'parquet', source_filename: 'cosd.xml') do |output_dir, source_name|
+      manifest = run_import
+
+      path = ->(name) { "#{output_dir}/#{source_name}.#{name}.parquet" }
+      assert_equal [{ 'id' => 'REC-1', 'planned' => %w[01 02 05] }, { 'id' => 'REC-2', 'planned' => %w[06] }],
+                   read_rows(path.call('cosd_record.mapped'), 'parquet')
+      assert_equal [{ 'start' => '2024-02-01', 'surgeon' => %w[C111] },
+                    { 'start' => '2024-03-01', 'surgeon' => %w[C222 C333 C444] },
+                    { 'start' => '2024-04-01', 'surgeon' => %w[C555 C666] }],
+                   read_rows(path.call('cosd_treatment.raw'), 'parquet')
+      types = ->(name) { Parquet.metadata(path.call(name))['schema']['fields'].to_h { [_1['name'], _1['logical_type']['type']] } }
+      assert_equal({ 'id' => 'String', 'planned' => 'List' }, types.call('cosd_record.mapped'))
+      assert_equal({ 'id' => 'String', 'plannedcancertreatmenttype' => 'List' }, types.call('cosd_record.raw'))
+      # An array field keeps its own name, so the schema check (and the manifest) knows it.
+      assert_equal %w[id planned], manifest['files'].find { _1['path'] == path.call('cosd_record.mapped') }['columns']
+    end
+  end
+
+  test 'import:run writes list columns only for array: true fields, in Parquet' do
+    mapping = { 'klass' => 'Patient', 'xml_record_xpath' => 'r',
+                'columns' => [{ 'column' => 'code', 'mappings' => [{ 'field' => 'code' }] },
+                              { 'column' => 'v', 'mappings' => [{ 'field' => 'v', 'array' => true }] }] }
+
+    with_import_files(mapping, '<x><r><code>a</code><v>1</v><v>2</v></r></x>', 'parquet', source_filename: 's.xml') do |output_dir, source_name|
+      run_import
+
+      assert_equal [{ 'code' => 'a', 'v' => %w[1 2] }], read_rows("#{output_dir}/#{source_name}.patient.mapped.parquet", 'parquet')
+      assert_equal [{ 'code' => 'a', 'v' => %w[1 2] }], read_rows("#{output_dir}/#{source_name}.patient.raw.parquet", 'parquet')
+    end
+  end
+
   test 'import:run reads an XML source, one record per xml_record_xpath element' do
     mapping = {
       'klass' => 'Patient', 'xml_record_xpath' => 'record',

@@ -13,8 +13,12 @@ module NdrImportXmlArrays
   # repeat (build_new_record: false); inside a klass_section, by numbering rows by the section alone,
   # so one section holding several repeats is still one row (multiple: true). A setting the mapping
   # gives itself wins.
+  #
+  # Also, ndr_import assumes a repeating column has an xml_cell, and fails (NoMethodError) on an
+  # element repeated directly in the record whose column has none; it's given an empty one.
   module ImpliedXmlCell
-    def initialize(existing_column, *)
+    def initialize(existing_column, *rest)
+      existing_column = existing_column.merge('xml_cell' => {}) unless existing_column['xml_cell']
       super
       return unless Array(existing_column['mappings']).any? { _1['array'] }
 

@@ -91,32 +91,43 @@ class Import
 
   # Each base klass's columns, from the mapping: the union across its #n instances and every table
   # that maps to it, in mapping order. Built before any reading, as reading a header replaces a
-  # regexp column with the name it matched.
+  # regexp column with the name it matched. @lists holds, in the same shape, the columns whose values
+  # are lists: array: true fields, and their columns' raw values (config/initializers/ndr_import_xml_arrays.rb).
   def build_schema
-    Hash.new { |hash, klass| hash[klass] = { 'mapped' => [], 'raw' => [] } }.tap do |schema|
+    new_schema = -> { Hash.new { |hash, klass| hash[klass] = { 'mapped' => [], 'raw' => [] } } }
+    @lists = new_schema.call
+    new_schema.call.tap do |schema|
       tables.each do |table|
         table.send(:masked_mappings).each do |instance, columns|
-          add_to_schema(schema[self.class.base_klass(instance)], table, columns)
+          klass = self.class.base_klass(instance)
+          add_to_schema(schema[klass], @lists[klass], table, columns)
         end
       end
     end
   end
 
-  def add_to_schema(klass_schema, table, columns)
+  def add_to_schema(klass_schema, klass_lists, table, columns)
     columns.each do |column|
       next if column['do_not_capture']
 
       column = table.send(:standard_mapping, column['standard_mapping'], column) if column['standard_mapping']
-      # A CSV cell can't hold a list, so CSV refuses a field that lands repeats as an array.
-      if @format == 'csv' && Array(column['mappings']).any? { _1['array'] }
-        raise ArgumentError, 'FORMAT=csv cannot write array: true fields, use FORMAT=jsonl'
-      end
-
       raw, mapped = column_fields(column)
       klass_schema['raw'] |= raw
       klass_schema['mapped'] |= mapped
+      add_lists(klass_lists, column)
     end
     klass_schema['mapped'] |= ['row_identifier'] if table.row_identifier
+  end
+
+  # A column with array: true fields: those fields are lists, and so is its raw value.
+  def add_lists(klass_lists, column)
+    fields = Array(column['mappings']).select { _1['array'] }.map { _1['field'].to_s }
+    return if fields.empty?
+    # A CSV cell can't hold a list, so CSV refuses a field that lands repeats as an array.
+    raise ArgumentError, 'FORMAT=csv cannot write array: true fields, use FORMAT=jsonl or parquet' if @format == 'csv'
+
+    klass_lists['mapped'] |= fields
+    klass_lists['raw'] |= [(column['rawtext_name'] || column['column']).to_s.downcase]
   end
 
   # A column's [raw fields, mapped fields]. map_columname_to writes a field in both.
@@ -158,41 +169,30 @@ class Import
       unknown = values.keys - columns
       raise "#{klass} #{kind} field(s) #{unknown.join(', ')} not in the mapping" if unknown.any?
 
-      @writers[[klass, kind]] ||= open_writer(path_for(klass, kind), columns)
+      @writers[[klass, kind]] ||= open_writer(klass, kind)
       @writers[[klass, kind]].first.call(columns.map { |column| values[column] })
     end
     @row_counts[klass] += 1
   end
 
   # A writer is [push(row), close], row being the file's columns' values.
-  def open_writer(path, columns)
+  def open_writer(klass, kind)
+    path = path_for(klass, kind)
+    columns = schema[klass][kind]
     case @format
-    when 'csv'
-      csv = CSV.open(path, 'w').tap { |file| file << columns }
-      [->(row) { csv << row }, -> { csv.close }]
-    when 'jsonl'
-      file = File.new(path, 'w') # closed with the other writers
-      [->(row) { file << "#{columns.zip(row).to_h.to_json}\n" }, -> { file.close }]
-    else
-      parquet_writer(path, columns)
+    when 'csv' then csv_writer(path, columns)
+    when 'jsonl' then jsonl_writer(path, columns)
+    else ParquetWriter.open(path, columns, @lists[klass][kind])
     end
   end
 
-  # Parquet.write_rows pulls its rows, so it runs in a thread of its own, fed from the one pass over
-  # the source through a bounded queue. Every column is a nullable string, same as CSV.
-  def parquet_writer(path, columns)
-    queue = SizedQueue.new(1000)
-    thread = Thread.new do
-      rows = Enumerator.new { |yielder| while (row = queue.pop) do yielder << row end }
-      Parquet.write_rows(rows, schema: columns.map { |column| { column => 'string' } }, write_to: path)
-    ensure
-      queue.close # so a failed writer stops the pass instead of blocking it
-    end
-    thread.report_on_exception = false
-    close = lambda do
-      queue.close
-      thread.value
-    end
-    [->(row) { queue << row.map { |value| value&.to_s } }, close]
+  def csv_writer(path, columns)
+    csv = CSV.open(path, 'w').tap { |file| file << columns }
+    [->(row) { csv << row }, -> { csv.close }]
+  end
+
+  def jsonl_writer(path, columns)
+    file = File.new(path, 'w') # closed with the other writers
+    [->(row) { file << "#{columns.zip(row).to_h.to_json}\n" }, -> { file.close }]
   end
 end
