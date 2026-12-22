@@ -56,6 +56,24 @@ module NdrImportCaptureTracking
     end
   end
 
+  # An XML record's values are each column's xpath read off the record element, so the source
+  # *element* behind each value is known to the gem, if not where it sits in the source text
+  # (XmlHighlights works that out). This records, per record, each column -- including the ones
+  # the gem adds for repeated elements -- with the one element or attribute it read, or nil when
+  # it read nothing (the gem takes no match, or more than one, as blank).
+  module XmlNodeTracking
+    def xml_line_from(line)
+      values = super
+      Thread.current[:ndr_import_xml_nodes]&.push(
+        @augmented_columns.zip(@augmented_column_xpaths).map do |column, xpath|
+          nodes = line.xpath(xpath)
+          [column, nodes.one? ? nodes.first : nil]
+        end
+      )
+      values
+    end
+  end
+
   module RecordTracking
     def tabulate(mappings)
       result = super
@@ -69,4 +87,5 @@ Rails.application.config.to_prepare do
   NdrImport::NonTabular::Line.prepend(NdrImportCaptureTracking::RangeTracking)
   NdrImport::NonTabular::ColumnMapping.prepend(NdrImportCaptureTracking::OffsetTracking)
   NdrImport::NonTabular::Record.prepend(NdrImportCaptureTracking::RecordTracking)
+  NdrImport::Xml::Table.prepend(NdrImportCaptureTracking::XmlNodeTracking)
 end

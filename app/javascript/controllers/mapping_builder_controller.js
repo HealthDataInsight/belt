@@ -19,6 +19,7 @@ export default class extends Controller {
     const index = this.columnIndexValue++
     const html = this.columnTemplateTarget.innerHTML.replaceAll('__COLUMN__', index)
     this.columnsListTarget.insertAdjacentHTML('beforeend', html)
+    this.syncTypePanels(this.columnsListTarget.lastElementChild)
     this.positionValue = this.columns().length - 1
     this.render()
   }
@@ -30,7 +31,17 @@ export default class extends Controller {
       .replaceAll('__COLUMN__', columnEl.dataset.columnIndex)
       .replaceAll('__FIELD__', index)
     columnEl.querySelector('[data-fields-list]').insertAdjacentHTML('beforeend', html)
+    this.syncTypePanels(columnEl.querySelector('[data-fields-list]').lastElementChild)
     columnEl.querySelector('[data-fields-card]').classList.remove('hidden')
+  }
+
+  // The templates are rendered for the mapping type the page loaded with, so a row added after
+  // switching type shows the current type's options instead (as mapping-tabs#show does).
+  syncTypePanels (row) {
+    const type = this.element.querySelector('[name="mapping[mapping_type]"]')?.value
+    row.querySelectorAll('[data-tabs-group="mapping_type"]').forEach((panel) => {
+      panel.classList.toggle('hidden', panel.dataset.tab !== type)
+    })
   }
 
   removeColumn (event) {

@@ -38,7 +38,7 @@ docker compose up --build
 Either way, open <http://localhost:3000> (set `PORT` to use a different port). Choose one of the
 bundled examples to see a working source/mapping pair, or drop in your own source file; if the
 mapping is empty, belt drafts a first one from the file's columns. To add an example, put a
-`NAME.txt` source and a matching `NAME.yml` mapping in [`examples/`](examples).
+source with its real extension (e.g. `NAME.csv`) and a matching `NAME.yml` mapping in [`examples/`](examples).
 
 The prototyper has no authentication and is meant to run on your own machine. Don't deploy it
 where others can reach it, especially if you're loading real patient data.
@@ -58,7 +58,9 @@ docker run --rm -v /path/to/data:/data -e SECRET_KEY_BASE_DUMMY=1 \
 `bin/import MAPPING SOURCE OUTPUT_DIR FORMAT [DELIMITER]` reads `SOURCE` (every file in it if it's a
 `.zip`/`.7z` archive), runs it through `MAPPING`, and streams the result into `OUTPUT_DIR` (created
 if missing) as `FORMAT`: `csv`, `jsonl` or `parquet`. Any other `FORMAT` is an error. Parquet
-columns are all nullable strings, the same as the CSV. `SOURCE` is read once, whatever the format.
+columns are nullable strings, the same as the CSV, except that an `array: true` field (and its
+column's raw value) is a nullable `list<string>`. `SOURCE` is read once, whatever the format.
+A CSV cell can't hold a list, so `csv` refuses a mapping with an `array: true` field.
 
 `MAPPING` is a list of tables, as in ndr_import's own mapping files. A file with one table (as the
 prototyper exports) is a list of one. Each file, and each table or sheet in a file, is read with the
@@ -68,7 +70,15 @@ matches, and lists it on stderr and in the manifest. `DELIMITER` is used only fo
 `delimiter` of its own.
 `SOURCE`'s format is auto-detected from its extension via `NdrImport::File::Registry`
 -- CSV, delimited, fixed-width/non-tabular text, Excel, Word, PDF and more, whatever ndr_import
-itself supports -- rather than assuming plain CSV/text.
+itself supports -- rather than assuming plain CSV/text. XML is the exception: ndr_import reads an XML
+file only for a table that says which element is a record, so give the mapping an `xml_record_xpath`
+(`format: xml_table` is then filled in for you), or pick the XML mapping type in the prototyper.
+
+An XML element that repeats within a record lands as one list on that record's row, mapped and raw,
+when its field has `array: true` ("Collect repeats into a list" in the prototyper). Inside a repeated
+section, give the column a `klass_section` and the list lands on each section's row instead.
+`examples/05_xml_arrays.yml` has both. ndr_import's own `xml_cell` settings for repeats (`multiple`,
+`build_new_record`) are filled in to suit, and a column that sets one itself keeps it.
 
 Output files are named the way ndr_parquet names them, two per klass, whatever the format:
 

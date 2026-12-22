@@ -217,6 +217,19 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test 'import:run refuses array: true fields for FORMAT=csv, writing nothing' do
+    mapping = { 'klass' => 'Patient', 'header_lines' => 1,
+                'columns' => [{ 'column' => 'Sex', 'mappings' => [{ 'field' => 'sex', 'array' => true }] }] }
+
+    with_import_files(mapping, "Sex\nF\n") do |output_dir|
+      assert_raises(ArgumentError, match: /FORMAT=csv cannot write array: true fields/) do
+        Import.new(ENV.fetch('MAPPING'), ENV.fetch('SOURCE'), output_dir, 'csv')
+      end
+      capture_io { assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
+      assert_empty Dir.children(output_dir)
+    end
+  end
+
   test 'import:run keeps a bad source value out of stderr and the Dagster Pipes exception' do
     mapping = {
       'klass' => 'Patient', 'header_lines' => 1,
@@ -242,6 +255,85 @@ class ImportTaskTest < ActiveSupport::TestCase
       run_import
 
       assert_equal %w[patient.mapped.csv patient.raw.csv], output_files(ENV.fetch('OUTPUT_DIR'), source_name)
+    end
+  end
+
+  test 'import:run writes array: true fields as lists, mapped and raw, on one row per record or section' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_xml_arrays.yml'))
+    source = Rails.root.join('examples/05_xml_arrays.xml').read
+
+    with_import_files(mapping, source, 'jsonl', source_filename: 'cosd.xml') do |output_dir, source_name|
+      run_import
+
+      read = ->(name) { read_rows("#{output_dir}/#{source_name}.#{name}.jsonl", 'jsonl') }
+      assert_equal [{ 'id' => 'REC-1', 'planned' => %w[01 02 05] }, { 'id' => 'REC-2', 'planned' => %w[06] }],
+                   read.call('cosd_record.mapped')
+      assert_equal [{ 'id' => 'REC-1', 'plannedcancertreatmenttype' => %w[01 02 05] },
+                    { 'id' => 'REC-2', 'plannedcancertreatmenttype' => %w[06] }], read.call('cosd_record.raw')
+      assert_equal [{ 'start' => '2024-02-01', 'surgeon' => %w[C111] },
+                    { 'start' => '2024-03-01', 'surgeon' => %w[C222 C333 C444] },
+                    { 'start' => '2024-04-01', 'surgeon' => %w[C555 C666] }], read.call('cosd_treatment.mapped')
+      assert_equal read.call('cosd_treatment.mapped'), read.call('cosd_treatment.raw')
+    end
+  end
+
+  test 'import:run writes array: true fields as list<string> Parquet columns, mapped and raw' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_xml_arrays.yml'))
+    source = Rails.root.join('examples/05_xml_arrays.xml').read
+
+    with_import_files(mapping, source, 'parquet', source_filename: 'cosd.xml') do |output_dir, source_name|
+      manifest = run_import
+
+      path = ->(name) { "#{output_dir}/#{source_name}.#{name}.parquet" }
+      assert_equal [{ 'id' => 'REC-1', 'planned' => %w[01 02 05] }, { 'id' => 'REC-2', 'planned' => %w[06] }],
+                   read_rows(path.call('cosd_record.mapped'), 'parquet')
+      assert_equal [{ 'start' => '2024-02-01', 'surgeon' => %w[C111] },
+                    { 'start' => '2024-03-01', 'surgeon' => %w[C222 C333 C444] },
+                    { 'start' => '2024-04-01', 'surgeon' => %w[C555 C666] }],
+                   read_rows(path.call('cosd_treatment.raw'), 'parquet')
+      types = ->(name) { Parquet.metadata(path.call(name))['schema']['fields'].to_h { [_1['name'], _1['logical_type']['type']] } }
+      assert_equal({ 'id' => 'String', 'planned' => 'List' }, types.call('cosd_record.mapped'))
+      assert_equal({ 'id' => 'String', 'plannedcancertreatmenttype' => 'List' }, types.call('cosd_record.raw'))
+      # An array field keeps its own name, so the schema check (and the manifest) knows it.
+      assert_equal %w[id planned], manifest['files'].find { _1['path'] == path.call('cosd_record.mapped') }['columns']
+    end
+  end
+
+  test 'import:run writes list columns only for array: true fields, in Parquet' do
+    mapping = { 'klass' => 'Patient', 'xml_record_xpath' => 'r',
+                'columns' => [{ 'column' => 'code', 'mappings' => [{ 'field' => 'code' }] },
+                              { 'column' => 'v', 'mappings' => [{ 'field' => 'v', 'array' => true }] }] }
+
+    with_import_files(mapping, '<x><r><code>a</code><v>1</v><v>2</v></r></x>', 'parquet', source_filename: 's.xml') do |output_dir, source_name|
+      run_import
+
+      assert_equal [{ 'code' => 'a', 'v' => %w[1 2] }], read_rows("#{output_dir}/#{source_name}.patient.mapped.parquet", 'parquet')
+      assert_equal [{ 'code' => 'a', 'v' => %w[1 2] }], read_rows("#{output_dir}/#{source_name}.patient.raw.parquet", 'parquet')
+    end
+  end
+
+  test 'import:run reads an XML source, one record per xml_record_xpath element' do
+    mapping = {
+      'klass' => 'Patient', 'xml_record_xpath' => 'record',
+      'columns' => [
+        { 'column' => 'name', 'mappings' => [{ 'field' => 'name' }] },
+        { 'column' => 'sex', 'xml_cell' => { 'relative_path' => 'demographics', 'attribute' => 'code' },
+          'mappings' => [{ 'field' => 'sex', 'map' => { 'M' => '1', 'F' => '2' } }] }
+      ]
+    }
+    source = '<?xml version="1.0"?><root>' \
+             '<record><name>Ann</name><demographics><sex code="F"/></demographics></record>' \
+             '<record><name>Bob</name><demographics><sex code="M"/></demographics></record></root>'
+
+    with_import_files(mapping, source, source_filename: 'source_data.xml') do |output_dir, source_name|
+      ENV['DELIMITER'] = '|' # ignored: an XML table has no delimiter
+      manifest = run_import
+
+      assert_equal [{ 'name' => 'Ann', 'sex' => '2' }, { 'name' => 'Bob', 'sex' => '1' }],
+                   read_rows("#{output_dir}/#{source_name}.patient.mapped.csv", 'csv')
+      assert_equal [{ 'name' => 'Ann', 'sex' => 'F' }, { 'name' => 'Bob', 'sex' => 'M' }],
+                   read_rows("#{output_dir}/#{source_name}.patient.raw.csv", 'csv')
+      assert_equal 2, manifest['row_count']
     end
   end
 

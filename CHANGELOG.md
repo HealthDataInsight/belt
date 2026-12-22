@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `bin/import` reads XML sources. A mapping with an `xml_record_xpath` builds an `NdrImport::Xml::Table` (with `format: xml_table`, which ndr_import needs before it reads an XML file), so each matching element becomes a record. The prototyper handles XML too: an XML mapping type with a record element and, per column, a path and attribute; a dropped XML file is sampled by record and drafted into an XML mapping, a basic XML example ships, and the Captured pane highlights where each output value came from in the XML.
 - Browser prototyper for building [ndr_import](https://github.com/NHSDigital/ndr_import) mappings against real source data, with a live preview.
 - Form and YAML mapping editors, kept in sync, for tabular, fixed-width and non-tabular mappings. The form writes value lookups as `replace` rules: exact matches (anchored, as NDRS mappings do) or regular expressions.
 - Drag-and-drop source files (including zip and 7z), with sampling of large files and a drafted first mapping.
@@ -46,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Multi-klass mappings (column-level `klass`, including `#n` instances), with a record type field in the form.
 - OpenLineage events from `bin/import` (set `OPENLINEAGE_URL`), with column-level lineage recording whether each field is transformed, and one `content` pseudo field for non-tabular sources.
 - CI boots the Docker image with its default command and waits for its `/up` health check to pass.
+- XML mappings can land a repeating element as one list with `array: true`, on its record's row or, given a `klass_section`, on each section's row; the raw value is a list too. The `xml_cell` settings that keep repeats on one row are implied. `bin/import` refuses such fields for CSV, and writes them as `list<string>` columns in Parquet (#143). The prototyper has a "Collect repeats into a list" option, shows lists item by item, drafts repeated elements as lists, and ships a COSD-shaped example.
 
 ### Fixed
 
