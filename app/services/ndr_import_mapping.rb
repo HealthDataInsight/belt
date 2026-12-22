@@ -66,6 +66,9 @@ class NdrImportMapping
 
   def self.non_tabular?(mapping) = mapping.key?('start_line_pattern')
 
+  # Read as delimited text (fixed-width too, which ignores the delimiter); a DELIMITER fallback applies.
+  def self.delimited?(mapping) = !non_tabular?(mapping) && !xml?(mapping)
+
   # A loaded mapping can be a plain Hash, an Array wrapping one (ndr_import mapping files can
   # define more than one table per file; this app only ever uses the first), or a real
   # NdrImport::Table instance (when the YAML used a `!ruby/object:...` tag) -- reduce all three

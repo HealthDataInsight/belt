@@ -48,9 +48,7 @@ class Import
     # DELIMITER is the fallback for a tabular table with no delimiter of its own.
     mappings = Array.wrap(YAML.unsafe_load_file(mapping_path)).map { NdrImportMapping.normalize(_1) }
     @tables = mappings.map do |mapping|
-      unless NdrImportMapping.non_tabular?(mapping) || NdrImportMapping.xml?(mapping)
-        mapping = { 'delimiter' => delimiter }.compact.merge(mapping)
-      end
+      mapping = { 'delimiter' => delimiter }.compact.merge(mapping) if NdrImportMapping.delimited?(mapping)
       NdrImportMapping.build_table(mapping, mapping)
     end
     @format = format
