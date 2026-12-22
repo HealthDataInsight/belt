@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `bin/import` reads XML sources. A mapping with an `xml_record_xpath` builds an `NdrImport::Xml::Table` (with `format: xml_table`, which ndr_import needs before it reads an XML file), so each matching element becomes a record. The prototyper handles XML too: an XML mapping type with a record element and, per column, a path and attribute; a dropped XML file is sampled by record and drafted into an XML mapping, an XML example (`04_xml`) ships, and the Captured pane highlights where each output value came from in the XML.
+- `bin/import` reads XML sources. A mapping with an `xml_record_xpath` builds an `NdrImport::Xml::Table` (with `format: xml_table`, which ndr_import needs before it reads an XML file), so each matching element becomes a record. The prototyper handles XML too: an XML mapping type with a record element and, per column, a path and attribute; a dropped XML file is sampled by record and drafted into an XML mapping, a basic XML example ships, and the Captured pane highlights where each output value came from in the XML.
 - Browser prototyper for building [ndr_import](https://github.com/NHSDigital/ndr_import) mappings against real source data, with a live preview.
 - Form and YAML mapping editors, kept in sync, for tabular, fixed-width and non-tabular mappings. The form writes value lookups as `replace` rules: exact matches (anchored, as NDRS mappings do) or regular expressions.
 - Drag-and-drop source files (including zip and 7z), with sampling of large files and a drafted first mapping.
