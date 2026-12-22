@@ -33,7 +33,7 @@ class Import
   # Each record's values for each kind of file.
   KINDS = { 'mapped' => ->(fields) { fields.except(:rawtext) }, 'raw' => ->(fields) { fields[:rawtext] } }.freeze
 
-  attr_reader :tables, :schema, :source_path, :job_name, :files
+  attr_reader :tables, :schema, :source_path, :mapping_path, :job_name, :files
 
   def self.base_klass(klass)
     klass.split('#').first
@@ -57,6 +57,8 @@ class Import
     @source_path = source_path
     @output_dir = output_dir
     @format = format
+    # From the mapping alone, before reading rewrites a regexp column with the cell it matched.
+    @lineage = SqlglotLineage.queries(self)
   end
 
   def path_for(klass, kind)
@@ -83,11 +85,23 @@ class Import
   # What #run read and wrote, for import:run to print as JSON.
   def manifest
     { 'source' => source_path, 'mapping' => @mapping_path, 'format' => @format, 'inputs' => @inputs,
-      'skipped' => @skipped, 'files' => files, 'row_count' => @row_counts.values.sum,
+      'skipped' => @skipped, 'files' => files, 'lineage' => @lineage_path, 'row_count' => @row_counts.values.sum,
       'versions' => { 'ndr_import' => NdrImport::VERSION, 'ruby' => RUBY_VERSION } }
   end
 
+  # Writes OUTPUT_DIR/<source>.lineage.json: each mapped file written, as its SqlglotLineage
+  # {table name => SQL}, which is sqlglot lineage()'s `sources` as it stands. Returns its path.
+  def write_lineage
+    @lineage_path = File.join(@output_dir, "#{File.basename(source_path, '.*')}.lineage.json")
+    File.write(@lineage_path, "#{JSON.pretty_generate(lineage)}\n")
+    @lineage_path
+  end
+
   private
+
+  def lineage
+    files.select { _1['kind'] == 'mapped' }.to_h { |file| @lineage[file['klass']] }
+  end
 
   # Each base klass's columns, from the mapping: the union across its #n instances and every table
   # that maps to it, in mapping order. Built before any reading, as reading a header replaces a

@@ -193,7 +193,14 @@ class OpenLineage
   end
 
   def capture_description(cell)
-    "capture lines #{cell['lines'].inspect} with #{cell['capture'].inspect}" +
+    range = cell['lines']
+    # A RegexpRange's #inspect includes its object id, different every run, so it's written like a Range.
+    lines = if range.is_a?(RegexpRange)
+              "#{range.begin.inspect}#{range.excl ? '...' : '..'}#{range.end.inspect}"
+            else
+              range.inspect
+            end
+    "capture lines #{lines} with #{cell['capture'].inspect}" +
       (cell['join'] ? " joined with #{cell['join'].inspect}" : '')
   end
 

@@ -29,6 +29,13 @@ class OpenLineageTest < ActiveSupport::TestCase
     assert_equal 'IDENTITY', lineage.dig('servicereportidentifier', 'inputFields', 0, 'transformations', 0, 'subtype')
   end
 
+  test 'a RegexpRange of lines is written like a Range, not with its run-to-run object id' do
+    raw = event_for('03_non_tabular.txt.yml')['outputs'].last.dig('facets', 'columnLineage', 'fields')
+
+    assert_match %r{\Acapture lines /\\A\\bHRE\[A-Z\]\\b\\z/\.\.\./\\A\\bHSN\[A-Z\]\\b/ with },
+                 raw.dig('fulltextreport', 'inputFields', 0, 'transformations', 0, 'description')
+  end
+
   test '.run posts START then COMPLETE, or FAIL when the block raises' do
     events = capture_posts(4) do |url|
       ENV['OPENLINEAGE_URL'] = url

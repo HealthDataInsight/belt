@@ -109,6 +109,7 @@ to stderr, so stdout is safe to parse):
     { "path": "/data/out/source.patient.raw.csv", "klass": "Patient", "kind": "raw",
       "total_rows": 120, "columns": ["nhs number", "sex"] }
   ],
+  "lineage": null,
   "row_count": 120,
   "versions": { "ndr_import": "11.7.0", "ruby": "4.0.9" }
 }
@@ -116,7 +117,8 @@ to stderr, so stdout is safe to parse):
 
 `inputs` lists each file and table read (`table` is the sheet name, or `null` for a file with one
 table), the index of its table in `MAPPING`, and its record count. `skipped` lists each file and
-table that no table in `MAPPING` matches.
+table that no table in `MAPPING` matches. `lineage` is the path of the sqlglot lineage file, or
+`null` unless `BELT_LINEAGE` includes `sqlglot` (see [Lineage](#lineage)).
 
 On failure it exits non-zero with the message on stderr and prints no manifest. A file written
 before the failure may be left behind, so only trust files listed in a manifest. Under Dagster
@@ -126,11 +128,20 @@ Pipes, the materialization metadata carries the same `files` list, `row_count` (
 The image runs in `RAILS_ENV=production` by default, which requires a secret key even for this
 command -- pass either `SECRET_KEY_BASE_DUMMY=1` (as above) or a real `RAILS_MASTER_KEY`.
 
+## Lineage
+
+`bin/import` can report column-level lineage, worked out from the mapping alone: for each output field,
+which source column(s) feed it. Nothing is reported unless `BELT_LINEAGE` lists it: `sqlglot`,
+`openlineage`, or both (`BELT_LINEAGE=sqlglot,openlineage`). From Airflow, set it in the operator's `env`.
+An unknown value fails the import before anything is written.
+
 ### OpenLineage
 
-Set `OPENLINEAGE_URL` (e.g. `http://marquez:5000`) and `bin/import` also posts
-[OpenLineage](https://openlineage.io) `START`/`COMPLETE`/`FAIL` events to its `/api/v1/lineage`
-endpoint, with column-level lineage worked out from the mapping. For each output field, the events
+With `openlineage` in `BELT_LINEAGE`, `bin/import` posts [OpenLineage](https://openlineage.io)
+`START`/`COMPLETE`/`FAIL` events to the `/api/v1/lineage` endpoint of `OPENLINEAGE_URL` (e.g.
+`http://marquez:5000`), which must then be set. `OPENLINEAGE_URL` alone sends nothing, so one inherited
+from the caller's environment (an Airflow worker's own OpenLineage setup, say) doesn't turn it on. The
+events carry column-level lineage worked out from the mapping. For each output field, they
 record which source column(s) feed it, and whether it passes through unchanged (`IDENTITY`) or is
 changed by the mapping (`TRANSFORMATION`, e.g. `clean: :nhsnumber`). Non-tabular sources have no real
 columns, so every field comes from one `content` pseudo field, and its transformation description
@@ -145,10 +156,97 @@ backend can't be reached, the import only warns; it doesn't fail.
 
 To try it locally, clone [Marquez](https://github.com/ilum-cloud/marquez) and run
 `./docker/up.sh --api-port 9000 --api-admin-port 9001 --web-port 3001 --detach` (ports moved off
-macOS's reserved 5000, and off belt's 3000), then import with `OPENLINEAGE_URL=http://localhost:9000`
+macOS's reserved 5000, and off belt's 3000), then import with `BELT_LINEAGE=openlineage OPENLINEAGE_URL=http://localhost:9000`
 and browse the lineage at `http://localhost:3001`. Marquez's UI shows one namespace at a time, so
 switch it to `file` to list the datasets. It also only reads the deprecated field-level
 `transformationType`, which belt doesn't send, so it won't show `IDENTITY`/`TRANSFORMATION`.
+
+
+### sqlglot
+
+With `sqlglot` in `BELT_LINEAGE`, `bin/import` writes `OUTPUT_DIR/<source>.lineage.json` next to the
+files it wrote, for [sqlglot](https://sqlglot.com/sqlglot/lineage.html) to trace. The manifest's
+`lineage` gives its path (it's `null` otherwise). The file maps a table name to SQL for each mapped file
+written:
+
+```json
+{
+  "belt.trust_a.patient": "SELECT BELT_TRANSFORM(\"NHS No\", 'clean: :nhsnumber') AS \"nhsnumber\", \"Surname\" AS \"surname\" FROM belt_source.pathology.trust_a"
+}
+```
+
+Each entry defines one klass's mapped file as a `SELECT` that reads the mapping's source columns the
+way the mapping reads them. Both ends are logical table names, never file paths, so the lineage is the
+same whatever the output format, wherever the files end up, and whichever engine reads them:
+
+- `belt.<mapping>.<klass>` is the mapped file, e.g. `belt.trust_a.patient`.
+- `belt_source.<data type>.<mapping>` is what the mapping reads, e.g. `belt_source.pathology.trust_a`.
+
+`<mapping>` is the mapping's file name, and `<data type>` its `canonical_name` (or, without one, its file
+name). Tables are per mapping: every run of one mapping gives the same SQL, whatever source file it read,
+and submitters with different mappings get different tables. Name parts are lowercased to `[a-z0-9_]`,
+and only one that starts with a digit needs quotes.
+
+Point each name at its files in your engine, then query by name. In DuckDB:
+
+```sql
+ATTACH ':memory:' AS belt;
+CREATE SCHEMA belt.trust_a;
+CREATE VIEW belt.trust_a.patient AS FROM read_parquet('/data/out/trust_a/*.patient.mapped.parquet');
+```
+
+Other engines work the same way. Spark, for example, would need a catalog called `belt` with a
+`trust_a.patient` table over the files. For a single run, the lineage file is sqlglot's `sources` as it
+stands:
+
+```python
+import json, sqlglot
+from sqlglot.lineage import lineage
+
+lineage_file = json.load(open("/data/out/trust_a/rxa_nov.lineage.json"))
+sources = {table: sqlglot.parse_one(sql) for table, sql in lineage_file.items()}
+node = lineage("nhs", "SELECT nhsnumber AS nhs FROM belt.trust_a.patient",
+               schema=None, sources=sources, dialect="duckdb")
+[n.name for n in node.walk() if not n.downstream]  # ['trust_a."nhs no"']
+```
+
+For many runs, merge every lineage file into one, e.g. as an Airflow task after the imports. Two files
+only share a table if they ran the same mapping, so they have the same SQL. Different SQL for one table
+means its mapping changed between runs, so fail rather than pick one:
+
+```python
+import glob
+
+merged = {}
+for path in glob.glob("/data/out/**/*.lineage.json", recursive=True):
+    for table, sql in json.load(open(path)).items():
+        if merged.setdefault(table, sql) != sql:
+            raise ValueError(f"{table} has two definitions: did its mapping change?")
+json.dump(merged, open("/data/out/lineage.json", "w"), indent=2)
+```
+
+Combining submitters into one table is then your own SQL's job (silver, in a medallion layout), and
+sqlglot traces that SQL too. Add its definitions to the same `sources`:
+
+```python
+sources = {table: sqlglot.parse_one(sql) for table, sql in json.load(open("/data/out/lineage.json")).items()}
+sources["silver.pathology.patient"] = sqlglot.parse_one(
+    "SELECT nhsnumber, surname, NULL AS date_of_birth FROM belt.trust_a.patient "
+    "UNION ALL SELECT nhsnumber, NULL, date_of_birth FROM belt.trust_b.patient", dialect="duckdb")
+node = lineage("nhsnumber", "SELECT nhsnumber FROM silver.pathology.patient",
+               schema=None, sources=sources, dialect="duckdb")
+[n.name for n in node.walk() if not n.downstream]  # ['trust_a."nhs no"', 'trust_b."nhs"']
+```
+
+This is column lineage only: it says which source columns feed a field, not which file a row came from.
+Keeping track of that is up to whatever merges the files.
+
+Mapping options aren't SQL, so a field the mapping changes is an opaque
+`BELT_TRANSFORM(column, 'options')` call, a field fed by several columns is `BELT_MERGE(...)`, and
+`row_identifier` is `BELT_GENERATED()`: sqlglot only needs to know which columns each one reads.
+Parse the queries with `sqlglot.parse_one(sql)` (sqlglot's default dialect), not your query's
+dialect, which may read `"` or `\` differently. A non-tabular source has one `content` column that
+every field is captured from. Raw files get no lineage.
 
 ## Software Bill of Materials (SBOM)
 
