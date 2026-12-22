@@ -36,7 +36,7 @@ class MappingsController < ApplicationController
     # Take the name from the directory listing, not params, so only shipped examples are read
     @example = @examples.find { |name| name == params[:example] }
     if @example
-      @source = File.read(EXAMPLES_DIR.join("#{@example}.txt"))
+      @source = File.read(Dir[EXAMPLES_DIR.join("#{@example}.*")].find { |path| !path.end_with?('.yml') })
       # Show the file's own bytes verbatim -- e.g. non-tabular examples are shipped as a real,
       # `!ruby/object:`-tagged NdrImport::NonTabular::Table, which is exactly what you'd want to
       # copy back out for real use. This "pristine view" only survives untouched: switching to
@@ -191,9 +191,9 @@ class MappingsController < ApplicationController
     params.expect(mapping: MAPPING_PARAMS)
   end
 
-  # Example basename, e.g. "01_simple.csv" for "01_simple.csv.txt" + "01_simple.csv.yml".
+  # Example stem, e.g. "01_simple" for "01_simple.yml" + its source "01_simple.csv".
   def example_names
-    Dir.glob(EXAMPLES_DIR.join('*.txt')).map { |path| File.basename(path, '.txt') }.sort
+    Dir.glob(EXAMPLES_DIR.join('*.yml')).map { |path| File.basename(path, '.yml') }.sort
   end
 
   # Example YAMLs are trusted fixtures shipped with the app, not user input, so it's fine to

@@ -346,9 +346,9 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'a yaml-tab Xml::Table mapping previews, and shows as an XML mapping in the form' do
-    yaml = Rails.root.join('examples/04_patients.xml.yml').read
+    yaml = Rails.root.join('examples/04_patients.yml').read
 
-    post preview_path, params: { active_tab: 'yaml', source: Rails.root.join('examples/04_patients.xml.txt').read,
+    post preview_path, params: { active_tab: 'yaml', source: Rails.root.join('examples/04_patients.xml').read,
                                  mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
@@ -371,14 +371,14 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'the COSD example shows its array: true fields ticked, and previews them as lists' do
-    get root_path(example: '05_cosd.xml')
+    get root_path(example: '05_cosd')
 
     assert_response :success
     assert_select 'input[type=checkbox][name="mapping[columns][1][mappings][0][array]"][checked]'
     assert_select 'input[type=checkbox][name="mapping[columns][0][mappings][0][array]"]:not([checked])'
 
-    post preview_path, params: { active_tab: 'yaml', source: Rails.root.join('examples/05_cosd.xml.txt').read,
-                                 mapping_yaml: Rails.root.join('examples/05_cosd.xml.yml').read }, headers: TURBO_STREAM_HEADERS
+    post preview_path, params: { active_tab: 'yaml', source: Rails.root.join('examples/05_cosd.xml').read,
+                                 mapping_yaml: Rails.root.join('examples/05_cosd.yml').read }, headers: TURBO_STREAM_HEADERS
     assert_match '<span class="cell-list-item">C222</span><span class="cell-list-item">C333</span>', response.body
   end
 
@@ -407,7 +407,7 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'the mapping UI distinguishes extraction from transformation' do
-    get root_path, params: { example: '01_simple.csv' }
+    get root_path, params: { example: '01_simple' }
 
     assert_response :success
     assert_select 'title', 'belt'

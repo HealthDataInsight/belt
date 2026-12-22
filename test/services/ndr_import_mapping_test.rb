@@ -322,7 +322,7 @@ class NdrImportMappingTest < ActiveSupport::TestCase
   end
 
   test 'array: true round-trips through the form, and unticking it drops it' do
-    mapping = YAML.safe_load_file(Rails.root.join('examples/05_cosd.xml.yml')).first
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_cosd.yml')).first
 
     form = NdrImportMapping.to_form_hash(mapping)
     assert_equal([nil, true, nil, true], form['columns'].map { _1['mappings'].first['array'] })

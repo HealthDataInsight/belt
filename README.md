@@ -38,7 +38,7 @@ docker compose up --build
 Either way, open <http://localhost:3000> (set `PORT` to use a different port). Choose one of the
 bundled examples to see a working source/mapping pair, or drop in your own source file; if the
 mapping is empty, belt drafts a first one from the file's columns. To add an example, put a
-`NAME.txt` source and a matching `NAME.yml` mapping in [`examples/`](examples).
+source with its real extension (e.g. `NAME.csv`) and a matching `NAME.yml` mapping in [`examples/`](examples).
 
 The prototyper has no authentication and is meant to run on your own machine. Don't deploy it
 where others can reach it, especially if you're loading real patient data.
@@ -77,7 +77,7 @@ file only for a table that says which element is a record, so give the mapping a
 An XML element that repeats within a record lands as one list on that record's row, mapped and raw,
 when its field has `array: true` ("Collect repeats into a list" in the prototyper). Inside a repeated
 section, give the column a `klass_section` and the list lands on each section's row instead.
-`examples/05_cosd.xml` has both. ndr_import's own `xml_cell` settings for repeats (`multiple`,
+`examples/05_cosd.yml` has both. ndr_import's own `xml_cell` settings for repeats (`multiple`,
 `build_new_record`) are filled in to suit, and a column that sets one itself keeps it.
 
 Output files are named the way ndr_parquet names them, two per klass, whatever the format:

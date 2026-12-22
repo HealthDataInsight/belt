@@ -57,10 +57,10 @@ class MappingDraftTest < ActiveSupport::TestCase
   end
 
   test 'drafts an element that repeats within a record as a list, but not one only its section repeats' do
-    draft = MappingDraft.call(source: Rails.root.join('examples/05_cosd.xml.txt').read)
+    draft = MappingDraft.call(source: Rails.root.join('examples/05_cosd.xml').read)
 
     arrays = draft['columns'].to_h { |column| [column['column'], column['mappings'].pluck('array')] }
     assert_equal({ 'Id' => [nil], 'PlannedCancerTreatmentType' => [true], 'Start' => [nil], 'Surgeon' => [true] }, arrays)
-    assert_nil MappingPreview.call(source: Rails.root.join('examples/05_cosd.xml.txt').read, mapping: draft).error
+    assert_nil MappingPreview.call(source: Rails.root.join('examples/05_cosd.xml').read, mapping: draft).error
   end
 end
