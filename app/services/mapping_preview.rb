@@ -11,8 +11,9 @@ class MappingPreview
     # A mapping with column-level klasses yields one row per klass (instance, e.g. "Test#1") per
     # source row, each with its own fields -- so the output shows one table per klass, in the
     # order the gem first yields them, rather than one table with the union of every klass's columns.
+    # Every "#n" instance shares its klass's table, as it shares its klass's files in bin/import.
     def tables
-      rows.group_by(&:klass).transform_values do |klass_rows|
+      rows.group_by { |row| row.klass && Import.base_klass(row.klass) }.transform_values do |klass_rows|
         { columns: klass_rows.flat_map { |row| row.fields.keys }.uniq, rows: klass_rows }
       end
     end

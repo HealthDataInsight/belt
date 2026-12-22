@@ -244,14 +244,14 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal 'xyz', line[highlight.start...highlight.finish]
   end
 
-  test 'a mapping with column-level klasses yields one row per klass instance, grouped into one table each' do
+  test 'a mapping with column-level klasses yields one row per klass instance, grouped into one table per klass' do
     result = MappingPreview.call(source: "NHS,Name,Test1,Test2\n123,Ann,5,7\n", mapping: MULTI_KLASS_MAPPING)
 
     assert_nil result.error
-    assert_equal %w[Patient Test#1 Test#2], result.tables.keys
+    assert_equal %w[Patient Test], result.tables.keys
     assert_equal %w[nhsnumber name], result.tables['Patient'][:columns]
-    assert_equal({ 'nhsnumber' => '123', 'result' => '5' }, result.tables['Test#1'][:rows].sole.fields)
-    assert_equal({ 'nhsnumber' => '123', 'result' => '7' }, result.tables['Test#2'][:rows].sole.fields)
+    assert_equal([['Test#1', { 'nhsnumber' => '123', 'result' => '5' }], ['Test#2', { 'nhsnumber' => '123', 'result' => '7' }]],
+                 result.tables['Test'][:rows].map { |row| [row.klass, row.fields] })
   end
 
   test 'a column missing its klass in a multi-klass mapping explains how to fix it' do
@@ -354,6 +354,7 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal([['CosdRecord', %w[01 02 05]], ['CosdTreatment#1', %w[C111]], ['CosdTreatment#2', %w[C222 C333 C444]],
                   ['CosdRecord', %w[06]], ['CosdTreatment', %w[C555 C666]]],
                  result.rows.map { |row| [row.klass, row.fields['planned'] || row.fields['surgeon']] })
+    assert_equal({ 'CosdRecord' => 2, 'CosdTreatment' => 3 }, result.tables.transform_values { _1[:rows].size })
     surgeons = result.highlights.select { _1.column == 'surgeon' }
     assert_equal([[['CosdTreatment#1'], 'C111'], [['CosdTreatment#2'], 'C222'], [['CosdTreatment#2'], 'C333']],
                  surgeons.first(3).map { |h| [h.klasses, source.split("\n")[h.line_number][h.start...h.finish]] })

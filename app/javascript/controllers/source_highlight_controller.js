@@ -55,7 +55,8 @@ export default class extends Controller {
   }
 
   // A multi-klass mapping can have the same column name in more than one klass's table: a mark
-  // only matches a klass it belongs to (tags without klasses belong to every klass).
+  // only matches a klass it belongs to (tags without klasses belong to every klass). A cell picks
+  // its row's own instance ("T#2"); a column header picks the tab's klass ("T"), so every instance.
   select (column, row, klass, reveal) {
     const isSameSelection = String(this.selectedColumn) === String(column) && String(this.selectedRow) === String(row) &&
       String(this.selectedKlass) === String(klass)
@@ -63,13 +64,15 @@ export default class extends Controller {
     this.selectedRow = isSameSelection ? null : row
     this.selectedKlass = isSameSelection ? null : klass
 
+    const selectedKlass = String(this.selectedKlass)
     let firstMatch = null
     this.markTargets.forEach((mark) => {
       const tags = JSON.parse(mark.dataset.tags)
       const matches = this.selectedColumn !== null && tags.some((tag) =>
         String(tag.column) === String(this.selectedColumn) &&
         (this.selectedRow === null || String(tag.row) === String(this.selectedRow)) &&
-        (!tag.klasses || !this.selectedKlass || tag.klasses.includes(String(this.selectedKlass)))
+        (!tag.klasses || !this.selectedKlass ||
+          tag.klasses.some((k) => k === selectedKlass || k.split('#')[0] === selectedKlass))
       )
       mark.classList.toggle('captured-mark--full', matches)
       if (matches && !firstMatch) firstMatch = mark
