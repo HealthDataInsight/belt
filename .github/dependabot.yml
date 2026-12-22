@@ -6,6 +6,10 @@ version: 2
 updates:
   - package-ecosystem: bundler
     directory: /
+    # Also bump transitive gems (e.g. crass via loofah). Security updates only
+    # cover advisories GitHub has reviewed; bin/bundler-audit sees them sooner.
+    allow:
+      - dependency-type: all
     schedule:
       interval: weekly
     groups:
