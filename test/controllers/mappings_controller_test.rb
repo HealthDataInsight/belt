@@ -346,9 +346,9 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'a yaml-tab Xml::Table mapping previews, and shows as an XML mapping in the form' do
-    yaml = Rails.root.join('examples/04_simple_xml.yml').read
+    yaml = Rails.root.join('examples/04_xml.yml').read
 
-    post preview_path, params: { active_tab: 'yaml', source: Rails.root.join('examples/04_simple_xml.xml').read,
+    post preview_path, params: { active_tab: 'yaml', source: Rails.root.join('examples/04_xml.xml').read,
                                  mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
@@ -407,7 +407,7 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'the mapping UI distinguishes extraction from transformation' do
-    get root_path, params: { example: '01_simple' }
+    get root_path, params: { example: '01_csv' }
 
     assert_response :success
     assert_select 'title', 'belt'
