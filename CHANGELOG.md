@@ -49,6 +49,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI boots the Docker image with its default command and waits for its `/up` health check to pass.
 - XML mappings can land a repeating element as one list with `array: true`, on its record's row or, given a `klass_section`, on each section's row; the raw value is a list too. The `xml_cell` settings that keep repeats on one row are implied. `bin/import` refuses such fields for CSV, and writes them as `list<string>` columns in Parquet (#143). The prototyper has a "Collect repeats into a list" option, shows lists item by item, drafts repeated elements as lists, and ships a COSD-shaped example.
 
+### Changed
+
+- Gems updated (including design_system 0.15.2, view_component 4.25 and google-protobuf 4.37), with design_system-hdi moved to the commit that supports design_system 0.15.2.
+
 ### Fixed
 
 - Changing the row-limit dropdown after the cached file is lost, or when the server returns an error, shows a message instead of wiping the source pane.
