@@ -29,7 +29,7 @@ require 'parquet'
 # Records of the same klass from every file and table go in the same files. A klass with no records
 # gets no files.
 class Import
-  FORMATS = %w[csv jsonl parquet].freeze
+  FORMATS = Writer::FORMATS.keys.freeze
   # Each record's values for each kind of file.
   KINDS = { 'mapped' => ->(fields) { fields.except(:rawtext) }, 'raw' => ->(fields) { fields[:rawtext] } }.freeze
 
@@ -150,7 +150,7 @@ class Import
     end
     @skipped.each { |input| warn "Skipped #{input.compact.values.join(', ')}: no mapping matches it" }
   ensure
-    @writers.each_value { |_push, close| close.call }
+    @writers.each_value(&:close)
   end
 
   def write_table(table, rows, input)
@@ -169,30 +169,14 @@ class Import
       unknown = values.keys - columns
       raise "#{klass} #{kind} field(s) #{unknown.join(', ')} not in the mapping" if unknown.any?
 
-      @writers[[klass, kind]] ||= open_writer(klass, kind)
-      @writers[[klass, kind]].first.call(columns.map { |column| values[column] })
+      writer(klass, kind).push(columns.map { |column| values[column] })
     end
     @row_counts[klass] += 1
   end
 
-  # A writer is [push(row), close], row being the file's columns' values.
-  def open_writer(klass, kind)
-    path = path_for(klass, kind)
-    columns = schema[klass][kind]
-    case @format
-    when 'csv' then csv_writer(path, columns)
-    when 'jsonl' then jsonl_writer(path, columns)
-    else ParquetWriter.open(path, columns, @lists[klass][kind])
-    end
-  end
-
-  def csv_writer(path, columns)
-    csv = CSV.open(path, 'w').tap { |file| file << columns }
-    [->(row) { csv << row }, -> { csv.close }]
-  end
-
-  def jsonl_writer(path, columns)
-    file = File.new(path, 'w') # closed with the other writers
-    [->(row) { file << "#{columns.zip(row).to_h.to_json}\n" }, -> { file.close }]
+  # Each klass's file of each kind, opened at its first record.
+  def writer(klass, kind)
+    @writers[[klass, kind]] ||=
+      Writer::FORMATS.fetch(@format).new(path_for(klass, kind), schema[klass][kind], @lists[klass][kind])
   end
 end
