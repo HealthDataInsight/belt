@@ -296,9 +296,9 @@ class MappingPreviewTest < ActiveSupport::TestCase
   end
 
   test 'an XML mapping reads one row per record element, including nested elements and attributes' do
-    mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(Rails.root.join('examples/04_patients.yml')))
+    mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(Rails.root.join('examples/04_simple_xml.yml')))
 
-    result = MappingPreview.call(source: Rails.root.join('examples/04_patients.xml').read, mapping: mapping)
+    result = MappingPreview.call(source: Rails.root.join('examples/04_simple_xml.xml').read, mapping: mapping)
 
     assert_nil result.error
     assert_equal(['Jane Doe', 'John Smith'], result.rows.map { |row| row.fields['full_name'] })
@@ -314,8 +314,8 @@ class MappingPreviewTest < ActiveSupport::TestCase
   end
 
   test 'an XML mapping highlights each value in the source, under the field it fills' do
-    mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(Rails.root.join('examples/04_patients.yml')))
-    source = Rails.root.join('examples/04_patients.xml').read
+    mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(Rails.root.join('examples/04_simple_xml.yml')))
+    source = Rails.root.join('examples/04_simple_xml.xml').read
     captured = ->(text) { MappingPreview.call(source: text, mapping: mapping).highlights.map { |h| [h.row_index, h.column, text.split("\n")[h.line_number][h.start...h.finish]] } }
 
     expected = [[0, 'nhsnumber', '9434765919'], [0, 'full_name', 'Doe'], [0, 'full_name', 'Jane'],
