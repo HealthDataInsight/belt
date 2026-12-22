@@ -217,6 +217,19 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test 'import:run refuses array: true fields for FORMAT=csv, writing nothing' do
+    mapping = { 'klass' => 'Patient', 'header_lines' => 1,
+                'columns' => [{ 'column' => 'Sex', 'mappings' => [{ 'field' => 'sex', 'array' => true }] }] }
+
+    with_import_files(mapping, "Sex\nF\n") do |output_dir|
+      assert_raises(ArgumentError, match: /FORMAT=csv cannot write array: true fields/) do
+        Import.new(ENV.fetch('MAPPING'), ENV.fetch('SOURCE'), output_dir, 'csv')
+      end
+      capture_io { assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
+      assert_empty Dir.children(output_dir)
+    end
+  end
+
   test 'import:run keeps a bad source value out of stderr and the Dagster Pipes exception' do
     mapping = {
       'klass' => 'Patient', 'header_lines' => 1,

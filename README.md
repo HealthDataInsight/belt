@@ -59,6 +59,7 @@ docker run --rm -v /path/to/data:/data -e SECRET_KEY_BASE_DUMMY=1 \
 `.zip`/`.7z` archive), runs it through `MAPPING`, and streams the result into `OUTPUT_DIR` (created
 if missing) as `FORMAT`: `csv`, `jsonl` or `parquet`. Any other `FORMAT` is an error. Parquet
 columns are all nullable strings, the same as the CSV. `SOURCE` is read once, whatever the format.
+A CSV cell can't hold a list, so `csv` refuses a mapping with an `array: true` field.
 
 `MAPPING` is a list of tables, as in ndr_import's own mapping files. A file with one table (as the
 prototyper exports) is a list of one. Each file, and each table or sheet in a file, is read with the

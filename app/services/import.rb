@@ -51,12 +51,12 @@ class Import
       mapping = { 'delimiter' => delimiter }.compact.merge(mapping) unless NdrImportMapping.non_tabular?(mapping)
       NdrImportMapping.build_table(mapping, mapping)
     end
+    @format = format
     @schema = build_schema
     @job_name = mappings.first['canonical_name'].presence || File.basename(mapping_path, '.*')
     @mapping_path = mapping_path
     @source_path = source_path
     @output_dir = output_dir
-    @format = format
   end
 
   def path_for(klass, kind)
@@ -107,6 +107,11 @@ class Import
       next if column['do_not_capture']
 
       column = table.send(:standard_mapping, column['standard_mapping'], column) if column['standard_mapping']
+      # A CSV cell can't hold a list, so CSV refuses a field that lands repeats as an array.
+      if @format == 'csv' && Array(column['mappings']).any? { _1['array'] }
+        raise ArgumentError, 'FORMAT=csv cannot write array: true fields, use FORMAT=jsonl'
+      end
+
       raw, mapped = column_fields(column)
       klass_schema['raw'] |= raw
       klass_schema['mapped'] |= mapped

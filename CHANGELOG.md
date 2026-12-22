@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Multi-klass mappings (column-level `klass`, including `#n` instances), with a record type field in the form.
 - OpenLineage events from `bin/import` (set `OPENLINEAGE_URL`), with column-level lineage recording whether each field is transformed, and one `content` pseudo field for non-tabular sources.
 - CI boots the Docker image with its default command and waits for its `/up` health check to pass.
+- XML mappings can land a repeating element as one list field with `array: true` (alongside `xml_cell: {multiple: true}`); `bin/import` refuses such fields for CSV.
 
 ### Fixed
 
