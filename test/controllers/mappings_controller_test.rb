@@ -370,15 +370,15 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match '<td class="px-3 py-2 text-slate-800 dark:text-slate-200 cursor-pointer', response.body
   end
 
-  test 'the COSD example shows its array: true fields ticked, and previews them as lists' do
-    get root_path(example: '05_cosd')
+  test 'the XML arrays example shows its array: true fields ticked, and previews them as lists' do
+    get root_path(example: '05_xml_arrays')
 
     assert_response :success
     assert_select 'input[type=checkbox][name="mapping[columns][1][mappings][0][array]"][checked]'
     assert_select 'input[type=checkbox][name="mapping[columns][0][mappings][0][array]"]:not([checked])'
 
-    post preview_path, params: { active_tab: 'yaml', source: Rails.root.join('examples/05_cosd.xml').read,
-                                 mapping_yaml: Rails.root.join('examples/05_cosd.yml').read }, headers: TURBO_STREAM_HEADERS
+    post preview_path, params: { active_tab: 'yaml', source: Rails.root.join('examples/05_xml_arrays.xml').read,
+                                 mapping_yaml: Rails.root.join('examples/05_xml_arrays.yml').read }, headers: TURBO_STREAM_HEADERS
     assert_match '<span class="cell-list-item">C222</span><span class="cell-list-item">C333</span>', response.body
   end
 

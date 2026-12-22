@@ -259,8 +259,8 @@ class ImportTaskTest < ActiveSupport::TestCase
   end
 
   test 'import:run writes array: true fields as lists, mapped and raw, on one row per record or section' do
-    mapping = YAML.safe_load_file(Rails.root.join('examples/05_cosd.yml'))
-    source = Rails.root.join('examples/05_cosd.xml').read
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_xml_arrays.yml'))
+    source = Rails.root.join('examples/05_xml_arrays.xml').read
 
     with_import_files(mapping, source, 'jsonl', source_filename: 'cosd.xml') do |output_dir, source_name|
       run_import
@@ -278,8 +278,8 @@ class ImportTaskTest < ActiveSupport::TestCase
   end
 
   test 'import:run writes array: true fields as list<string> Parquet columns, mapped and raw' do
-    mapping = YAML.safe_load_file(Rails.root.join('examples/05_cosd.yml'))
-    source = Rails.root.join('examples/05_cosd.xml').read
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_xml_arrays.yml'))
+    source = Rails.root.join('examples/05_xml_arrays.xml').read
 
     with_import_files(mapping, source, 'parquet', source_filename: 'cosd.xml') do |output_dir, source_name|
       manifest = run_import

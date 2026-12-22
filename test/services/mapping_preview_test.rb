@@ -345,8 +345,8 @@ class MappingPreviewTest < ActiveSupport::TestCase
   end
 
   test 'an array: true field previews as one list per row, each item highlighted on its own' do
-    mapping = YAML.safe_load_file(Rails.root.join('examples/05_cosd.yml')).first
-    source = Rails.root.join('examples/05_cosd.xml').read
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_xml_arrays.yml')).first
+    source = Rails.root.join('examples/05_xml_arrays.xml').read
 
     result = MappingPreview.call(source: source, mapping: mapping)
 
