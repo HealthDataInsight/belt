@@ -60,3 +60,8 @@ group :development do
   # Use console on exceptions pages [https://github.com/rails/web-console]
   gem 'web-console'
 end
+
+group :test do
+  # Validates OpenLineage events against the published schemas [https://github.com/davishmcclurg/json_schemer]
+  gem 'json_schemer', require: false
+end

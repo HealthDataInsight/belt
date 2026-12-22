@@ -183,7 +183,7 @@ class ImportTaskTest < ActiveSupport::TestCase
       stdout, stderr = capture_io { assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
 
       assert_empty stdout
-      assert_match(/RuntimeError at .*import\.rake/, stderr)
+      assert_match(/RuntimeError at .*import\.rb/, stderr)
     end
   end
 
