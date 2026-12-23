@@ -6,7 +6,7 @@ module Lineage
   # describes them: https://openlineage.io/docs/spec/facets/dataset-facets/column_lineage_facet
   class Fields
     # Field mapping options that change the value on its way from source column to output field.
-    TRANSFORMING_OPTIONS = %w[clean daysafter format join map match replace split_char time].freeze
+    TRANSFORMING_OPTIONS = %w[array clean daysafter format join map match replace split_char time].freeze
     # A non-tabular source has no columns, just text, so every field is captured from this one pseudo
     # field. That keeps the source's schema the same whichever mapping reads it.
     CONTENT = 'content'.freeze

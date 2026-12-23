@@ -41,6 +41,12 @@ module Lineage
       end
     end
 
+    test 'an array: true field is transformed, its repeats gathered into a list' do
+      assert_equal %(SELECT "Id" AS "id", BELT_TRANSFORM("PlannedCancerTreatmentType", 'array: true') AS "planned" ) +
+                   'FROM belt_source."05_xml_arrays"."05_xml_arrays"',
+                   Sqlglot.queries(Import.new(Rails.root.join('examples/05_xml_arrays.yml'), 'x.xml', 'out', 'jsonl'))['CosdRecord'].last
+    end
+
     test 'quotes are escaped, and a field with no source column is BELT_GENERATED()' do
       assert_equal %(SELECT BELT_GENERATED() AS "row_identifier", BELT_TRANSFORM("a""b", 'map: ''x''') AS "f" FROM s),
                    Sqlglot.query('s', %w[row_identifier f],
