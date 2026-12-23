@@ -244,14 +244,14 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal 'xyz', line[highlight.start...highlight.finish]
   end
 
-  test 'a mapping with column-level klasses yields one row per klass instance, grouped into one table each' do
+  test 'a mapping with column-level klasses yields one row per klass instance, grouped into one table per klass' do
     result = MappingPreview.call(source: "NHS,Name,Test1,Test2\n123,Ann,5,7\n", mapping: MULTI_KLASS_MAPPING)
 
     assert_nil result.error
-    assert_equal %w[Patient Test#1 Test#2], result.tables.keys
+    assert_equal %w[Patient Test], result.tables.keys
     assert_equal %w[nhsnumber name], result.tables['Patient'][:columns]
-    assert_equal({ 'nhsnumber' => '123', 'result' => '5' }, result.tables['Test#1'][:rows].sole.fields)
-    assert_equal({ 'nhsnumber' => '123', 'result' => '7' }, result.tables['Test#2'][:rows].sole.fields)
+    assert_equal([['Test#1', { 'nhsnumber' => '123', 'result' => '5' }], ['Test#2', { 'nhsnumber' => '123', 'result' => '7' }]],
+                 result.tables['Test'][:rows].map { |row| [row.klass, row.fields] })
   end
 
   test 'a column missing its klass in a multi-klass mapping explains how to fix it' do
@@ -293,5 +293,71 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal 4, result.rows.size
     assert_equal([[0, 'id', %w[A B]], [0, 'x', %w[B]], [1, 'id', %w[A B]], [1, 'x', %w[B]]],
                  result.highlights.map { |h| [h.row_index, h.column, h.klasses] })
+  end
+
+  test 'an XML mapping reads one row per record element, including nested elements and attributes' do
+    mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(Rails.root.join('examples/04_basic_xml.yml')))
+
+    result = MappingPreview.call(source: Rails.root.join('examples/04_basic_xml.xml').read, mapping: mapping)
+
+    assert_nil result.error
+    assert_equal(['Jane Doe', 'John Smith'], result.rows.map { |row| row.fields['full_name'] })
+    assert_equal(%w[2 1], result.rows.map { |row| row.fields['sex'] })
+  end
+
+  test 'an XML mapping says what is missing rather than failing obscurely' do
+    mapping = { 'xml_record_xpath' => '', 'columns' => [{ 'column' => 'a', 'mappings' => [{ 'field' => 'a' }] }] }
+
+    assert_match 'xml_record_xpath', MappingPreview.call(source: '<r><a>1</a></r>', mapping: mapping).error
+    assert_equal 'Source is not XML',
+                 MappingPreview.call(source: "a\n1\n", mapping: mapping.merge('xml_record_xpath' => 'a')).error
+  end
+
+  test 'an XML mapping highlights each value in the source, under the field it fills' do
+    mapping = NdrImportMapping.normalize(YAML.unsafe_load_file(Rails.root.join('examples/04_basic_xml.yml')))
+    source = Rails.root.join('examples/04_basic_xml.xml').read
+    captured = ->(text) { MappingPreview.call(source: text, mapping: mapping).highlights.map { |h| [h.row_index, h.column, text.split("\n")[h.line_number][h.start...h.finish]] } }
+
+    expected = [[0, 'nhsnumber', '9434765919'], [0, 'full_name', 'Doe'], [0, 'full_name', 'Jane'],
+                [0, 'birth_date', '1985-07-04'], [0, 'sex', 'F']]
+    assert_equal expected, captured.call(source).first(5)
+    # One line, and a comment holding a tag the scan has to skip
+    assert_equal expected, captured.call(source.gsub(/>\s+</, '><').sub('<patients>', '<patients><!-- <patient> -->')).first(5)
+    # Markup the scan can't pair with the parse gets no highlights rather than wrong ones
+    assert_empty captured.call(source.sub('<patients>', '<patients><![CDATA[x]]x>'))
+  end
+
+  test 'an XML mapping highlights each repeat of an element under the klass ndr_import gave it' do
+    source = "<root>\n<r><id>1</id><t><v>a</v></t><t><v>b</v></t></r>\n</root>"
+    mapping = {
+      'xml_record_xpath' => 'r',
+      'columns' => [
+        { 'column' => 'id', 'klass' => 'P', 'mappings' => [{ 'field' => 'id' }] },
+        { 'column' => 'v', 'klass' => 'T#1', 'xml_cell' => { 'relative_path' => 't' }, 'mappings' => [{ 'field' => 'v' }] }
+      ]
+    }
+
+    result = MappingPreview.call(source: source, mapping: mapping)
+
+    assert_equal %w[P T#1#1 T#1#2], result.rows.map(&:klass)
+    assert_equal([['id', ['P'], '1'], ['v', ['T#1#1'], 'a'], ['v', ['T#1#2'], 'b']],
+                 result.highlights.map { |h| [h.column, h.klasses, source.split("\n")[h.line_number][h.start...h.finish]] })
+  end
+
+  test 'an array: true field previews as one list per row, each item highlighted on its own' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_xml_arrays.yml')).first
+    source = Rails.root.join('examples/05_xml_arrays.xml').read
+
+    result = MappingPreview.call(source: source, mapping: mapping)
+
+    assert_nil result.error
+    assert_equal([['CosdLinkage', nil], ['CosdRecord', %w[01 02 05]], ['CosdTreatment#1', %w[C111]],
+                  ['CosdTreatment#2', %w[C222 C333 C444]],
+                  ['CosdLinkage', nil], ['CosdRecord', %w[06]], ['CosdTreatment', %w[C555 C666]]],
+                 result.rows.map { |row| [row.klass, row.fields['planned'] || row.fields['surgeon']] })
+    assert_equal({ 'CosdLinkage' => 2, 'CosdRecord' => 2, 'CosdTreatment' => 3 }, result.tables.transform_values { _1[:rows].size })
+    surgeons = result.highlights.select { _1.column == 'surgeon' }
+    assert_equal([[['CosdTreatment#1'], 'C111'], [['CosdTreatment#2'], 'C222'], [['CosdTreatment#2'], 'C333']],
+                 surgeons.first(3).map { |h| [h.klasses, source.split("\n")[h.line_number][h.start...h.finish]] })
   end
 end

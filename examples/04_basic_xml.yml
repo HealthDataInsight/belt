@@ -1,0 +1,36 @@
+---
+!ruby/object:NdrImport::Xml::Table
+klass: Patient
+xml_record_xpath: patient
+columns:
+  - column: nhs_number
+    mappings:
+      - field: nhsnumber
+        clean: :nhsnumber
+  - column: surname
+    xml_cell:
+      relative_path: demographics
+    mappings:
+      - field: full_name
+        order: 2
+        join: " "
+  - column: forename
+    xml_cell:
+      relative_path: demographics
+    mappings:
+      - field: full_name
+        order: 1
+        join: " "
+  - column: birth_date
+    xml_cell:
+      relative_path: demographics
+    mappings:
+      - field: birth_date
+        format: yyyy-mm-dd
+  - column: sex
+    xml_cell:
+      relative_path: demographics
+      attribute: code
+    mappings:
+      - field: sex
+        clean: :sex

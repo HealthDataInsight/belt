@@ -34,4 +34,10 @@ class MappingsHelperTest < ActionView::TestCase
     assert_not_includes html, '<script>'
     assert_includes html, '&lt;script&gt;'
   end
+
+  test 'format_cell shows a list as its items, each formatted and escaped' do
+    html = format_cell([Date.new(2024, 2, 1), '<b>'])
+
+    assert_equal '<span class="cell-list-item">2024-02-01</span><span class="cell-list-item">&lt;b&gt;</span>', html
+  end
 end
