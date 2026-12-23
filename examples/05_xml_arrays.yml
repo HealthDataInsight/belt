@@ -1,8 +1,9 @@
 ---
 - xml_record_xpath: Record
+  shared_klass: CosdLinkage
   columns:
     - column: Id
-      klass: CosdRecord
+      klass: CosdLinkage
       mappings: [{ field: id }]
     - column: PlannedCancerTreatmentType
       klass: CosdRecord

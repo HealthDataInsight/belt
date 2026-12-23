@@ -58,8 +58,12 @@ class NdrImportMapping
 
   # NdrImport::File::Xml only reads a source whose table says format: xml_table.
   def self.xml_table(mapping, options)
-    NdrImport::Xml::Table.new({ 'format' => 'xml_table' }.merge(options, mapping.slice(*NdrImport::Xml::Table::XML_OPTIONS)))
+    XmlTable.new({ 'format' => 'xml_table' }.merge(options, mapping.slice(*XmlTable::MAPPING_OPTIONS)))
   end
+
+  # Each klass instance's columns, as Import writes them: XmlTable adds its shared klass's to the others.
+  # ponytail: Table#masked_mappings is private, but reusing it beats re-deriving its klass masking.
+  def self.klass_columns(table) = table.respond_to?(:klass_columns) ? table.klass_columns : table.send(:masked_mappings)
 
   # An XML mapping says which element is a record; ndr_import needs nothing else to tell it apart.
   def self.xml?(mapping) = mapping.key?('xml_record_xpath')

@@ -112,7 +112,7 @@ class Import
     @lists = new_schema.call
     new_schema.call.tap do |schema|
       tables.each do |table|
-        table.send(:masked_mappings).each do |instance, columns|
+        NdrImportMapping.klass_columns(table).each do |instance, columns|
           klass = self.class.base_klass(instance)
           add_to_schema(schema[klass], @lists[klass], table, columns)
         end

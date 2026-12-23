@@ -36,9 +36,9 @@ module Lineage
 
     # From ndr_import's own per-klass masking of every table's columns. Every "#n" instance of a klass,
     # from every table, shares its klass's files, as Import writes them.
-    # ponytail: Table#masked_mappings is private, but reusing it beats re-deriving its klass masking.
     def build_outputs
-      @tables.flat_map { _1.send(:masked_mappings).to_a }.each_with_object({}) do |(instance, columns), outputs|
+      klass_columns = @tables.flat_map { NdrImportMapping.klass_columns(_1).to_a }
+      klass_columns.each_with_object({}) do |(instance, columns), outputs|
         klass = Import.base_klass(instance)
         columns.reject { |column| column['do_not_capture'] }.each do |column|
           source = source_field(column)
