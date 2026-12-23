@@ -70,6 +70,10 @@ USER 1000:1000
 COPY --chown=rails:rails --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --chown=rails:rails --from=build /rails /rails
 
+# Writable by any uid (sticky, like /tmp), so `docker run --user` can run belt as the owner of
+# the folders it reads and writes
+RUN mkdir -p tmp/dropped_files && chmod 1777 tmp/dropped_files
+
 # Start server via Thruster by default, this can be overwritten at runtime
 EXPOSE 80
 HEALTHCHECK CMD ["curl", "-fs", "http://localhost/up"]
