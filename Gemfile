@@ -26,7 +26,7 @@ gem 'parquet', '~> 0.9'
 
 # Health Data Insight's Rails design system engine (branded adapter for design_system)
 gem 'design_system-hdi', github: 'HealthDataInsight/design_system-hdi',
-                         ref: 'e9d7907a49afe00ab3db674f7c31dd1af1bed0d3'
+                         ref: 'c96482df6d0d67c8e21f04370277b34ae4dfd152'
 
 # Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
 # gem "bcrypt", "~> 3.1.7"

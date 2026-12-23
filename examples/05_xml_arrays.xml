@@ -1,0 +1,11 @@
+<Records>
+  <Record><Id>REC-1</Id>
+    <CancerCarePlan><PlannedCancerTreatmentType code="01"/><PlannedCancerTreatmentType code="02"/><PlannedCancerTreatmentType code="05"/></CancerCarePlan>
+    <Treatment><Start>2024-02-01</Start><Surgeon code="C111"/></Treatment>
+    <Treatment><Start>2024-03-01</Start><Surgeon code="C222"/><Surgeon code="C333"/><Surgeon code="C444"/></Treatment>
+  </Record>
+  <Record><Id>REC-2</Id>
+    <CancerCarePlan><PlannedCancerTreatmentType code="06"/></CancerCarePlan>
+    <Treatment><Start>2024-04-01</Start><Surgeon code="C555"/><Surgeon code="C666"/></Treatment>
+  </Record>
+</Records>

@@ -11,10 +11,20 @@ namespace :import do
     output_dir = ENV.fetch('OUTPUT_DIR') { abort('OUTPUT_DIR=path/to/output_dir is required') }
     format = ENV.fetch('FORMAT') { abort('FORMAT=csv|jsonl|parquet is required') }
     abort("Unknown FORMAT #{format.inspect}, expected csv, jsonl or parquet") unless Import::FORMATS.include?(format)
+    # Lineage is opt-in, so an OPENLINEAGE_URL inherited from the caller's environment sends nothing on its
+    # own: BELT_LINEAGE lists what to report, sqlglot (a file next to the outputs) and/or openlineage.
+    lineages = ENV['BELT_LINEAGE'].to_s.split(',').map(&:strip).compact_blank
+    unknown = lineages - %w[sqlglot openlineage]
+    abort("Unknown BELT_LINEAGE #{unknown.join(', ')}, expected sqlglot and/or openlineage") if unknown.any?
+    if lineages.include?('openlineage') && ENV['OPENLINEAGE_URL'].blank?
+      abort('BELT_LINEAGE=openlineage needs OPENLINEAGE_URL')
+    end
 
     import = Import.new(mapping_path, source_path, output_dir, format, ENV['DELIMITER'].presence)
-    # Each reporter is a no-op unless its env is set, wraps the run, and reports what it returns.
-    OpenLineage.run(import) { DagsterPipes.run { import.run } }
+    # Each reporter wraps the run and reports what it returns. DagsterPipes is a no-op unless launched under it.
+    run = -> { DagsterPipes.run { import.run } }
+    lineages.include?('openlineage') ? Lineage::OpenLineage.run(import, &run) : run.call
+    import.write_lineage if lineages.include?('sqlglot')
     puts JSON.pretty_generate(import.manifest)
   rescue StandardError => e
     abort(DagsterPipes.redacted_message(e))

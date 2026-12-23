@@ -52,7 +52,7 @@
                     <td class="px-3 py-2 text-slate-800 dark:text-slate-200 cursor-pointer hover:text-hdi-indigo dark:hover:text-indigo-300"
                         data-action="click->source-highlight#selectCell"
                         data-source-highlight-column-param="<%= column %>" data-source-highlight-row-param="<%= row.index %>"
-                        data-source-highlight-klass-param="<%= klass %>"><%= format_cell(row.fields[column]) %></td>
+                        data-source-highlight-klass-param="<%= row.klass %>"><%= format_cell(row.fields[column]) %></td>
                   <% end %>
                 </tr>
               <% end %>
