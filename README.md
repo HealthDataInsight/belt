@@ -197,6 +197,10 @@ name). Tables are per mapping: every run of one mapping gives the same SQL, what
 and submitters with different mappings get different tables. Name parts are lowercased to `[a-z0-9_]`,
 and only one that starts with a digit needs quotes.
 
+Give mappings for one kind of data the same `canonical_name` (e.g. `pathology` for `trust_a.yml` and
+`trust_b.yml`), so their sources sit under one data type, e.g. `belt_source.pathology.trust_a`. Without
+one, the data type is the mapping's own name, e.g. `belt_source.trust_a.trust_a`.
+
 Point each name at its files in your engine, then query by name. In DuckDB:
 
 ```sql
