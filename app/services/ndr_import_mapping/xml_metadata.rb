@@ -19,6 +19,15 @@ class NdrImportMapping
       end
     end
 
+    # The root element's namespace URI, read from the start of the file.
+    def self.namespace(path)
+      path = SafeFile.safepath_to_string(path) if path.is_a?(SafePath)
+      File.open(path) do |io|
+        Nokogiri::XML::Reader(io, nil, nil, Nokogiri::XML::ParseOptions::NONET).
+          find { _1.node_type == Nokogiri::XML::Reader::TYPE_ELEMENT }&.namespace_uri
+      end
+    end
+
     # The same, from a document already parsed (the prototyper's preview).
     def self.from_root(root, record)
       root.dup.tap { |copy| copy.element_children.each { _1.remove if record.call(_1.name) } }

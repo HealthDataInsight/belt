@@ -26,7 +26,7 @@ module Lineage
     private
 
     # The source's fields, from every table. Only a plain tabular column is a real column in SOURCE:
-    # non-tabular content, a fixed-width slice or the virtual :filename column is a pseudo field, so
+    # non-tabular content, a fixed-width slice or a virtual column (:filename, :xmlns) is a pseudo field, so
     # its description says where its value really comes from.
     def build_inputs
       @tables.flat_map(&:columns).reject { |column| column['do_not_capture'] }.map do |column|
@@ -77,17 +77,19 @@ module Lineage
         "Pseudo field: unpacked with #{column['unpack_pattern'].inspect}"
       elsif column['column'] == :filename
         'Pseudo field: the source file name'
+      elsif column['column'] == :xmlns
+        "Pseudo field: the source file's XML namespace"
       end
     end
 
-    # The name ndr_import itself gives a column (NdrImport::Table#column_names), or CONTENT, or :filename.
+    # The name ndr_import itself gives a column (NdrImport::Table#column_names), or CONTENT, or a virtual column.
     def source_field(column)
       return CONTENT if column['non_tabular_cell']
 
       name = column['column'] || column['standard_mapping']
       case name
       when Regexp then name.source
-      # :filename is virtual, not a source column: kept as the mapping writes it, so it can't be
+      # A virtual column is not a source column: kept as the mapping writes it, so it can't be
       # mistaken for a real column called filename.
       when Symbol then name.inspect
       else name.to_s

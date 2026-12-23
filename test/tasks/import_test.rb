@@ -473,6 +473,35 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test "import:run maps the virtual :xmlns column, the root element's namespace, onto an XML table's rows" do
+    version = { 'field' => 'version', 'replace' => [{ /\A.*Msg-v/ => '' }, { '-' => '.' }] }
+    mapping = {
+      'xml_record_xpath' => '\Ar\z', 'pattern_match_record_xpath' => true, 'metadata_klass' => 'Submission',
+      'columns' => [
+        { 'column' => 'Count', 'klass' => 'Submission', 'mappings' => [{ 'field' => 'count' }] },
+        { 'column' => :xmlns, 'klass' => 'Submission', 'mappings' => [version] },
+        { 'column' => 'Id', 'klass' => 'Record', 'mappings' => [{ 'field' => 'id' }] },
+        { 'column' => :xmlns, 'klass' => 'Record', 'mappings' => [version] }
+      ]
+    }
+    # Prefixed, as COSD's is: the records themselves are in no namespace
+    source = '<m:x xmlns:m="http://example.org/Msg-v9-0-1"><Count>1</Count><r><Id>A</Id></r></m:x>'
+
+    with_import_files(mapping, source, 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
+      run_import
+
+      read = ->(name) { read_rows("#{output_dir}/#{source_name}.#{name}.mapped.jsonl", 'jsonl') }
+      assert_equal [{ 'count' => '1', 'version' => '9.0.1' }], read.call('submission')
+      assert_equal [{ 'id' => 'A', 'version' => '9.0.1' }], read.call('record')
+    end
+
+    with_import_files(mapping, '<x><Count>0</Count></x>', 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
+      run_import
+
+      assert_equal [{ 'count' => '0', 'version' => nil }], read_rows("#{output_dir}/#{source_name}.submission.mapped.jsonl", 'jsonl')
+    end
+  end
+
   test "import:run maps the virtual :filename column onto an XML table's rows, its metadata_klass's included" do
     mapping = {
       'xml_record_xpath' => 'r', 'metadata_klass' => 'Submission',
