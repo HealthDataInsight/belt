@@ -155,7 +155,7 @@ class ImportTaskTest < ActiveSupport::TestCase
   { nil => false, 'openlineage' => true, ' sqlglot , openlineage ' => true }.each do |lineage, sends|
     test "import:run #{sends ? 'sends' : 'does not send'} OpenLineage events with OPENLINEAGE_URL and BELT_LINEAGE=#{lineage.inspect}" do
       with_import_files(SEX_CODES_MAPPING, "Sex\nF\n") do |_output_dir|
-        ENV['OPENLINEAGE_URL'] = 'http://127.0.0.1:1'
+        ENV['OPENLINEAGE_URL'] = 'http://127.0.0.1:1' # DevSkim: ignore DS162092
         ENV['BELT_LINEAGE'] = lineage
         stdout, stderr = capture_io { Rake::Task['import:run'].execute }
 
