@@ -24,7 +24,7 @@ class ImportTaskTest < ActiveSupport::TestCase
   end
 
   teardown do
-    %w[MAPPING SOURCE OUTPUT_DIR FORMAT DELIMITER DAGSTER_PIPES_CONTEXT DAGSTER_PIPES_MESSAGES].each { |name| ENV.delete(name) }
+    %w[MAPPING SOURCE OUTPUT_DIR FORMAT DELIMITER BELT_LINEAGE OPENLINEAGE_URL DAGSTER_PIPES_CONTEXT DAGSTER_PIPES_MESSAGES].each { |name| ENV.delete(name) }
   end
 
   %w[csv jsonl parquet].each do |format|
@@ -119,6 +119,49 @@ class ImportTaskTest < ActiveSupport::TestCase
         { 'path' => "#{output_dir}/#{source_name}.test.raw.csv", 'klass' => 'Test', 'kind' => 'raw',
           'total_rows' => 2, 'columns' => %w[nhs test1 test2] }
       ], manifest['files']
+      assert_nil manifest['lineage'] # opt-in: no BELT_LINEAGE, no lineage file
+      assert_equal 4, Dir.children(output_dir).size
+    end
+  end
+
+  test 'import:run writes sqlglot lineage for each mapped file next to them when BELT_LINEAGE=sqlglot' do
+    with_import_files(MULTI_KLASS_MAPPING, "NHS,Name,Test1,Test2\n123,Ann,5,7\n") do |output_dir, source_name|
+      ENV['BELT_LINEAGE'] = 'sqlglot'
+      manifest = run_import
+
+      assert_equal "#{output_dir}/#{source_name}.lineage.json", manifest['lineage']
+      assert_equal({ 'belt.mapping.patient' => 'SELECT "NHS" AS "nhsnumber", "Name" AS "name" FROM belt_source.mapping.mapping',
+                     'belt.mapping.test' => 'SELECT "NHS" AS "nhsnumber", BELT_MERGE("Test1", "Test2") AS "result" ' \
+                                            'FROM belt_source.mapping.mapping' },
+                   JSON.parse(File.read(manifest['lineage'])))
+    end
+  end
+
+  { 'sqlglot,yes' => %r{Unknown BELT_LINEAGE yes, expected sqlglot and/or openlineage},
+    'openlineage' => /BELT_LINEAGE=openlineage needs OPENLINEAGE_URL/ }.each do |lineage, message|
+    test "import:run aborts on BELT_LINEAGE=#{lineage} (no OPENLINEAGE_URL), writing nothing" do
+      with_import_files(SEX_CODES_MAPPING, "Sex\nF\n") do |output_dir|
+        ENV['BELT_LINEAGE'] = lineage
+        error = nil
+        assert_output('', message) { error = assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
+
+        assert_not error.success?
+        assert_empty Dir.children(output_dir)
+      end
+    end
+  end
+
+  # Nothing listens on port 1, so an attempt to send shows up as OpenLineage's "couldn't send" warning.
+  { nil => false, 'openlineage' => true, ' sqlglot , openlineage ' => true }.each do |lineage, sends|
+    test "import:run #{sends ? 'sends' : 'does not send'} OpenLineage events with OPENLINEAGE_URL and BELT_LINEAGE=#{lineage.inspect}" do
+      with_import_files(SEX_CODES_MAPPING, "Sex\nF\n") do |_output_dir|
+        ENV['OPENLINEAGE_URL'] = 'http://127.0.0.1:1' # DevSkim: ignore DS162092
+        ENV['BELT_LINEAGE'] = lineage
+        stdout, stderr = capture_io { Rake::Task['import:run'].execute }
+
+        assert_equal sends, stderr.include?("OpenLineage: couldn't send START event")
+        assert_equal lineage.to_s.include?('sqlglot'), JSON.parse(stdout)['lineage'].present?
+      end
     end
   end
 
@@ -217,6 +260,19 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test 'import:run refuses array: true fields for FORMAT=csv, writing nothing' do
+    mapping = { 'klass' => 'Patient', 'header_lines' => 1,
+                'columns' => [{ 'column' => 'Sex', 'mappings' => [{ 'field' => 'sex', 'array' => true }] }] }
+
+    with_import_files(mapping, "Sex\nF\n") do |output_dir|
+      assert_raises(ArgumentError, match: /FORMAT=csv cannot write array: true fields/) do
+        Import.new(ENV.fetch('MAPPING'), ENV.fetch('SOURCE'), output_dir, 'csv')
+      end
+      capture_io { assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
+      assert_empty Dir.children(output_dir)
+    end
+  end
+
   test 'import:run keeps a bad source value out of stderr and the Dagster Pipes exception' do
     mapping = {
       'klass' => 'Patient', 'header_lines' => 1,
@@ -242,6 +298,139 @@ class ImportTaskTest < ActiveSupport::TestCase
       run_import
 
       assert_equal %w[patient.mapped.csv patient.raw.csv], output_files(ENV.fetch('OUTPUT_DIR'), source_name)
+    end
+  end
+
+  test 'import:run writes array: true fields as lists, mapped and raw, on one row per record or section' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_xml_arrays.yml'))
+    source = Rails.root.join('examples/05_xml_arrays.xml').read
+
+    with_import_files(mapping, source, 'jsonl', source_filename: 'cosd.xml') do |output_dir, source_name|
+      run_import
+
+      read = ->(name) { read_rows("#{output_dir}/#{source_name}.#{name}.jsonl", 'jsonl') }
+      assert_equal [{ 'id' => 'REC-1', 'planned' => %w[01 02 05] }, { 'id' => 'REC-2', 'planned' => %w[06] }],
+                   read.call('cosd_record.mapped')
+      assert_equal [{ 'id' => 'REC-1', 'plannedcancertreatmenttype' => %w[01 02 05] },
+                    { 'id' => 'REC-2', 'plannedcancertreatmenttype' => %w[06] }], read.call('cosd_record.raw')
+      assert_equal [{ 'id' => 'REC-1', 'start' => '2024-02-01', 'surgeon' => %w[C111] },
+                    { 'id' => 'REC-1', 'start' => '2024-03-01', 'surgeon' => %w[C222 C333 C444] },
+                    { 'id' => 'REC-2', 'start' => '2024-04-01', 'surgeon' => %w[C555 C666] }], read.call('cosd_treatment.mapped')
+      assert_equal read.call('cosd_treatment.mapped'), read.call('cosd_treatment.raw')
+    end
+  end
+
+  test 'import:run writes array: true fields as list<string> Parquet columns, mapped and raw' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_xml_arrays.yml'))
+    source = Rails.root.join('examples/05_xml_arrays.xml').read
+
+    with_import_files(mapping, source, 'parquet', source_filename: 'cosd.xml') do |output_dir, source_name|
+      manifest = run_import
+
+      path = ->(name) { "#{output_dir}/#{source_name}.#{name}.parquet" }
+      assert_equal [{ 'id' => 'REC-1', 'planned' => %w[01 02 05] }, { 'id' => 'REC-2', 'planned' => %w[06] }],
+                   read_rows(path.call('cosd_record.mapped'), 'parquet')
+      assert_equal [{ 'id' => 'REC-1', 'start' => '2024-02-01', 'surgeon' => %w[C111] },
+                    { 'id' => 'REC-1', 'start' => '2024-03-01', 'surgeon' => %w[C222 C333 C444] },
+                    { 'id' => 'REC-2', 'start' => '2024-04-01', 'surgeon' => %w[C555 C666] }],
+                   read_rows(path.call('cosd_treatment.raw'), 'parquet')
+      types = ->(name) { Parquet.metadata(path.call(name))['schema']['fields'].to_h { [_1['name'], _1['logical_type']['type']] } }
+      assert_equal({ 'id' => 'String', 'planned' => 'List' }, types.call('cosd_record.mapped'))
+      assert_equal({ 'id' => 'String', 'plannedcancertreatmenttype' => 'List' }, types.call('cosd_record.raw'))
+      # An array field keeps its own name, so the schema check (and the manifest) knows it.
+      assert_equal %w[id planned], manifest['files'].find { _1['path'] == path.call('cosd_record.mapped') }['columns']
+    end
+  end
+
+  test 'import:run writes list columns only for array: true fields, in Parquet' do
+    mapping = { 'klass' => 'Patient', 'xml_record_xpath' => 'r',
+                'columns' => [{ 'column' => 'code', 'mappings' => [{ 'field' => 'code' }] },
+                              { 'column' => 'v', 'mappings' => [{ 'field' => 'v', 'array' => true }] }] }
+
+    with_import_files(mapping, '<x><r><code>a</code><v>1</v><v>2</v></r></x>', 'parquet', source_filename: 's.xml') do |output_dir, source_name|
+      run_import
+
+      assert_equal [{ 'code' => 'a', 'v' => %w[1 2] }], read_rows("#{output_dir}/#{source_name}.patient.mapped.parquet", 'parquet')
+      assert_equal [{ 'code' => 'a', 'v' => %w[1 2] }], read_rows("#{output_dir}/#{source_name}.patient.raw.parquet", 'parquet')
+    end
+  end
+
+  # Two records: one with two treatments, a repeated section, and one with none.
+  SHARED_SOURCE = '<x><r><Id>A</Id><Treatment><Start>1</Start></Treatment><Treatment><Start>2</Start></Treatment></r>' \
+                  '<r><Id>B</Id></r></x>'.freeze
+  SHARED_MAPPING = {
+    'xml_record_xpath' => 'r', 'shared_klass' => 'Linkage',
+    'columns' => [
+      { 'column' => 'Id', 'klass' => 'Linkage', 'mappings' => [{ 'field' => 'record_id' }] },
+      { 'column' => 'Start', 'klass' => 'Treatment',
+        'xml_cell' => { 'relative_path' => 'Treatment', 'klass_section' => 'Treatment' },
+        'mappings' => [{ 'field' => 'start' }] }
+    ]
+  }.freeze
+
+  test 'import:run writes no row for a klass an XML record has no element for' do
+    mapping = SHARED_MAPPING.except('shared_klass').merge('columns' => SHARED_MAPPING['columns'].map { _1.merge('klass' => _1['klass'].sub('Linkage', 'Record')) })
+
+    with_import_files(mapping, SHARED_SOURCE, 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
+      run_import
+
+      assert_equal [{ 'start' => '1' }, { 'start' => '2' }], read_rows("#{output_dir}/#{source_name}.treatment.mapped.jsonl", 'jsonl')
+    end
+  end
+
+  test "import:run writes an XML table's shared_klass once per record, and copies it into every other klass's rows" do
+    with_import_files(SHARED_MAPPING, SHARED_SOURCE, 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
+      manifest = run_import
+
+      read = ->(name) { read_rows("#{output_dir}/#{source_name}.#{name}.jsonl", 'jsonl') }
+      assert_equal [{ 'record_id' => 'A' }, { 'record_id' => 'B' }], read.call('linkage.mapped')
+      assert_equal [{ 'record_id' => 'A', 'start' => '1' }, { 'record_id' => 'A', 'start' => '2' }], read.call('treatment.mapped')
+      assert_equal [{ 'id' => 'A', 'start' => '1' }, { 'id' => 'A', 'start' => '2' }], read.call('treatment.raw')
+      assert_equal 'SELECT "Id" AS "record_id", "Start" AS "start" FROM belt_source.mapping.mapping',
+                   Lineage::Sqlglot.queries(Import.new(ENV.fetch('MAPPING'), ENV.fetch('SOURCE'), output_dir, 'jsonl'))['Treatment'].last
+      assert_equal 4, manifest['row_count']
+    end
+  end
+
+  test "import:run gives an XML table's row_identifier: uuid as a UUIDv7, one per record, on every klass's rows" do
+    with_import_files(SHARED_MAPPING.merge('row_identifier' => 'uuid'), SHARED_SOURCE, 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
+      run_import
+
+      read = ->(name) { read_rows("#{output_dir}/#{source_name}.#{name}.mapped.jsonl", 'jsonl') }
+      a, b = read.call('linkage').pluck('row_identifier')
+      assert_match(/\A\h{8}-\h{4}-7\h{3}-[89ab]\h{3}-\h{12}\z/, a)
+      refute_equal a, b
+      assert_equal([a, a], read.call('treatment').pluck('row_identifier'))
+    end
+  end
+
+  test 'an XML table refuses a shared_klass no column has' do
+    error = assert_raises(ArgumentError) { NdrImportMapping.build_table(SHARED_MAPPING.merge('shared_klass' => 'Nope')) }
+    assert_equal 'shared_klass Nope is not the klass of any column', error.message
+  end
+
+  test 'import:run reads an XML source, one record per xml_record_xpath element' do
+    mapping = {
+      'klass' => 'Patient', 'xml_record_xpath' => 'record',
+      'columns' => [
+        { 'column' => 'name', 'mappings' => [{ 'field' => 'name' }] },
+        { 'column' => 'sex', 'xml_cell' => { 'relative_path' => 'demographics', 'attribute' => 'code' },
+          'mappings' => [{ 'field' => 'sex', 'map' => { 'M' => '1', 'F' => '2' } }] }
+      ]
+    }
+    source = '<?xml version="1.0"?><root>' \
+             '<record><name>Ann</name><demographics><sex code="F"/></demographics></record>' \
+             '<record><name>Bob</name><demographics><sex code="M"/></demographics></record></root>'
+
+    with_import_files(mapping, source, source_filename: 'source_data.xml') do |output_dir, source_name|
+      ENV['DELIMITER'] = '|' # ignored: an XML table has no delimiter
+      manifest = run_import
+
+      assert_equal [{ 'name' => 'Ann', 'sex' => '2' }, { 'name' => 'Bob', 'sex' => '1' }],
+                   read_rows("#{output_dir}/#{source_name}.patient.mapped.csv", 'csv')
+      assert_equal [{ 'name' => 'Ann', 'sex' => 'F' }, { 'name' => 'Bob', 'sex' => 'M' }],
+                   read_rows("#{output_dir}/#{source_name}.patient.raw.csv", 'csv')
+      assert_equal 2, manifest['row_count']
     end
   end
 

@@ -13,19 +13,22 @@ class NdrImportMapping
     def build(raw, baseline: {})
       baseline = baseline.is_a?(Hash) ? baseline.dup : {}
       mapping_type = fetch(raw, :mapping_type).to_s
+      drop_xml_options!(baseline) unless mapping_type == 'xml'
       if mapping_type == 'non_tabular'
         baseline.delete('header_lines')
         build_non_tabular(raw, baseline)
       else
         NON_TABULAR_TABLE_OPTIONS.each { |key| baseline.delete(key) }
-        build_tabular(raw, baseline, fixed_width: mapping_type == 'fixed_width')
+        build_tabular(raw, baseline, fixed_width: mapping_type == 'fixed_width', xml: mapping_type == 'xml')
       end
     end
 
-    def build_tabular(raw, baseline, fixed_width: false)
+    # An XML table has no header lines, and keeps a blank xml_record_xpath so it's still read as XML.
+    def build_tabular(raw, baseline, fixed_width: false, xml: false)
       baseline.merge(
         'klass' => fetch(raw, :klass).presence,
-        'header_lines' => fetch(raw, :header_lines).presence&.to_i,
+        'header_lines' => (fetch(raw, :header_lines).presence&.to_i unless xml),
+        'xml_record_xpath' => (fetch(raw, :xml_record_xpath).to_s if xml),
         'columns' => build_columns(raw, baseline, non_tabular: false, fixed_width: fixed_width)
       ).compact
     end
@@ -74,6 +77,8 @@ class NdrImportMapping
         'klass' => build_klass(fetch(column, :klass)),
         'do_not_capture' => truthy?(fetch(column, :do_not_capture)) || nil,
         'decode' => build_decode(column),
+        # The form's XML fields are blank for any other type, so this leaves its columns alone.
+        'xml_cell' => patch_xml_cell(column, baseline_column['xml_cell']),
         'mappings' => build_field_mappings(column, baseline_column).presence
       )
       built['non_tabular_cell'] = cell if non_tabular
@@ -138,7 +143,7 @@ class NdrImportMapping
       as_pairs(fetch(column, :mappings)).filter_map do |key, field_mapping|
         next if fetch(field_mapping, :field).blank?
 
-        build_field_mapping(field_mapping, baseline_mappings[key.to_i] || {})
+        build_field_mapping(field_mapping, baseline_mappings[key.to_i] || {}).merge(array_option(field_mapping)).compact
       end
     end
 
@@ -212,13 +217,9 @@ class NdrImportMapping
       build_regexp(form_text)
     end
 
-    def truthy?(value)
-      ActiveModel::Type::Boolean.new.cast(value)
-    end
+    def truthy?(value) = ActiveModel::Type::Boolean.new.cast(value)
 
-    def fetch(hash, key)
-      hash[key] || hash[key.to_s]
-    end
+    def fetch(hash, key) = hash[key] || hash[key.to_s]
 
     # Submitted columns/mappings are keyed by their original param index ("0", "2", ...), which
     # `ActionController::Parameters`/Hash preserve in insertion order; a plain Array (e.g. from a
