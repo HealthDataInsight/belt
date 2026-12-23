@@ -41,6 +41,14 @@ class SourceExtractor
     end
   end
 
+  # ndr_import adds :filename by inserting it into each row; an XML table is given it instead.
+  def filename_augmented_rows(table, rows, filename)
+    return super unless table.is_a?(NdrImportMapping::XmlTable)
+
+    table.filename = File.basename(filename)
+    rows
+  end
+
   def get_notifier(_total_records) = nil
 
   # Not needed without a notifier, and it would read a CSV source an extra time (with wc -l).
