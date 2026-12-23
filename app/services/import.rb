@@ -58,7 +58,7 @@ class Import
     @source_path = source_path
     @output_dir = output_dir
     # From the mapping alone, before reading rewrites a regexp column with the cell it matched.
-    @lineage = SqlglotLineage.queries(self)
+    @lineage = Lineage::Sqlglot.queries(self)
   end
 
   def path_for(klass, kind)
@@ -89,7 +89,7 @@ class Import
       'versions' => { 'ndr_import' => NdrImport::VERSION, 'ruby' => RUBY_VERSION } }
   end
 
-  # Writes OUTPUT_DIR/<source>.lineage.json: each mapped file written, as its SqlglotLineage
+  # Writes OUTPUT_DIR/<source>.lineage.json: each mapped file written, as its Lineage::Sqlglot
   # {table name => SQL}, which is sqlglot lineage()'s `sources` as it stands. Returns its path.
   def write_lineage
     @lineage_path = File.join(@output_dir, "#{File.basename(source_path, '.*')}.lineage.json")

@@ -23,7 +23,7 @@ namespace :import do
     import = Import.new(mapping_path, source_path, output_dir, format, ENV['DELIMITER'].presence)
     # Each reporter wraps the run and reports what it returns. DagsterPipes is a no-op unless launched under it.
     run = -> { DagsterPipes.run { import.run } }
-    lineages.include?('openlineage') ? OpenLineage.run(import, &run) : run.call
+    lineages.include?('openlineage') ? Lineage::OpenLineage.run(import, &run) : run.call
     import.write_lineage if lineages.include?('sqlglot')
     puts JSON.pretty_generate(import.manifest)
   rescue StandardError => e
