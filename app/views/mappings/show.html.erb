@@ -123,6 +123,15 @@
           text-decoration: none;
         }
 
+        /* An array: true field's items, in an output cell (MappingsHelper#format_cell). */
+        .cell-list-item {
+          display: inline-block;
+          margin: 0 0.25rem 0.125rem 0;
+          padding: 0 0.375rem;
+          border: 1px solid rgba(100, 116, 139, 0.45);
+          border-radius: 9999px;
+        }
+
         /* Dim at rest (every captured instance, so overall pattern coverage is visible);
            full-strength once source-highlight-controller.js selects a column/instance.
            rgb(72 49 144) is --color-hdi-indigo (see design_system-hdi's hdi.scss) -- a literal

@@ -53,6 +53,24 @@
       </label>
     </div>
 
+    <%# Where this column's value sits inside each record: the element named above, under this
+        path (blank for a direct child of the record), or one of its attributes. %>
+    <div data-mapping-tabs-target="panel" data-tabs-group="mapping_type" data-tab="xml"
+         class="<%= "hidden" unless mapping_type == "xml" %> mt-2 flex flex-wrap items-end gap-4">
+      <label class="flex flex-col gap-0.5">
+        <span class="text-xs text-slate-500 dark:text-slate-400">XML: path within the record (optional)</span>
+        <%= text_field_tag "mapping[columns][#{column_index}][xml_relative_path]",
+              column["xml_relative_path"], placeholder: "e.g. demographics",
+              class: "hdi-input w-48! text-sm font-mono" %>
+      </label>
+      <label class="flex flex-col gap-0.5">
+        <span class="text-xs text-slate-500 dark:text-slate-400">XML: attribute (optional)</span>
+        <%= text_field_tag "mapping[columns][#{column_index}][xml_attribute]",
+              column["xml_attribute"], placeholder: "e.g. code",
+              class: "hdi-input w-32! text-sm font-mono" %>
+      </label>
+    </div>
+
     <div data-mapping-tabs-target="panel" data-tabs-group="mapping_type" data-tab="non_tabular"
          class="<%= "hidden" unless mapping_type == "non_tabular" %> mt-2 flex flex-wrap items-end gap-4">
       <label class="flex flex-col gap-0.5">
@@ -79,7 +97,7 @@
   <div class="hdi-card mb-2 <%= "hidden" if Array(column["mappings"]).empty? %>" data-fields-card>
     <div class="hdi-card__content" data-fields-list>
       <% Array(column["mappings"]).each_with_index do |field_mapping, field_index| %>
-        <%= render "field_mapping_fields", column_index: column_index, field_index: field_index, field_mapping: field_mapping %>
+        <%= render "field_mapping_fields", column_index: column_index, field_index: field_index, field_mapping: field_mapping, mapping_type: mapping_type %>
       <% end %>
     </div>
   </div>
