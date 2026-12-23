@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An XML element repeated directly in the record, mapped without `array:`, lands a row per repeat instead of aborting the import (#162).
 - Changing the row-limit dropdown after the cached file is lost, or when the server returns an error, shows a message instead of wiping the source pane.
 - Changing the row-limit dropdown while a dropped file is still uploading, or changing it twice quickly, no longer shows a sample of the wrong file.
 - MegaLinter's stylelint check reads `.scss` stylesheets as SCSS instead of failing to parse them as plain CSS.

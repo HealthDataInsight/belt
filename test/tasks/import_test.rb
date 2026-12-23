@@ -482,6 +482,19 @@ class ImportTaskTest < ActiveSupport::TestCase
     ]
   }.freeze
 
+  test 'import:run writes a row per element repeated directly in an XML record, its raw value under the raw name' do
+    mapping = { 'xml_record_xpath' => 'Book', 'columns' => [{ 'column' => 'Author', 'klass' => 'Author', 'mappings' => [{ 'field' => 'name' }] }] }
+    source = '<Books><Book><Author>Ann</Author><Author>Bob</Author></Book></Books>'
+
+    with_import_files(mapping, source, 'jsonl', source_filename: 'b.xml') do |output_dir, source_name|
+      run_import
+
+      read = ->(name) { read_rows("#{output_dir}/#{source_name}.#{name}.jsonl", 'jsonl') }
+      assert_equal [{ 'name' => 'Ann' }, { 'name' => 'Bob' }], read.call('author.mapped')
+      assert_equal [{ 'author' => 'Ann' }, { 'author' => 'Bob' }], read.call('author.raw')
+    end
+  end
+
   test 'import:run writes no row for a klass an XML record has no element for' do
     mapping = SHARED_MAPPING.except('shared_klass').merge('columns' => SHARED_MAPPING['columns'].map { _1.merge('klass' => _1['klass'].sub('Linkage', 'Record')) })
 

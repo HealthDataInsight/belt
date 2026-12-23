@@ -101,25 +101,25 @@ class NdrImportXmlArraysTest < ActiveSupport::TestCase
                  rows.last(2))
   end
 
-  test 'a list directly in the record, without array: true, is left to ndr_import: a record per repeat' do
+  test 'a list directly in the record, without array: true, is a record per repeat, its raw value under its own name' do
     rows = records([ID, planned(array: nil), START, surgeon])
 
-    assert_equal([['CosdRecord#1', { 'planned' => '01' }, { 'plannedcancertreatmenttype[1]' => '01' }],
-                  ['CosdRecord#2', { 'planned' => '02' }, { 'plannedcancertreatmenttype[2]' => '02' }],
-                  ['CosdRecord#3', { 'planned' => '05' }, { 'plannedcancertreatmenttype[3]' => '05' }]],
+    assert_equal([['CosdRecord#1', { 'planned' => '01' }, { 'plannedcancertreatmenttype' => '01' }],
+                  ['CosdRecord#2', { 'planned' => '02' }, { 'plannedcancertreatmenttype' => '02' }],
+                  ['CosdRecord#3', { 'planned' => '05' }, { 'plannedcancertreatmenttype' => '05' }]],
                  rows.first(3))
     assert_equal ['CosdRecord', { 'id' => 'REC-2', 'planned' => '06' }, { 'id' => 'REC-2', 'plannedcancertreatmenttype' => '06' }],
                  rows[5]
   end
 
-  test 'a list in a section, without array: true, is left to ndr_import: the last occurrence wins' do
+  test 'a list in a section, without array: true, is left to ndr_import: the last occurrence wins, raw too' do
     rows = records([ID, planned, START, surgeon(array: nil)])
 
     assert_equal ['CosdTreatment#2', { 'start' => '2024-03-01', 'surgeon' => 'C444' },
-                  { 'start' => '2024-03-01', 'surgeon[1]' => 'C222', 'surgeon[2]' => '', 'surgeon[3]' => 'C444' }],
+                  { 'start' => '2024-03-01', 'surgeon' => 'C444' }],
                  rows[2]
-    assert_equal([['CosdTreatment#1', { 'surgeon' => 'C555' }, { 'surgeon[1]' => 'C555' }],
-                  ['CosdTreatment#2', { 'surgeon' => 'C666' }, { 'surgeon[2]' => 'C666' }]],
+    assert_equal([['CosdTreatment#1', { 'surgeon' => 'C555' }, { 'surgeon' => 'C555' }],
+                  ['CosdTreatment#2', { 'surgeon' => 'C666' }, { 'surgeon' => 'C666' }]],
                  rows.last(2))
   end
 
