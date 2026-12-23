@@ -1,0 +1,17 @@
+---
+# Each book is a Book row and each of its chapters a Chapter row. Neither has an id to join them
+# by, so row_identifier: uuid gives every row read from one book the same id: a UUIDv7.
+- xml_record_xpath: Book
+  row_identifier: uuid
+  columns:
+    - column: Title
+      klass: Book
+      mappings: [{ field: title }]
+    - column: Number
+      klass: Chapter
+      xml_cell: { relative_path: Chapter, klass_section: Chapter }
+      mappings: [{ field: number }]
+    - column: Heading
+      klass: Chapter
+      xml_cell: { relative_path: Chapter, klass_section: Chapter }
+      mappings: [{ field: heading }]

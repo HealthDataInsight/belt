@@ -1,0 +1,27 @@
+<Books>
+  <Book>
+    <Title>Book One</Title>
+    <Author>Ann</Author>
+    <Author role="editor">Bob</Author>
+    <Category><Id>1</Id><Name>Fiction</Name></Category>
+  </Book>
+  <Book>
+    <Title>Book Two</Title>
+    <Author role="writer">Cat</Author>
+    <Author>Dan</Author>
+    <Author role="editor">Eve</Author>
+    <Category><Id>1</Id><Name>Fiction</Name></Category>
+    <Category><Id>3</Id><Name>Science Fiction</Name></Category>
+  </Book>
+  <Book>
+    <Title>Book Three</Title>
+    <Author role="writer">Fay</Author>
+    <Author role="illustrator"/>
+    <Author>Gus</Author>
+    <Category><Id>2</Id></Category>
+  </Book>
+  <Book>
+    <Title>Book Four</Title>
+    <Author role="writer">Hal</Author>
+  </Book>
+</Books>

@@ -64,9 +64,25 @@ class MappingDraft
   end
 
   # [2]-style indices mark a repeated element; ndr_import maps each repeat by its unindexed column.
+  # A repeated element with more than one part (attributes, text) is a list of records, its field
+  # named after the element and each part after its attribute, or "text".
   def self.xml_columns(gem_table, records, xpaths)
     repeats = xpaths.select { repeat?(_1) }.map { unindexed(_1) }
-    xpaths.map { unindexed(_1) }.uniq.map { xml_column(gem_table, records, _1, array: repeats.include?(_1)) }
+    unique = xpaths.map { unindexed(_1) }.uniq
+    parted = unique.group_by { element_of(_1) }.select { |_, group| group.many? && repeats.intersect?(group) }
+    unique.map do |xpath|
+      column = xml_column(gem_table, records, xpath, array: repeats.include?(xpath))
+      parted.key?(element_of(xpath)) ? as_part(column, element_of(xpath), xpath) : column
+    end
+  end
+
+  def self.element_of(xpath) = xpath.sub(%r{/@[^/]+\z}, '')
+
+  def self.as_part(column, element, xpath)
+    part = xpath[%r{/@([^/]+)\z}, 1] || 'text'
+    field = field_name(element.tr('/', ' '))
+    mappings = column['mappings'].map { _1.merge('field' => field, 'array' => { 'part' => part }) }
+    column.merge('mappings' => mappings)
   end
 
   def self.unindexed(xpath) = xpath.gsub(/\[\d+\]/, '')

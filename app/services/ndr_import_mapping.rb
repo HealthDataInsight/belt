@@ -26,7 +26,8 @@ class NdrImportMapping
 
     check_indices(columns)
 
-    options = source_options.merge('klass' => klass_for(mapping, columns), 'columns' => columns)
+    options = source_options.merge(mapping.slice('row_identifier'),
+                                   'klass' => klass_for(mapping, columns), 'columns' => columns)
     return xml_table(mapping, options) if xml?(mapping)
 
     footer_lines = mapping['footer_lines'] || 0
@@ -113,6 +114,9 @@ class NdrImportMapping
       'klass' => mapping['klass'],
       'header_lines' => mapping['header_lines'],
       'xml_record_xpath' => mapping['xml_record_xpath'],
+      'row_identifier' => mapping['row_identifier']&.to_s,
+      'shared_klass' => mapping['shared_klass'],
+      'metadata_klass' => mapping['metadata_klass'],
       'columns' => Array(mapping['columns']).map do |column|
         column_to_form(column, non_tabular: false, fixed_width: fixed_width).merge(xml_cell_to_form(column['xml_cell']))
       end
@@ -127,6 +131,7 @@ class NdrImportMapping
       'end_line_pattern' => regexp_source(mapping['end_line_pattern']),
       'start_in_a_record' => mapping['start_in_a_record'],
       'end_in_a_record' => mapping['end_in_a_record'],
+      'row_identifier' => mapping['row_identifier']&.to_s,
       'columns' => Array(mapping['columns']).map { |column| column_to_form(column, non_tabular: true) }
     }
   end
@@ -137,7 +142,7 @@ class NdrImportMapping
       # A column defined via `standard_mapping:` instead of `column:` has no name of its own —
       # fall back to the standard mapping's name so the field doesn't render blank, mirroring
       # NdrImport::NonTabular::ColumnMapping's own name-fallback chain.
-      'column' => column['column'] || column['standard_mapping'],
+      'column' => column_name_to_form(column['column']) || column['standard_mapping'],
       'standard_mapping' => column['standard_mapping'],
       'klass' => klass_to_form(column['klass']),
       'do_not_capture' => column['do_not_capture'],
@@ -150,6 +155,14 @@ class NdrImportMapping
 
     form
   end
+
+  # A virtual column (:filename, :xmlns) is a Symbol, shown as typed in YAML.
+  def self.column_name_to_form(name) = name.is_a?(Symbol) ? name.inspect : name
+
+  # Inverse of .column_name_to_form; any other name stays a String.
+  def self.column_name(name) = VIRTUAL_COLUMNS.include?(name) ? name.delete_prefix(':').to_sym : name
+
+  VIRTUAL_COLUMNS = %w[:filename :xmlns].freeze
 
   # %w[Patient Test#1] -> "Patient, Test#1" (inverse of FormPatching#build_klass).
   def self.klass_to_form(klass) = Array(klass).flatten.join(', ').presence
@@ -176,7 +189,8 @@ class NdrImportMapping
     FIELD_MAPPING_FORM_KEYS.index_with { field_mapping[_1] }.merge(
       'clean' => field_mapping['clean']&.to_s,
       'keep_blank_values' => field_mapping['compact'] == false,
-      'replace' => replace_to_form(field_mapping['replace'])
+      'replace' => replace_to_form(field_mapping['replace']),
+      'array_part' => (field_mapping['array']['part'] if field_mapping['array'].is_a?(Hash))
     )
   end
 

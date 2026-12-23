@@ -105,18 +105,20 @@ class Import
 
   # Each base klass's columns, from the mapping: the union across its #n instances and every table
   # that maps to it, in mapping order. Built before any reading, as reading a header replaces a
-  # regexp column with the name it matched. @lists holds, in the same shape, the columns whose values
-  # are lists: array: true fields, and their columns' raw values (config/initializers/ndr_import_xml_arrays.rb).
+  # regexp column with the name it matched. @lists holds, per klass and kind, the columns whose values
+  # are lists -- array fields, and their columns' raw values (config/initializers/ndr_import_xml_arrays.rb)
+  # -- each with its parts: none for a list of strings, or the fields of each record in a list of records.
   def build_schema
-    new_schema = -> { Hash.new { |hash, klass| hash[klass] = { 'mapped' => [], 'raw' => [] } } }
-    @lists = new_schema.call
-    new_schema.call.tap do |schema|
+    @lists = Hash.new { |hash, klass| hash[klass] = { 'mapped' => {}, 'raw' => {} } }
+    Hash.new { |hash, klass| hash[klass] = { 'mapped' => [], 'raw' => [] } }.tap do |schema|
       tables.each do |table|
         NdrImportMapping.klass_columns(table).each do |instance, columns|
           klass = self.class.base_klass(instance)
           add_to_schema(schema[klass], @lists[klass], table, columns)
         end
       end
+      # A raw value is records only where columns with different parts share it.
+      @lists.each_value { |lists| lists['raw'].transform_values! { _1.one? ? [] : _1 } }
     end
   end
 
@@ -133,15 +135,20 @@ class Import
     klass_schema['mapped'] |= ['row_identifier'] if table.row_identifier
   end
 
-  # A column with array: true fields: those fields are lists, and so is its raw value.
+  # A column with array fields: those fields are lists, and so is its raw value.
   def add_lists(klass_lists, column)
-    fields = Array(column['mappings']).select { _1['array'] }.map { _1['field'].to_s }
-    return if fields.empty?
+    arrays = Array(column['mappings']).select { _1['array'] }
+    return if arrays.empty?
     # A CSV cell can't hold a list, so CSV refuses a field that lands repeats as an array.
-    raise ArgumentError, 'FORMAT=csv cannot write array: true fields, use FORMAT=jsonl or parquet' if @format == 'csv'
+    raise ArgumentError, 'FORMAT=csv cannot write array fields, use FORMAT=jsonl or parquet' if @format == 'csv'
 
-    klass_lists['mapped'] |= fields
-    klass_lists['raw'] |= [(column['rawtext_name'] || column['column']).to_s.downcase]
+    arrays.each { add_list(klass_lists['mapped'], _1['field'].to_s, _1['array']) }
+    add_list(klass_lists['raw'], (column['rawtext_name'] || column['column']).to_s.downcase, arrays.first['array'])
+  end
+
+  # array: { part: <name> } adds a part to the list's records; array: true leaves a list of strings.
+  def add_list(lists, name, array)
+    lists[name] = lists.fetch(name, []) | Array(array.is_a?(Hash) ? array['part'].to_s : nil)
   end
 
   # A column's [raw fields, mapped fields]. map_columname_to writes a field in both.

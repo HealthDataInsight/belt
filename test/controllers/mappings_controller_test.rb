@@ -444,4 +444,61 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match(%r{aria-selected="false"[^>]*>Foo \(1\)</button>}m, response.body)
     assert_match(%r{aria-selected="true"[^>]*>Bar \(1\)</button>}m, response.body)
   end
+
+  test 'the XML list of records example shows the part each column gives, and previews the records as a table' do
+    get root_path(example: '06_xml_list_of_records')
+
+    assert_response :success
+    assert_select 'input[name="mapping[columns][1][mappings][0][array_part]"][value=role]'
+    assert_select 'input[name="mapping[columns][2][mappings][0][array_part]"][value=name]'
+
+    post preview_path, params: { active_tab: 'yaml', source: Rails.root.join('examples/06_xml_list_of_records.xml').read,
+                                 mapping_yaml: Rails.root.join('examples/06_xml_list_of_records.yml').read }, headers: TURBO_STREAM_HEADERS
+    assert_match '<tr><td>writer</td><td>Cat</td></tr><tr><td><span class="cell-null">null</span></td><td>Dan</td></tr>', response.body
+  end
+
+  test 'the form tab keeps each column\'s part, and previews the records as a table' do
+    columns = { '0' => { column: 'Title', mappings: { '0' => { field: 'title' } } },
+                '1' => { column: 'Author', xml_attribute: 'role',
+                         mappings: { '0' => { field: 'author', array: '1', array_part: 'role' } } },
+                '2' => { column: 'Author', mappings: { '0' => { field: 'author', array: '1', array_part: 'name' } } },
+                '3' => { column: 'Id', xml_relative_path: 'Category',
+                         mappings: { '0' => { field: 'category', array: '1', array_part: 'id' } } },
+                '4' => { column: 'Name', xml_relative_path: 'Category',
+                         mappings: { '0' => { field: 'category', array: '1', array_part: 'name' } } } }
+
+    post preview_path, params: { active_tab: 'form', source: Rails.root.join('examples/06_xml_list_of_records.xml').read,
+                                 mapping: { mapping_type: 'xml', klass: 'Book', xml_record_xpath: 'Book', columns: columns },
+                                 mapping_yaml: '' }, headers: TURBO_STREAM_HEADERS
+
+    assert_match '<tr><td>writer</td><td>Cat</td></tr><tr><td><span class="cell-null">null</span></td><td>Dan</td></tr>', response.body
+    assert_match '<tr><td>1</td><td>Fiction</td></tr><tr><td>3</td><td>Science Fiction</td></tr>', response.body
+    assert_match 'part: role', response.body
+  end
+
+  test 'the row identifier example shows its row_identifier and sections in the form' do
+    get root_path(example: '07_xml_row_identifier')
+
+    assert_select 'select[name="mapping[row_identifier]"] option[selected][value=uuid]'
+    assert_select 'input[name="mapping[columns][1][xml_klass_section]"][value=Chapter]'
+  end
+
+  test 'the form tab sets row_identifier, a klass section and a virtual column' do
+    columns = { '0' => { column: ':xmlns', klass: 'Book', mappings: { '0' => { field: 'namespace' } } },
+                '1' => { column: 'Title', klass: 'Book', mappings: { '0' => { field: 'title' } } },
+                '2' => { column: 'Number', klass: 'Chapter', xml_relative_path: 'Chapter', xml_klass_section: 'Chapter',
+                         mappings: { '0' => { field: 'number' } } },
+                '3' => { column: 'Heading', klass: 'Chapter', xml_relative_path: 'Chapter', xml_klass_section: 'Chapter',
+                         mappings: { '0' => { field: 'heading' } } } }
+
+    post preview_path, params: { active_tab: 'form', source: Rails.root.join('examples/07_xml_row_identifier.xml').read,
+                                 mapping: { mapping_type: 'xml', xml_record_xpath: 'Book', row_identifier: 'uuid',
+                                            columns: columns },
+                                 mapping_yaml: '' }, headers: TURBO_STREAM_HEADERS
+
+    assert_match 'row_identifier: uuid', response.body
+    assert_match 'column: :xmlns', response.body
+    assert_match 'klass_section: Chapter', response.body
+    assert_match(/\h{8}-\h{4}-7\h{3}-/, response.body)
+  end
 end

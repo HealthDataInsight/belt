@@ -132,6 +132,17 @@
           border-radius: 9999px;
         }
 
+        /* A list of records, in an output cell: a row per record, a column per part. */
+        .cell-records { border-collapse: collapse; font-size: 0.75rem; }
+        .cell-records th, .cell-records td {
+          padding: 0.0625rem 0.5rem;
+          border: 1px solid rgba(100, 116, 139, 0.35);
+          text-align: left;
+          white-space: nowrap;
+        }
+        .cell-records th { font-weight: 500; color: rgb(100, 116, 139); }
+        .cell-null { color: rgb(148, 163, 184); font-style: italic; }
+
         /* Dim at rest (every captured instance, so overall pattern coverage is visible);
            full-strength once source-highlight-controller.js selects a column/instance.
            rgb(72 49 144) is --color-hdi-indigo (see design_system-hdi's hdi.scss) -- a literal

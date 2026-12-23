@@ -63,4 +63,20 @@ class MappingDraftTest < ActiveSupport::TestCase
     assert_equal({ 'Id' => [nil], 'PlannedCancerTreatmentType' => [true], 'Start' => [nil], 'Surgeon' => [true] }, arrays)
     assert_nil MappingPreview.call(source: Rails.root.join('examples/05_xml_arrays.xml').read, mapping: draft).error
   end
+
+  # The first book's first author has only a name, so the column for the text comes first. A
+  # category's children aren't repeats themselves, only their section is, so they're drafted as a
+  # section's fields, as any other section's are.
+  test 'drafts an element that repeats with more than one part as a list of records, a column per part' do
+    source = Rails.root.join('examples/06_xml_list_of_records.xml').read
+    draft = MappingDraft.call(source: source)
+
+    assert_equal([['Title', nil, [{ 'field' => 'title' }]],
+                  ['Author', nil, [{ 'field' => 'author', 'array' => { 'part' => 'text' } }]],
+                  ['Author', { 'attribute' => 'role' }, [{ 'field' => 'author', 'array' => { 'part' => 'role' } }]],
+                  ['Id', { 'relative_path' => 'Category' }, [{ 'field' => 'category_id' }]],
+                  ['Name', { 'relative_path' => 'Category' }, [{ 'field' => 'category_name' }]]],
+                 draft['columns'].map { [_1['column'], _1['xml_cell'], _1['mappings']] })
+    assert_nil MappingPreview.call(source: source, mapping: draft).error
+  end
 end

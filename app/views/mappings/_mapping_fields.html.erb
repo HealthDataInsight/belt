@@ -12,6 +12,12 @@
       <%= text_field_tag "mapping[klass]", mapping["klass"], placeholder: "Patient",
             class: "hdi-input w-40! text-sm" %>
     </label>
+    <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
+      Row identifier
+      <%= select_tag "mapping[row_identifier]",
+            options_for_select([["None", ""], ["Index", "index"], ["UUID", "uuid"]], mapping["row_identifier"]),
+            title: "Adds a row_identifier field to every record: its index in the file, or a UUID", class: "hdi-select" %>
+    </label>
   </div>
 
   <div data-mapping-tabs-target="panel" data-tabs-group="mapping_type" data-tab="tabular"
@@ -35,6 +41,22 @@
       <span class="text-xs text-slate-500 dark:text-slate-400">Record element (xml_record_xpath, under the root)</span>
       <%= text_field_tag "mapping[xml_record_xpath]", mapping["xml_record_xpath"], placeholder: "e.g. record",
             class: "hdi-input text-sm font-mono" %>
+    </label>
+    <%# The record types the columns name, offered for the two below. %>
+    <datalist id="mapping_klasses">
+      <% Array(mapping["columns"]).flat_map { |column| column["klass"].to_s.split(",") }.map { |klass| klass.strip.sub(/#\d+\z/, "") }.compact_blank.uniq.each do |klass| %>
+        <option value="<%= klass %>"></option>
+      <% end %>
+    </datalist>
+    <label class="flex flex-col gap-0.5">
+      <span class="text-xs text-slate-500 dark:text-slate-400">Shared record type (shared_klass, optional)</span>
+      <%= text_field_tag "mapping[shared_klass]", mapping["shared_klass"], list: "mapping_klasses",
+            title: "Its fields are added to every other record type's rows", class: "hdi-input w-40! text-sm" %>
+    </label>
+    <label class="flex flex-col gap-0.5">
+      <span class="text-xs text-slate-500 dark:text-slate-400">File header record type (metadata_klass, optional)</span>
+      <%= text_field_tag "mapping[metadata_klass]", mapping["metadata_klass"], list: "mapping_klasses",
+            title: "Read once per file, from everything outside the records", class: "hdi-input w-40! text-sm" %>
     </label>
   </div>
 
