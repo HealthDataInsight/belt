@@ -409,6 +409,45 @@ class ImportTaskTest < ActiveSupport::TestCase
     assert_equal 'shared_klass Nope is not the klass of any column', error.message
   end
 
+  METADATA_MAPPING = SHARED_MAPPING.merge(
+    'metadata_klass' => 'Submission',
+    'columns' => [
+      { 'column' => 'Id', 'klass' => 'Submission', 'xml_cell' => { 'attribute' => 'root' }, 'mappings' => [{ 'field' => 'submission_id' }] },
+      { 'column' => 'Count', 'klass' => 'Submission', 'mappings' => [{ 'field' => 'record_count' }] },
+      *SHARED_MAPPING['columns']
+    ]
+  ).freeze
+
+  test "import:run writes an XML table's metadata_klass once per file, from the root's elements that aren't records" do
+    source = SHARED_SOURCE.sub('<x>', '<x><Id root="F1"/><Count>2</Count>')
+
+    with_import_files(METADATA_MAPPING, source, 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
+      manifest = run_import
+
+      read = ->(name) { read_rows("#{output_dir}/#{source_name}.#{name}.mapped.jsonl", 'jsonl') }
+      assert_equal [{ 'submission_id' => 'F1', 'record_count' => '2' }], read.call('submission')
+      assert_equal [{ 'record_id' => 'A' }, { 'record_id' => 'B' }], read.call('linkage')
+      assert_equal 5, manifest['row_count']
+      assert_equal 'SELECT "Id" AS "submission_id", "Count" AS "record_count" FROM belt_source.mapping.mapping',
+                   Lineage::Sqlglot.queries(Import.new(ENV.fetch('MAPPING'), ENV.fetch('SOURCE'), output_dir, 'jsonl'))['Submission'].last
+    end
+
+    # A file with no records still says what it was
+    with_import_files(METADATA_MAPPING, '<x><Id root="F2"/><Count>0</Count></x>', 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
+      run_import
+
+      assert_equal [{ 'submission_id' => 'F2', 'record_count' => '0' }], read_rows("#{output_dir}/#{source_name}.submission.mapped.jsonl", 'jsonl')
+    end
+  end
+
+  { 'Nope' => 'metadata_klass Nope is not the klass of any column',
+    'Linkage' => 'shared_klass and metadata_klass must differ' }.each do |klass, message|
+    test "an XML table refuses metadata_klass #{klass}" do
+      error = assert_raises(ArgumentError) { NdrImportMapping.build_table(METADATA_MAPPING.merge('metadata_klass' => klass)) }
+      assert_equal message, error.message
+    end
+  end
+
   test 'import:run reads an XML source, one record per xml_record_xpath element' do
     mapping = {
       'klass' => 'Patient', 'xml_record_xpath' => 'record',

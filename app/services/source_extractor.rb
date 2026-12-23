@@ -31,6 +31,16 @@ class SourceExtractor
     end
   end
 
+  # An XML table with a metadata_klass reads each file's metadata before its records.
+  def yield_tables_and_their_content(filename, tables)
+    return enum_for(:yield_tables_and_their_content, filename, tables) unless block_given?
+
+    super do |mapping, content|
+      mapping.read_metadata(filename) if mapping.try(:metadata_klass)
+      yield mapping, content
+    end
+  end
+
   def get_notifier(_total_records) = nil
 
   # Not needed without a notifier, and it would read a CSV source an extra time (with wc -l).

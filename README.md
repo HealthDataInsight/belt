@@ -87,6 +87,10 @@ included. `row_identifier` works for XML too: `index` is the record's place in i
 is a UUIDv7 (ndr_import gives other tables a v4). With a `shared_klass`, it's one per record, on every
 klass's rows. `examples/05_xml_arrays.yml` uses a `shared_klass`.
 
+A file header (or anything else outside the records) can be mapped like a record, on a klass
+named as the table's `metadata_klass`. It's read once per file, records left out, and written as
+one row per file, even when the file has no records.
+
 Output files are named the way ndr_parquet names them, two per klass, whatever the format:
 
 ```text

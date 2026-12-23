@@ -80,6 +80,7 @@ class MappingPreview
   # (config/initializers/ndr_import_capture_tracking.rb), placed in the source by XmlHighlights.
   def build_xml_rows(table, records)
     Thread.current[:ndr_import_xml_nodes] = []
+    table.metadata_from(@xml_root) if table.metadata_klass
     rows = transform(table, records)
     @highlights = XmlHighlights.call(@source, Thread.current[:ndr_import_xml_nodes], table)
     rows
@@ -92,7 +93,7 @@ class MappingPreview
   # external entities or anything off the network.
   def xml_records
     xpath = @mapping['xml_record_xpath'].presence || raise('Say which element is a record (xml_record_xpath)')
-    root = Nokogiri::XML(@source).root || raise('Source is not XML')
+    root = @xml_root = Nokogiri::XML(@source).root || raise('Source is not XML')
     return root.xpath(xpath) unless @mapping['pattern_match_record_xpath']
 
     root.element_children.select { |element| element.name.match?(Regexp.new(xpath)) }

@@ -9,19 +9,42 @@ class NdrImportMapping
   # - row_identifier works: ndr_import's XML table ignores it. index is the record's place in its
   #   file; uuid is a UUIDv7 (where ndr_import's tabular tables give a v4). Given a shared_klass,
   #   it's the shared klass's, copied in with its other fields.
+  # - metadata_klass, if the table names one, is read once per file from everything outside its
+  #   records (a header, say), with the same column mappings as a record, and written as one row
+  #   per file. Records don't read its columns.
   class XmlTable < NdrImport::Xml::Table
-    def self.all_valid_options = super + %w[shared_klass]
+    def self.all_valid_options = super + %w[shared_klass metadata_klass]
 
     # What a mapping gives the table, in the prototyper as well as bin/import.
-    MAPPING_OPTIONS = (XML_OPTIONS + %w[shared_klass row_identifier]).freeze
+    MAPPING_OPTIONS = (XML_OPTIONS + %w[shared_klass metadata_klass row_identifier]).freeze
 
-    attr_reader :shared_klass
+    attr_reader :shared_klass, :metadata_klass
+
+    # The file's metadata element (XmlMetadata), read before its records.
+    attr_writer :metadata
 
     def initialize(options = {})
       super
-      return if shared_klass.nil? || klasses.include?(shared_klass)
+      { 'shared_klass' => shared_klass, 'metadata_klass' => metadata_klass }.each do |option, klass|
+        next if klass.nil? || klasses.include?(klass)
 
-      raise ArgumentError, "shared_klass #{shared_klass} is not the klass of any column"
+        raise ArgumentError, "#{option} #{klass} is not the klass of any column"
+      end
+      return unless shared_klass && shared_klass == metadata_klass
+
+      raise ArgumentError, 'shared_klass and metadata_klass must differ'
+    end
+
+    def read_metadata(path) = self.metadata = XmlMetadata.from_file(path, method(:record_element?))
+
+    def metadata_from(root) = self.metadata = XmlMetadata.from_root(root, method(:record_element?))
+
+    # The metadata klass's row, then the records'.
+    def transform(lines, &)
+      return enum_for(:transform, lines) unless block_given?
+
+      yield_metadata(&) if metadata_klass && @metadata
+      super
     end
 
     # ndr_import yields a record element's klasses one at a time unless asked for them together.
@@ -32,7 +55,7 @@ class NdrImportMapping
 
       identifier = row_identifier_for(index)
       super do |records|
-        shared, own = records.partition { |instance, _, _| shared?(instance) }
+        shared, own = shared_and_own(records)
         shared_fields = shared.dig(0, 1) || { rawtext: {} }
         shared_fields = shared_fields.merge('row_identifier' => identifier) if identifier
         shared.each { |instance, _, record_index| yield instance, shared_fields, record_index }
@@ -52,7 +75,7 @@ class NdrImportMapping
 
       shared = masks.select { |instance, _| shared?(instance) }.values
       masks.to_h do |instance, columns|
-        next [instance, columns] if shared?(instance)
+        next [instance, columns] if shared?(instance) || metadata?(instance)
 
         [instance, columns.each_with_index.map { |column, at| shared_column(shared, at) || column }]
       end
@@ -66,6 +89,32 @@ class NdrImportMapping
     def shared_column(shared, at) = shared.map { _1[at] }.find { !_1['do_not_capture'] }
 
     def shared?(instance) = shared_klass && Import.base_klass(instance) == shared_klass
+
+    def metadata?(instance) = metadata_klass && Import.base_klass(instance) == metadata_klass
+
+    # A record's shared klass instances, and its own; the metadata klass is read once per file instead.
+    def shared_and_own(records)
+      records.reject { |instance, _, _| metadata?(instance) }.partition { |instance, _, _| shared?(instance) }
+    end
+
+    # A child of the root that is a record, or holds them, by its name.
+    def record_element?(name)
+      pattern_match_record_xpath ? name.match?(Regexp.new(xml_record_xpath)) : name == xml_record_xpath.split('/').first
+    end
+
+    # The preview's highlights pair what was read with the source's own records, which the
+    # metadata isn't one of (config/initializers/ndr_import_capture_tracking.rb).
+    def yield_metadata
+      tracked = Thread.current[:ndr_import_xml_nodes]
+      Thread.current[:ndr_import_xml_nodes] = nil
+      augment_and_validate_column_mappings_for(@metadata)
+      line = xml_line_from(@metadata)
+      masked_mappings.each do |instance, mappings|
+        yield instance, mapped_line(line, mappings), 0 if metadata?(instance)
+      end
+    ensure
+      Thread.current[:ndr_import_xml_nodes] = tracked
+    end
 
     def row_identifier_for(index)
       case row_identifier.to_s
