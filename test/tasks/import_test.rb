@@ -473,6 +473,26 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
+  test "import:run maps the virtual :filename column onto an XML table's rows, its metadata_klass's included" do
+    mapping = {
+      'xml_record_xpath' => 'r', 'metadata_klass' => 'Submission',
+      'columns' => [
+        { 'column' => 'Count', 'klass' => 'Submission', 'mappings' => [{ 'field' => 'count' }] },
+        { 'column' => :filename, 'klass' => 'Submission', 'mappings' => [{ 'field' => 'source_blob' }] },
+        { 'column' => 'Id', 'klass' => 'Record', 'mappings' => [{ 'field' => 'id' }] },
+        { 'column' => :filename, 'klass' => 'Record', 'mappings' => [{ 'field' => 'source_blob' }] }
+      ]
+    }
+
+    with_import_files(mapping, '<x><Count>2</Count><r><Id>A</Id></r><r><Id>B</Id></r></x>', 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
+      run_import
+
+      read = ->(name) { read_rows("#{output_dir}/#{source_name}.#{name}.mapped.jsonl", 'jsonl') }
+      assert_equal [{ 'count' => '2', 'source_blob' => 's.xml' }], read.call('submission')
+      assert_equal [{ 'id' => 'A', 'source_blob' => 's.xml' }, { 'id' => 'B', 'source_blob' => 's.xml' }], read.call('record')
+    end
+  end
+
   test 'import:run maps the virtual :filename column onto every row' do
     mapping = {
       'klass' => 'Patient', 'header_lines' => 1,

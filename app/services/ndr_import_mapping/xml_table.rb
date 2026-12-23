@@ -12,6 +12,8 @@ class NdrImportMapping
   # - metadata_klass, if the table names one, is read once per file from everything outside its
   #   records (a header, say), with the same column mappings as a record, and written as one row
   #   per file. Records don't read its columns.
+  # - the :filename column works: ndr_import adds it by inserting into each row, which an XML
+  #   record isn't, so it's given the file's name here instead.
   class XmlTable < NdrImport::Xml::Table
     def self.all_valid_options = super + %w[shared_klass metadata_klass]
 
@@ -22,6 +24,9 @@ class NdrImportMapping
 
     # The file's metadata element (XmlMetadata), read before its records.
     attr_writer :metadata
+
+    # The name of the file being read, for :filename columns (SourceExtractor sets it).
+    attr_writer :filename
 
     def initialize(options = {})
       super
@@ -82,6 +87,19 @@ class NdrImportMapping
     end
 
     private
+
+    # Read like any other column, but from no element, then given the file's name.
+    def xml_line_from(line)
+      super.each_with_index.map { |value, at| filename?(@augmented_columns[at]) ? @filename : value }
+    end
+
+    def build_xpath_from(column) = filename?(column) ? NOTHING : super
+
+    # Matches no element, so ndr_import (and the preview's tracking) read nothing for the column.
+    NOTHING = 'self::node()[false()]'.freeze
+    private_constant :NOTHING
+
+    def filename?(column) = column_name_from(column) == :filename
 
     def klasses = masked_mappings.keys.map { Import.base_klass(_1) }
 
