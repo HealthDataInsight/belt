@@ -45,7 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `bin/import` command-line import for orchestration tools. It reads every table in a mapping file and every sheet and archived file in the source in one pass, and writes CSV, JSONL or Parquet files named as ndr_parquet does, with columns from the mapping, a JSON manifest and Dagster Pipes reporting.
 - Docker image, whose default command serves the prototyper (no database needed), SBOM and weekly vulnerability scan.
 - Multi-klass mappings (column-level `klass`, including `#n` instances), with a record type field in the form.
-- OpenLineage events from `bin/import` (set `OPENLINEAGE_URL`), with column-level lineage recording whether each field is transformed, and one `content` pseudo field for non-tabular sources.
+- Opt-in column lineage as SQL for [sqlglot](https://sqlglot.com/sqlglot/lineage.html) (`BELT_LINEAGE=sqlglot`): `bin/import` writes `<source>.lineage.json` next to its output, with tables named `belt.<mapping>.<klass>`, not by path.
+- OpenLineage events from `bin/import` (set `BELT_LINEAGE=openlineage` and `OPENLINEAGE_URL`), with column-level lineage recording whether each field is transformed, and one `content` pseudo field for non-tabular sources.
 - CI boots the Docker image with its default command and waits for its `/up` health check to pass.
 - XML mappings can land a repeating element as one list with `array: true`, on its record's row or, given a `klass_section`, on each section's row; the raw value is a list too. The `xml_cell` settings that keep repeats on one row are implied. `bin/import` refuses such fields for CSV, and writes them as `list<string>` columns in Parquet (#143). The prototyper has a "Collect repeats into a list" option, shows lists item by item, drafts repeated elements as lists, and ships a COSD-shaped example.
 

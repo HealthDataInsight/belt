@@ -24,7 +24,7 @@ class ImportTaskTest < ActiveSupport::TestCase
   end
 
   teardown do
-    %w[MAPPING SOURCE OUTPUT_DIR FORMAT DELIMITER DAGSTER_PIPES_CONTEXT DAGSTER_PIPES_MESSAGES].each { |name| ENV.delete(name) }
+    %w[MAPPING SOURCE OUTPUT_DIR FORMAT DELIMITER BELT_LINEAGE OPENLINEAGE_URL DAGSTER_PIPES_CONTEXT DAGSTER_PIPES_MESSAGES].each { |name| ENV.delete(name) }
   end
 
   %w[csv jsonl parquet].each do |format|
@@ -119,6 +119,49 @@ class ImportTaskTest < ActiveSupport::TestCase
         { 'path' => "#{output_dir}/#{source_name}.test.raw.csv", 'klass' => 'Test', 'kind' => 'raw',
           'total_rows' => 2, 'columns' => %w[nhs test1 test2] }
       ], manifest['files']
+      assert_nil manifest['lineage'] # opt-in: no BELT_LINEAGE, no lineage file
+      assert_equal 4, Dir.children(output_dir).size
+    end
+  end
+
+  test 'import:run writes sqlglot lineage for each mapped file next to them when BELT_LINEAGE=sqlglot' do
+    with_import_files(MULTI_KLASS_MAPPING, "NHS,Name,Test1,Test2\n123,Ann,5,7\n") do |output_dir, source_name|
+      ENV['BELT_LINEAGE'] = 'sqlglot'
+      manifest = run_import
+
+      assert_equal "#{output_dir}/#{source_name}.lineage.json", manifest['lineage']
+      assert_equal({ 'belt.mapping.patient' => 'SELECT "NHS" AS "nhsnumber", "Name" AS "name" FROM belt_source.mapping.mapping',
+                     'belt.mapping.test' => 'SELECT "NHS" AS "nhsnumber", BELT_MERGE("Test1", "Test2") AS "result" ' \
+                                            'FROM belt_source.mapping.mapping' },
+                   JSON.parse(File.read(manifest['lineage'])))
+    end
+  end
+
+  { 'sqlglot,yes' => %r{Unknown BELT_LINEAGE yes, expected sqlglot and/or openlineage},
+    'openlineage' => /BELT_LINEAGE=openlineage needs OPENLINEAGE_URL/ }.each do |lineage, message|
+    test "import:run aborts on BELT_LINEAGE=#{lineage} (no OPENLINEAGE_URL), writing nothing" do
+      with_import_files(SEX_CODES_MAPPING, "Sex\nF\n") do |output_dir|
+        ENV['BELT_LINEAGE'] = lineage
+        error = nil
+        assert_output('', message) { error = assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
+
+        assert_not error.success?
+        assert_empty Dir.children(output_dir)
+      end
+    end
+  end
+
+  # Nothing listens on port 1, so an attempt to send shows up as OpenLineage's "couldn't send" warning.
+  { nil => false, 'openlineage' => true, ' sqlglot , openlineage ' => true }.each do |lineage, sends|
+    test "import:run #{sends ? 'sends' : 'does not send'} OpenLineage events with OPENLINEAGE_URL and BELT_LINEAGE=#{lineage.inspect}" do
+      with_import_files(SEX_CODES_MAPPING, "Sex\nF\n") do |_output_dir|
+        ENV['OPENLINEAGE_URL'] = 'http://127.0.0.1:1' # DevSkim: ignore DS162092
+        ENV['BELT_LINEAGE'] = lineage
+        stdout, stderr = capture_io { Rake::Task['import:run'].execute }
+
+        assert_equal sends, stderr.include?("OpenLineage: couldn't send START event")
+        assert_equal lineage.to_s.include?('sqlglot'), JSON.parse(stdout)['lineage'].present?
+      end
     end
   end
 
