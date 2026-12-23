@@ -314,7 +314,7 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     assert_equal %w[xml patient], form.values_at('mapping_type', 'xml_record_xpath')
     assert_equal %w[demographics code], form['columns'].first.values_at('xml_relative_path', 'xml_attribute')
     assert_equal mapping, NdrImportMapping.build(form.merge('header_lines' => '1'), baseline: mapping)
-    assert_instance_of NdrImport::Xml::Table, NdrImportMapping.build_table(mapping)
+    assert_kind_of NdrImport::Xml::Table, NdrImportMapping.build_table(mapping)
 
     tabular = NdrImportMapping.build(form.merge('mapping_type' => 'tabular'), baseline: mapping)
     assert_equal %w[klass columns], tabular.keys

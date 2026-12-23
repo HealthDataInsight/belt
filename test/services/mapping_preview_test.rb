@@ -351,10 +351,11 @@ class MappingPreviewTest < ActiveSupport::TestCase
     result = MappingPreview.call(source: source, mapping: mapping)
 
     assert_nil result.error
-    assert_equal([['CosdRecord', %w[01 02 05]], ['CosdTreatment#1', %w[C111]], ['CosdTreatment#2', %w[C222 C333 C444]],
-                  ['CosdRecord', %w[06]], ['CosdTreatment', %w[C555 C666]]],
+    assert_equal([['CosdLinkage', nil], ['CosdRecord', %w[01 02 05]], ['CosdTreatment#1', %w[C111]],
+                  ['CosdTreatment#2', %w[C222 C333 C444]],
+                  ['CosdLinkage', nil], ['CosdRecord', %w[06]], ['CosdTreatment', %w[C555 C666]]],
                  result.rows.map { |row| [row.klass, row.fields['planned'] || row.fields['surgeon']] })
-    assert_equal({ 'CosdRecord' => 2, 'CosdTreatment' => 3 }, result.tables.transform_values { _1[:rows].size })
+    assert_equal({ 'CosdLinkage' => 2, 'CosdRecord' => 2, 'CosdTreatment' => 3 }, result.tables.transform_values { _1[:rows].size })
     surgeons = result.highlights.select { _1.column == 'surgeon' }
     assert_equal([[['CosdTreatment#1'], 'C111'], [['CosdTreatment#2'], 'C222'], [['CosdTreatment#2'], 'C333']],
                  surgeons.first(3).map { |h| [h.klasses, source.split("\n")[h.line_number][h.start...h.finish]] })

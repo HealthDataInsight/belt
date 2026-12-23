@@ -80,6 +80,13 @@ section, give the column a `klass_section` and the list lands on each section's 
 `examples/05_xml_arrays.yml` has both. ndr_import's own `xml_cell` settings for repeats (`multiple`,
 `build_new_record`) are filled in to suit, and a column that sets one itself keeps it.
 
+A record writes no row for a klass it has no element for. To give every klass's rows the record's
+id, put the id on a klass of its own and name it the table's `shared_klass`: that klass is written
+once per record, and its fields are copied into every other klass's rows, each repeat of a section
+included. `row_identifier` works for XML too: `index` is the record's place in its file, and `uuid`
+is a UUIDv7 (ndr_import gives other tables a v4). With a `shared_klass`, it's one per record, on every
+klass's rows. `examples/05_xml_arrays.yml` uses a `shared_klass`.
+
 Output files are named the way ndr_parquet names them, two per klass, whatever the format:
 
 ```text

@@ -313,9 +313,9 @@ class ImportTaskTest < ActiveSupport::TestCase
                    read.call('cosd_record.mapped')
       assert_equal [{ 'id' => 'REC-1', 'plannedcancertreatmenttype' => %w[01 02 05] },
                     { 'id' => 'REC-2', 'plannedcancertreatmenttype' => %w[06] }], read.call('cosd_record.raw')
-      assert_equal [{ 'start' => '2024-02-01', 'surgeon' => %w[C111] },
-                    { 'start' => '2024-03-01', 'surgeon' => %w[C222 C333 C444] },
-                    { 'start' => '2024-04-01', 'surgeon' => %w[C555 C666] }], read.call('cosd_treatment.mapped')
+      assert_equal [{ 'id' => 'REC-1', 'start' => '2024-02-01', 'surgeon' => %w[C111] },
+                    { 'id' => 'REC-1', 'start' => '2024-03-01', 'surgeon' => %w[C222 C333 C444] },
+                    { 'id' => 'REC-2', 'start' => '2024-04-01', 'surgeon' => %w[C555 C666] }], read.call('cosd_treatment.mapped')
       assert_equal read.call('cosd_treatment.mapped'), read.call('cosd_treatment.raw')
     end
   end
@@ -330,9 +330,9 @@ class ImportTaskTest < ActiveSupport::TestCase
       path = ->(name) { "#{output_dir}/#{source_name}.#{name}.parquet" }
       assert_equal [{ 'id' => 'REC-1', 'planned' => %w[01 02 05] }, { 'id' => 'REC-2', 'planned' => %w[06] }],
                    read_rows(path.call('cosd_record.mapped'), 'parquet')
-      assert_equal [{ 'start' => '2024-02-01', 'surgeon' => %w[C111] },
-                    { 'start' => '2024-03-01', 'surgeon' => %w[C222 C333 C444] },
-                    { 'start' => '2024-04-01', 'surgeon' => %w[C555 C666] }],
+      assert_equal [{ 'id' => 'REC-1', 'start' => '2024-02-01', 'surgeon' => %w[C111] },
+                    { 'id' => 'REC-1', 'start' => '2024-03-01', 'surgeon' => %w[C222 C333 C444] },
+                    { 'id' => 'REC-2', 'start' => '2024-04-01', 'surgeon' => %w[C555 C666] }],
                    read_rows(path.call('cosd_treatment.raw'), 'parquet')
       types = ->(name) { Parquet.metadata(path.call(name))['schema']['fields'].to_h { [_1['name'], _1['logical_type']['type']] } }
       assert_equal({ 'id' => 'String', 'planned' => 'List' }, types.call('cosd_record.mapped'))
@@ -353,6 +353,60 @@ class ImportTaskTest < ActiveSupport::TestCase
       assert_equal [{ 'code' => 'a', 'v' => %w[1 2] }], read_rows("#{output_dir}/#{source_name}.patient.mapped.parquet", 'parquet')
       assert_equal [{ 'code' => 'a', 'v' => %w[1 2] }], read_rows("#{output_dir}/#{source_name}.patient.raw.parquet", 'parquet')
     end
+  end
+
+  # Two records: one with two treatments, a repeated section, and one with none.
+  SHARED_SOURCE = '<x><r><Id>A</Id><Treatment><Start>1</Start></Treatment><Treatment><Start>2</Start></Treatment></r>' \
+                  '<r><Id>B</Id></r></x>'.freeze
+  SHARED_MAPPING = {
+    'xml_record_xpath' => 'r', 'shared_klass' => 'Linkage',
+    'columns' => [
+      { 'column' => 'Id', 'klass' => 'Linkage', 'mappings' => [{ 'field' => 'record_id' }] },
+      { 'column' => 'Start', 'klass' => 'Treatment',
+        'xml_cell' => { 'relative_path' => 'Treatment', 'klass_section' => 'Treatment' },
+        'mappings' => [{ 'field' => 'start' }] }
+    ]
+  }.freeze
+
+  test 'import:run writes no row for a klass an XML record has no element for' do
+    mapping = SHARED_MAPPING.except('shared_klass').merge('columns' => SHARED_MAPPING['columns'].map { _1.merge('klass' => _1['klass'].sub('Linkage', 'Record')) })
+
+    with_import_files(mapping, SHARED_SOURCE, 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
+      run_import
+
+      assert_equal [{ 'start' => '1' }, { 'start' => '2' }], read_rows("#{output_dir}/#{source_name}.treatment.mapped.jsonl", 'jsonl')
+    end
+  end
+
+  test "import:run writes an XML table's shared_klass once per record, and copies it into every other klass's rows" do
+    with_import_files(SHARED_MAPPING, SHARED_SOURCE, 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
+      manifest = run_import
+
+      read = ->(name) { read_rows("#{output_dir}/#{source_name}.#{name}.jsonl", 'jsonl') }
+      assert_equal [{ 'record_id' => 'A' }, { 'record_id' => 'B' }], read.call('linkage.mapped')
+      assert_equal [{ 'record_id' => 'A', 'start' => '1' }, { 'record_id' => 'A', 'start' => '2' }], read.call('treatment.mapped')
+      assert_equal [{ 'id' => 'A', 'start' => '1' }, { 'id' => 'A', 'start' => '2' }], read.call('treatment.raw')
+      assert_equal 'SELECT "Id" AS "record_id", "Start" AS "start" FROM belt_source.mapping.mapping',
+                   Lineage::Sqlglot.queries(Import.new(ENV.fetch('MAPPING'), ENV.fetch('SOURCE'), output_dir, 'jsonl'))['Treatment'].last
+      assert_equal 4, manifest['row_count']
+    end
+  end
+
+  test "import:run gives an XML table's row_identifier: uuid as a UUIDv7, one per record, on every klass's rows" do
+    with_import_files(SHARED_MAPPING.merge('row_identifier' => 'uuid'), SHARED_SOURCE, 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
+      run_import
+
+      read = ->(name) { read_rows("#{output_dir}/#{source_name}.#{name}.mapped.jsonl", 'jsonl') }
+      a, b = read.call('linkage').pluck('row_identifier')
+      assert_match(/\A\h{8}-\h{4}-7\h{3}-[89ab]\h{3}-\h{12}\z/, a)
+      refute_equal a, b
+      assert_equal([a, a], read.call('treatment').pluck('row_identifier'))
+    end
+  end
+
+  test 'an XML table refuses a shared_klass no column has' do
+    error = assert_raises(ArgumentError) { NdrImportMapping.build_table(SHARED_MAPPING.merge('shared_klass' => 'Nope')) }
+    assert_equal 'shared_klass Nope is not the klass of any column', error.message
   end
 
   test 'import:run reads an XML source, one record per xml_record_xpath element' do
