@@ -360,4 +360,15 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal([[['CosdTreatment#1'], 'C111'], [['CosdTreatment#2'], 'C222'], [['CosdTreatment#2'], 'C333']],
                  surgeons.first(3).map { |h| [h.klasses, source.split("\n")[h.line_number][h.start...h.finish]] })
   end
+  test "an XML metadata_klass previews as one row before the records, from the root's non-record elements" do
+    mapping = { 'xml_record_xpath' => 'r', 'metadata_klass' => 'Submission',
+                'columns' => [{ 'column' => 'Count', 'klass' => 'Submission', 'mappings' => [{ 'field' => 'count' }] },
+                              { 'column' => 'Id', 'klass' => 'Record', 'mappings' => [{ 'field' => 'id' }] }] }
+
+    result = MappingPreview.call(source: "<x>\n<Count>2</Count>\n<r><Id>A</Id></r>\n<r><Id>B</Id></r>\n</x>", mapping: mapping)
+
+    assert_nil result.error
+    assert_equal([['Submission', { 'count' => '2' }], ['Record', { 'id' => 'A' }], ['Record', { 'id' => 'B' }]],
+                 result.rows.map { [_1.klass, _1.fields] })
+  end
 end

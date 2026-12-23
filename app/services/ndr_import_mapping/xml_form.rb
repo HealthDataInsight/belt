@@ -18,7 +18,7 @@ class NdrImportMapping
 
     # Left on a mapping switched to another type, they'd still make ndr_import read it as XML.
     def drop_xml_options!(baseline)
-      baseline.except!(*NdrImport::Xml::Table::XML_OPTIONS, 'shared_klass')
+      baseline.except!(*NdrImport::Xml::Table::XML_OPTIONS, 'shared_klass', 'metadata_klass')
       baseline.delete('format') if baseline['format'] == 'xml_table'
     end
   end
