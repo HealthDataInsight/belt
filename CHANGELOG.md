@@ -55,7 +55,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Gems updated (including design_system 0.15.2, view_component 4.25 and google-protobuf 4.37), with design_system-hdi moved to the commit that supports design_system 0.15.2.
-- Editing the source keeps the Source tab open while the preview refreshes; Run still opens Captured.
 
 ### Fixed
 
