@@ -1,0 +1,11 @@
+<Books>
+  <Book>
+    <Title>Book One</Title>
+    <Chapter><Number>1</Number><Heading>Beginnings</Heading></Chapter>
+    <Chapter><Number>2</Number><Heading>Endings</Heading></Chapter>
+  </Book>
+  <Book>
+    <Title>Book Two</Title>
+    <Chapter><Number>1</Number><Heading>Prologue</Heading></Chapter>
+  </Book>
+</Books>

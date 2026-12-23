@@ -144,7 +144,8 @@ id, put the id on a klass of its own and name it the table's `shared_klass`: tha
 once per record, and its fields are copied into every other klass's rows, each repeat of a section
 included. `row_identifier` works for XML too: `index` is the record's place in its file, and `uuid`
 is a UUIDv7 (ndr_import gives other tables a v4). With a `shared_klass`, it's one per record, on every
-klass's rows. `examples/05_xml_arrays.yml` uses a `shared_klass`.
+klass's rows. `examples/05_xml_arrays.yml` uses a `shared_klass`, and `examples/07_xml_row_identifier.yml`
+links each book to its chapters with `row_identifier: uuid`, as neither has an id of its own.
 
 A file header (or anything else outside the records) can be mapped like a record, on a klass
 named as the table's `metadata_klass`. It's read once per file, records left out, and written as

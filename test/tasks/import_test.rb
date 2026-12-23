@@ -374,7 +374,7 @@ class ImportTaskTest < ActiveSupport::TestCase
     with_import_files(mapping, source, 'jsonl', source_filename: 'books.xml') do |output_dir, source_name|
       run_import
 
-      assert_books read_rows("#{output_dir}/#{source_name}.book.mapped.jsonl", 'jsonl')
+      assert_equal BOOKS, read_rows("#{output_dir}/#{source_name}.book.mapped.jsonl", 'jsonl')
       assert_equal BOOKS_RAW, read_rows("#{output_dir}/#{source_name}.book.raw.jsonl", 'jsonl')
     end
   end
@@ -387,10 +387,10 @@ class ImportTaskTest < ActiveSupport::TestCase
       run_import
 
       path = ->(kind) { "#{output_dir}/#{source_name}.book.#{kind}.parquet" }
-      assert_books read_rows(path.call('mapped'), 'parquet')
+      assert_equal BOOKS, read_rows(path.call('mapped'), 'parquet')
       assert_equal BOOKS_RAW, read_rows(path.call('raw'), 'parquet')
       types = ->(kind) { Parquet.metadata(path.call(kind))['schema']['fields'].to_h { [_1['name'], _1.dig('logical_type', 'type')] } }
-      assert_equal({ 'title' => 'String', 'author' => 'List', 'category' => 'List', 'row_identifier' => 'String' }, types.call('mapped'))
+      assert_equal({ 'title' => 'String', 'author' => 'List', 'category' => 'List' }, types.call('mapped'))
       assert_equal({ 'title' => 'String', 'author' => 'List', 'id' => 'List', 'name' => 'List' }, types.call('raw'))
     end
   end
@@ -503,6 +503,25 @@ class ImportTaskTest < ActiveSupport::TestCase
       assert_equal 'SELECT "Id" AS "record_id", "Start" AS "start" FROM belt_source.mapping.mapping',
                    Lineage::Sqlglot.queries(Import.new(ENV.fetch('MAPPING'), ENV.fetch('SOURCE'), output_dir, 'jsonl'))['Treatment'].last
       assert_equal 4, manifest['row_count']
+    end
+  end
+
+  test 'import:run gives a book and its chapters the same row_identifier, in examples/07_xml_row_identifier' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/07_xml_row_identifier.yml'))
+    source = Rails.root.join('examples/07_xml_row_identifier.xml').read
+
+    with_import_files(mapping, source, 'jsonl', source_filename: 'books.xml') do |output_dir, source_name|
+      run_import
+
+      books = read_rows("#{output_dir}/#{source_name}.book.mapped.jsonl", 'jsonl')
+      chapters = read_rows("#{output_dir}/#{source_name}.chapter.mapped.jsonl", 'jsonl')
+      book_one, book_two = books.pluck('row_identifier')
+      assert_equal [{ 'title' => 'Book One', 'row_identifier' => book_one }, { 'title' => 'Book Two', 'row_identifier' => book_two }], books
+      assert_equal [{ 'number' => '1', 'heading' => 'Beginnings', 'row_identifier' => book_one },
+                    { 'number' => '2', 'heading' => 'Endings', 'row_identifier' => book_one },
+                    { 'number' => '1', 'heading' => 'Prologue', 'row_identifier' => book_two }], chapters
+      assert_match(/\A\h{8}-\h{4}-7\h{3}-[89ab]\h{3}-\h{12}\z/, book_one)
+      refute_equal book_one, book_two
     end
   end
 
@@ -709,14 +728,6 @@ class ImportTaskTest < ActiveSupport::TestCase
   def output_files(output_dir, source_name)
     Dir.children(output_dir).select { |name| File.file?(File.join(output_dir, name)) }.
       map { |name| name.delete_prefix("#{source_name}.") }.sort
-  end
-
-  # The example's mapped book rows: BOOKS, each with a row_identifier (row_identifier: uuid) of its own.
-  def assert_books(rows)
-    ids = rows.pluck('row_identifier')
-    assert ids.all? { _1.match?(/\A\h{8}-\h{4}-7\h{3}-[89ab]\h{3}-\h{12}\z/) }, "not each a UUIDv7: #{ids}"
-    assert_equal ids.size, ids.uniq.size
-    assert_equal(BOOKS, rows.map { _1.except('row_identifier') })
   end
 
   def read_rows(path, format)
