@@ -485,7 +485,7 @@ class ImportTaskTest < ActiveSupport::TestCase
       ]
     }
     # Prefixed, as COSD's is: the records themselves are in no namespace
-    source = '<m:x xmlns:m="http://example.org/Msg-v9-0-1"><Count>1</Count><r><Id>A</Id></r></m:x>'
+    source = '<m:x xmlns:m="urn:example:Msg-v9-0-1"><Count>1</Count><r><Id>A</Id></r></m:x>'
 
     with_import_files(mapping, source, 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
       run_import
