@@ -2,8 +2,11 @@
 # Each book's authors, and its categories, as two lists of records. A part is any value read from
 # within the repeating element: an author's role is an attribute and their name the text; a
 # category's id and name are child elements. A part's columns all give the same field.
+#
+# A book has no id of its own, so row_identifier: uuid gives each row one (a UUIDv7) to join by.
 - klass: Book
   xml_record_xpath: Book
+  row_identifier: uuid
   columns:
     - column: Title
       mappings: [{ field: title }]
