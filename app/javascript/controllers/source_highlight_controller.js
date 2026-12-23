@@ -6,7 +6,8 @@ import { Controller } from '@hotwired/stimulus'
 // Captured pane so it's visible. Clicking the same selection again clears it back to all-dim.
 // Running the mapping (submitting the form, whether via the Run button or auto-submit) switches
 // straight to the Captured tab, so fresh highlights are visible without an extra click -- but
-// only for non-tabular and XML mappings, the only kinds the Captured pane has anything to show for.
+// only for non-tabular and XML mappings, the only kinds the Captured pane has anything to show for,
+// and not while the source textarea has focus (an auto-submit mid-typing would yank it away).
 // Every path that can change the mapping type (Run, auto-submit from either the Form or YAML
 // pane) fires this same form "submit" event, so syncing the disabled state here -- rather than
 // on the mapping-type select's own "change" -- covers YAML edits too, where that select gets
@@ -23,6 +24,8 @@ export default class extends Controller {
 
   showCaptured () {
     this.syncCapturedTabDisabled()
+    // Still typing in the source: switching away to the read-only Captured tab would yank it from under them.
+    if (document.activeElement?.closest('#source_panel')) return
     if (this.hasMappingTypeTarget && !HIGHLIGHTED_TYPES.includes(this.mappingTypeTarget.value)) return
     if (this.hasCapturedTabButtonTarget && this.capturedTabButtonTarget.getAttribute('aria-selected') !== 'true') {
       this.capturedTabButtonTarget.click()
