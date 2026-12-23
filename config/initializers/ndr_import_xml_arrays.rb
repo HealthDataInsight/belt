@@ -82,11 +82,13 @@ module NdrImportXmlArrays
   # A copy of line_mappings with each array field, and each array column's raw value, renamed to a
   # slot of its own, listed in +slots+/+raw_slots+ under the name they're gathered back to.
   def line_mappings_with_slots(line_mappings, slots, raw_slots)
-    repeated = repeated_in(line_mappings)
-    line_mappings.deep_dup.each_with_index.map do |column, index|
-      array_mappings = array_mappings_of(column)
-      next own_raw_named(column) if array_mappings.empty?
+    repeated = nil
+    line_mappings.each_with_index.map do |column, index|
+      next own_raw_named(column) unless Array(column['mappings']).any? { _1['array'] }
 
+      repeated ||= repeated_in(line_mappings)
+      column = column.deep_dup
+      array_mappings = array_mappings_of(column)
       element = superseded?(column, repeated) ? nil : element_read_by(column)
       slot_column(column, array_mappings, [index, element], slots, raw_slots)
     end
@@ -154,15 +156,16 @@ module NdrImportXmlArrays
 
   # The raw name of the mapping's own column: a column ndr_import added for a repeat has it numbered.
   def own_raw_name(column)
-    own = columns.find { repeat_key(_1) == repeat_key(column) } || column
-    (own['rawtext_name'] || own['column']).downcase
+    @own_raw_names ||= columns.each_with_object({}) { |own, names| names[repeat_key(own)] ||= raw_name(own) }
+    @own_raw_names.fetch(repeat_key(column)) { raw_name(column) }
   end
+
+  def raw_name(column) = (column['rawtext_name'] || column['column']).downcase
 
   # An element repeated directly in the record is a record per repeat, each read by a column ndr_import
   # added (Author[1], Author[2]); its raw value keeps the mapping's own raw name (author, not author[1]).
   def own_raw_named(column)
-    column['rawtext_name'] = own_raw_name(column) if indexed?(column['column'].to_s)
-    column
+    indexed?(column['column'].to_s) ? column.merge('rawtext_name' => own_raw_name(column)) : column
   end
 
   # The same for a mapping's own column and every column ndr_import adds for its repeats, which
