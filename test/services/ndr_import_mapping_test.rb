@@ -331,4 +331,36 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     form['columns'][1]['mappings'].first['array'] = '0'
     assert_nil NdrImportMapping.build(form, baseline: mapping)['columns'][1]['mappings'].first['array']
   end
+
+  test 'array: { part: } round-trips through the form, and clearing the part leaves array: true' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/06_xml_list_of_records.yml')).first
+
+    form = NdrImportMapping.to_form_hash(mapping)
+    assert_equal([nil, 'role', 'name', 'id', 'name'], form['columns'].map { _1['mappings'].first['array_part'] })
+    assert_equal mapping, NdrImportMapping.build(form, baseline: mapping)
+
+    form['columns'][2]['mappings'].first['array_part'] = ''
+    assert_equal true, NdrImportMapping.build(form, baseline: mapping)['columns'][2]['mappings'].first['array']
+  end
+
+  { 'yes' => 'field author: array must be true or { part: <name> }, not "yes"',
+    { 'part' => '' } => 'field author: array must be true or { part: <name> }, not {"part" => ""}',
+    true => 'field author: give every column a part, or none',
+    { 'part' => 'role' } => 'field author: part role is given twice' }.each do |array, message|
+    test "an XML table refuses array: #{array.inspect} beside array: { part: role }" do
+      mapping = YAML.safe_load_file(Rails.root.join('examples/06_xml_list_of_records.yml')).first
+      mapping['columns'][2]['mappings'].first['array'] = array
+
+      error = assert_raises(ArgumentError) { NdrImportMapping.build_table(mapping) }
+      assert_equal message, error.message
+    end
+  end
+
+  test 'an XML table refuses the parts of one field when they share no element to be read within' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/06_xml_list_of_records.yml')).first
+    mapping['columns'][2]['column'] = 'Editor'
+
+    error = assert_raises(ArgumentError) { NdrImportMapping.build_table(mapping) }
+    assert_equal 'field author: parts must be read within one element, not Author and Editor', error.message
+  end
 end

@@ -176,7 +176,8 @@ class NdrImportMapping
     FIELD_MAPPING_FORM_KEYS.index_with { field_mapping[_1] }.merge(
       'clean' => field_mapping['clean']&.to_s,
       'keep_blank_values' => field_mapping['compact'] == false,
-      'replace' => replace_to_form(field_mapping['replace'])
+      'replace' => replace_to_form(field_mapping['replace']),
+      'array_part' => (field_mapping['array']['part'] if field_mapping['array'].is_a?(Hash))
     )
   end
 

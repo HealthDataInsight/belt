@@ -11,14 +11,21 @@
               class="text-slate-400 hover:text-red-600 dark:hover:text-red-400 px-1 cursor-pointer" title="Remove field">&times;</button>
     </div>
 
-    <%# array: true (config/initializers/ndr_import_xml_arrays.rb): every occurrence of a repeating
-        element in one list on its row, rather than a record per occurrence. XML only. %>
+    <%# array (config/initializers/ndr_import_xml_arrays.rb): every occurrence of a repeating element
+        in one list on its row, rather than a record per occurrence. Given a part, the list is of
+        records, this column giving that part of each. XML only. %>
     <div data-mapping-tabs-target="panel" data-tabs-group="mapping_type" data-tab="xml"
-         class="<%= "hidden" unless local_assigns[:mapping_type] == "xml" %> mt-1">
+         class="<%= "hidden" unless local_assigns[:mapping_type] == "xml" %> mt-1 flex items-center gap-3">
       <label class="flex items-center gap-1.5">
         <%= check_box_tag "mapping[columns][#{column_index}][mappings][#{field_index}][array]",
               "1", ActiveModel::Type::Boolean.new.cast(field_mapping["array"]) %>
         <span class="text-xs text-slate-500 dark:text-slate-400">Collect repeats into a list</span>
+      </label>
+      <label class="flex items-center gap-1.5" title="Columns giving the same field, each with its own part, make a list of records: one per occurrence, holding every part.">
+        <span class="text-xs text-slate-500 dark:text-slate-400">as part</span>
+        <%= text_field_tag "mapping[columns][#{column_index}][mappings][#{field_index}][array_part]",
+              (field_mapping["array"]["part"] if field_mapping["array"].is_a?(Hash)),
+              placeholder: "e.g. role", class: "hdi-input text-sm w-28" %>
       </label>
     </div>
 

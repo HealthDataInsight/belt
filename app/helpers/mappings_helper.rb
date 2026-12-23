@@ -2,13 +2,27 @@
 module MappingsHelper
   # ndr_import maps dates/times to Date/DateTime/Time objects; render them
   # as plain dates rather than full ISO timestamps.
-  # An array: true field's list shows as its items (styled in show.html.erb).
+  # An array field's list shows as its items, and a list of records as a table of its own: a row per
+  # record, a column per part, null where a record lacks one (styled in show.html.erb).
   def format_cell(value)
+    return records_table(value) if value.is_a?(Array) && value.first.is_a?(Hash)
     return safe_join(value.map { content_tag(:span, format_cell(_1), class: 'cell-list-item') }) if value.is_a?(Array)
     return value.strftime('%Y-%m-%d') if value.respond_to?(:strftime)
 
     value.to_s
   end
+
+  def records_table(records)
+    parts = records.flat_map(&:keys).uniq
+    content_tag(:table, class: 'cell-records') do
+      content_tag(:thead, content_tag(:tr, safe_join(parts.map { content_tag(:th, _1) }))) +
+        content_tag(:tbody, safe_join(records.map do |record|
+          content_tag(:tr, safe_join(parts.map { |part| content_tag(:td, record_part(record[part])) }))
+        end))
+    end
+  end
+
+  def record_part(value) = value.nil? ? content_tag(:span, 'null', class: 'cell-null') : format_cell(value)
 
   # "01_basic_csv" -> "basic_csv", for the examples dropdown.
   def example_label(name)

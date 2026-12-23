@@ -53,6 +53,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An XML table's `metadata_klass` reads a file's header like a record, written as one row per file.
 - An XML table's `:filename` column gives the source file's name instead of aborting the import (#158).
 - An XML table's `:xmlns` virtual column gives the file's root element's namespace URI.
+- XML mappings can land a repeating element with more than one part (attributes, text or child elements) as one list of records, with `array: { part: <name> }` on each part (#147).
+- A repeated XML element's text is read beside its attributes, a repeat directly in the record can be mapped by its attribute, and an attribute only some repeats have is no longer listed twice.
 
 ### Changed
 

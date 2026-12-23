@@ -1,13 +1,13 @@
 module Writer
-  # Every column is a nullable string, same as CSV, except a list column (an array: true field, or
-  # its column's raw value), which is a nullable list<string>.
+  # Every column is a nullable string, same as CSV, except a list column (an array field, or its
+  # column's raw value): a nullable list<string>, or, given parts, a list<struct> of nullable strings.
   #
   # Parquet.write_rows pulls its rows, so it runs in a thread of its own, fed from the caller's one
   # pass over the source through a bounded queue.
   class Parquet
     def initialize(path, columns, lists)
-      @list = columns.map { lists.include?(_1) }
-      schema = columns.zip(@list).map { |column, list| { column => list ? 'list<string>' : 'string' } }
+      @parts = columns.map { lists[_1] }
+      schema = schema_for(columns.zip(@parts))
       @queue = SizedQueue.new(1000)
       @thread = Thread.new do
         rows = Enumerator.new { |yielder| while (row = @queue.pop) do yielder << row end }
@@ -19,7 +19,7 @@ module Writer
     end
 
     def push(row)
-      @queue << row.zip(@list).map { |value, list| cell(value, list) }
+      @queue << row.zip(@parts).map { |value, parts| cell(value, parts) }
     end
 
     def close
@@ -29,10 +29,24 @@ module Writer
 
     private
 
-    def cell(value, list)
-      return if value.nil?
+    # parts: nil for a string column, [] for a list of strings, a list of records' fields otherwise.
+    def schema_for(columns_and_parts)
+      ::Parquet::Schema.define do
+        columns_and_parts.each do |column, parts|
+          if parts.nil? then field column, :string
+          elsif parts.empty? then field column, :list, item: :string
+          else field(column, :list, item: :struct) { parts.each { field _1, :string } }
+          end
+        end
+      end
+    end
 
-      list ? Array(value).map(&:to_s) : value.to_s
+    def cell(value, parts)
+      return if value.nil?
+      return value.to_s if parts.nil?
+      return Array(value).map(&:to_s) if parts.empty?
+
+      Array(value).map { |record| parts.index_with { record[_1]&.to_s } }
     end
   end
 end

@@ -59,8 +59,9 @@ docker run --rm -v /path/to/data:/data -e SECRET_KEY_BASE_DUMMY=1 \
 `.zip`/`.7z` archive), runs it through `MAPPING`, and streams the result into `OUTPUT_DIR` (created
 if missing) as `FORMAT`: `csv`, `jsonl` or `parquet`. Any other `FORMAT` is an error. Parquet
 columns are nullable strings, the same as the CSV, except that an `array: true` field (and its
-column's raw value) is a nullable `list<string>`. `SOURCE` is read once, whatever the format.
-A CSV cell can't hold a list, so `csv` refuses a mapping with an `array: true` field.
+column's raw value) is a nullable `list<string>`, and a list of records is a nullable
+`list<struct<…>>` of strings. `SOURCE` is read once, whatever the format.
+A CSV cell can't hold a list, so `csv` refuses a mapping with an `array` field.
 
 `MAPPING` is a list of tables, as in ndr_import's own mapping files. A file with one table (as the
 prototyper exports) is a list of one. Each file, and each table or sheet in a file, is read with the
@@ -79,6 +80,64 @@ when its field has `array: true` ("Collect repeats into a list" in the prototype
 section, give the column a `klass_section` and the list lands on each section's row instead.
 `examples/05_xml_arrays.yml` has both. ndr_import's own `xml_cell` settings for repeats (`multiple`,
 `build_new_record`) are filled in to suit, and a column that sets one itself keeps it.
+
+A repeating element with more than one part lands as one list of records instead, one record per
+element. A part is any value read within the element: an attribute, its text, or a child element.
+Map each part with its own column, all giving the same field, each with `array: { part: <name> }`
+("as part" in the prototyper). A part an element doesn't have is `null`, and a record can have as
+many lists as it has repeating elements. Given this book, whose authors have a role (an attribute)
+and a name (the text), and whose categories have an id and a name (child elements):
+
+```xml
+<Book>
+  <Title>Book Two</Title>
+  <Author role="writer">Cat</Author>
+  <Author>Dan</Author>
+  <Category><Id>1</Id><Name>Fiction</Name></Category>
+  <Category><Id>3</Id><Name>Science Fiction</Name></Category>
+</Book>
+```
+
+this mapping (`examples/06_xml_list_of_records.yml`):
+
+```yaml
+- klass: Book
+  xml_record_xpath: Book
+  columns:
+    - column: Title
+      mappings: [{ field: title }]
+    - column: Author
+      xml_cell: { attribute: role }
+      mappings: [{ field: author, array: { part: role } }]
+    - column: Author
+      mappings: [{ field: author, array: { part: name } }]
+    - column: Id
+      xml_cell: { relative_path: Category }
+      mappings: [{ field: category, array: { part: id } }]
+    - column: Name
+      xml_cell: { relative_path: Category }
+      mappings: [{ field: category, array: { part: name } }]
+```
+
+writes:
+
+```json
+{
+  "title": "Book Two",
+  "author": [{"role": "writer", "name": "Cat"}, {"role": null, "name": "Dan"}],
+  "category": [{"id": "1", "name": "Fiction"}, {"id": "3", "name": "Science Fiction"}]
+}
+```
+
+The raw file keeps each source column's own values: `author` as records too, as both its columns
+are `Author`, and a category's `id` and `name` as lists of their own.
+
+A record's parts can't fall out of step, and one `unnest` (DuckDB) or `explode` (Spark) gives a row
+per author:
+
+```sql
+SELECT title, a.role, a.name FROM (SELECT title, unnest(author) AS a FROM book);
+```
 
 A record writes no row for a klass it has no element for. To give every klass's rows the record's
 id, put the id on a klass of its own and name it the table's `shared_klass`: that klass is written

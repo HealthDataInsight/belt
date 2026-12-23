@@ -265,7 +265,7 @@ class ImportTaskTest < ActiveSupport::TestCase
                 'columns' => [{ 'column' => 'Sex', 'mappings' => [{ 'field' => 'sex', 'array' => true }] }] }
 
     with_import_files(mapping, "Sex\nF\n") do |output_dir|
-      assert_raises(ArgumentError, match: /FORMAT=csv cannot write array: true fields/) do
+      assert_raises(ArgumentError, match: /FORMAT=csv cannot write array fields/) do
         Import.new(ENV.fetch('MAPPING'), ENV.fetch('SOURCE'), output_dir, 'csv')
       end
       capture_io { assert_raises(SystemExit) { Rake::Task['import:run'].execute } }
@@ -339,6 +339,120 @@ class ImportTaskTest < ActiveSupport::TestCase
       assert_equal({ 'id' => 'String', 'plannedcancertreatmenttype' => 'List' }, types.call('cosd_record.raw'))
       # An array field keeps its own name, so the schema check (and the manifest) knows it.
       assert_equal %w[id planned], manifest['files'].find { _1['path'] == path.call('cosd_record.mapped') }['columns']
+    end
+  end
+
+  # examples/06_xml_list_of_records: four books, each with two lists of records.
+  # - author: a role (an attribute) and a name (the text). A role is missing at the start, middle and
+  #   end of a book's list, one author has only a role, and the last book has only one author.
+  # - category: an id and a name, each a child element. One category has no name, and the last book
+  #   has no categories.
+  BOOKS = [
+    { 'title' => 'Book One',
+      'author' => [{ 'role' => nil, 'name' => 'Ann' }, { 'role' => 'editor', 'name' => 'Bob' }],
+      'category' => [{ 'id' => '1', 'name' => 'Fiction' }] },
+    { 'title' => 'Book Two',
+      'author' => [{ 'role' => 'writer', 'name' => 'Cat' }, { 'role' => nil, 'name' => 'Dan' }, { 'role' => 'editor', 'name' => 'Eve' }],
+      'category' => [{ 'id' => '1', 'name' => 'Fiction' }, { 'id' => '3', 'name' => 'Science Fiction' }] },
+    { 'title' => 'Book Three',
+      'author' => [{ 'role' => 'writer', 'name' => 'Fay' }, { 'role' => 'illustrator', 'name' => nil }, { 'role' => nil, 'name' => 'Gus' }],
+      'category' => [{ 'id' => '2', 'name' => nil }] },
+    { 'title' => 'Book Four', 'author' => [{ 'role' => 'writer', 'name' => 'Hal' }], 'category' => nil }
+  ].freeze
+
+  # Raw values are kept per source column: author's two columns share one, so it's records; a
+  # category's id and name are columns of their own, so each is a list of strings.
+  BOOKS_RAW = BOOKS.map do |book|
+    categories = book['category']
+    book.except('category').merge('id' => categories&.pluck('id'), 'name' => categories&.pluck('name')&.compact.presence)
+  end.freeze
+
+  test 'import:run writes array: { part: } fields as lists of records, a record per element, mapped and raw' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/06_xml_list_of_records.yml'))
+    source = Rails.root.join('examples/06_xml_list_of_records.xml').read
+
+    with_import_files(mapping, source, 'jsonl', source_filename: 'books.xml') do |output_dir, source_name|
+      run_import
+
+      assert_equal BOOKS, read_rows("#{output_dir}/#{source_name}.book.mapped.jsonl", 'jsonl')
+      assert_equal BOOKS_RAW, read_rows("#{output_dir}/#{source_name}.book.raw.jsonl", 'jsonl')
+    end
+  end
+
+  test 'import:run writes array: { part: } fields as list<struct> Parquet columns, mapped and raw' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/06_xml_list_of_records.yml'))
+    source = Rails.root.join('examples/06_xml_list_of_records.xml').read
+
+    with_import_files(mapping, source, 'parquet', source_filename: 'books.xml') do |output_dir, source_name|
+      run_import
+
+      path = ->(kind) { "#{output_dir}/#{source_name}.book.#{kind}.parquet" }
+      assert_equal BOOKS, read_rows(path.call('mapped'), 'parquet')
+      assert_equal BOOKS_RAW, read_rows(path.call('raw'), 'parquet')
+      types = ->(kind) { Parquet.metadata(path.call(kind))['schema']['fields'].to_h { [_1['name'], _1.dig('logical_type', 'type')] } }
+      assert_equal({ 'title' => 'String', 'author' => 'List', 'category' => 'List' }, types.call('mapped'))
+      assert_equal({ 'title' => 'String', 'author' => 'List', 'id' => 'List', 'name' => 'List' }, types.call('raw'))
+    end
+  end
+
+  test 'import:run writes array: { part: } fields inside a repeated section, a list per section' do
+    mapping = {
+      'xml_record_xpath' => 'Book',
+      'columns' => [
+        { 'column' => 'Year', 'klass' => 'Edition', 'xml_cell' => { 'relative_path' => 'Edition' },
+          'mappings' => [{ 'field' => 'year' }] },
+        { 'column' => 'Author', 'klass' => 'Edition',
+          'xml_cell' => { 'relative_path' => 'Edition', 'attribute' => 'role', 'klass_section' => 'Edition' },
+          'mappings' => [{ 'field' => 'author', 'array' => { 'part' => 'role' } }] },
+        { 'column' => 'Author', 'klass' => 'Edition', 'xml_cell' => { 'relative_path' => 'Edition', 'klass_section' => 'Edition' },
+          'mappings' => [{ 'field' => 'author', 'array' => { 'part' => 'name' } }] }
+      ]
+    }
+    source = '<Books><Book>' \
+             '<Edition><Year>2001</Year><Author role="writer">Ann</Author><Author>Bob</Author></Edition>' \
+             '<Edition><Year>2005</Year><Author role="editor">Cat</Author></Edition>' \
+             '</Book></Books>'
+
+    with_import_files(mapping, source, 'jsonl', source_filename: 'books.xml') do |output_dir, source_name|
+      run_import
+
+      assert_equal [{ 'year' => '2001', 'author' => [{ 'role' => 'writer', 'name' => 'Ann' }, { 'role' => nil, 'name' => 'Bob' }] },
+                    { 'year' => '2005', 'author' => [{ 'role' => 'editor', 'name' => 'Cat' }] }],
+                   read_rows("#{output_dir}/#{source_name}.edition.mapped.jsonl", 'jsonl')
+    end
+  end
+
+  test 'import:run lists an attribute only some repeats have once per element that has it' do
+    mapping = { 'klass' => 'Book', 'xml_record_xpath' => 'Book',
+                'columns' => [{ 'column' => 'Tag', 'xml_cell' => { 'attribute' => 'lang' }, 'mappings' => [{ 'field' => 'lang', 'array' => true }] },
+                              { 'column' => 'Tag', 'mappings' => [{ 'field' => 'tag', 'array' => true }] }] }
+
+    with_import_files(mapping, '<Books><Book><Tag lang="en">a</Tag><Tag>b</Tag></Book></Books>', 'jsonl', source_filename: 'books.xml') do |output_dir, source_name|
+      run_import
+
+      assert_equal [{ 'lang' => %w[en], 'tag' => %w[a b] }], read_rows("#{output_dir}/#{source_name}.book.mapped.jsonl", 'jsonl')
+    end
+  end
+
+  test "import:run reads a repeated element's text beside its attributes, and still lets a mapping leave the text out" do
+    cell = { 'relative_path' => 'Edition', 'klass_section' => 'Edition' }
+    columns = [{ 'column' => 'Author', 'klass' => 'Edition', 'xml_cell' => cell.merge('attribute' => 'role'), 'mappings' => [{ 'field' => 'role' }] },
+               { 'column' => 'Author', 'klass' => 'Edition', 'xml_cell' => cell, 'mappings' => [{ 'field' => 'name' }] }]
+    source = '<Books><Book>' \
+             '<Edition><Author role="writer">Ann</Author></Edition><Edition><Author role="editor">Bob</Author></Edition>' \
+             '</Book></Books>'
+
+    with_import_files({ 'xml_record_xpath' => 'Book', 'columns' => columns }, source, 'jsonl', source_filename: 'books.xml') do |output_dir, source_name|
+      run_import
+
+      assert_equal [{ 'role' => 'writer', 'name' => 'Ann' }, { 'role' => 'editor', 'name' => 'Bob' }],
+                   read_rows("#{output_dir}/#{source_name}.edition.mapped.jsonl", 'jsonl')
+    end
+
+    with_import_files({ 'xml_record_xpath' => 'Book', 'columns' => columns.first(1) }, source, 'jsonl', source_filename: 'books.xml') do |output_dir, source_name|
+      run_import
+
+      assert_equal [{ 'role' => 'writer' }, { 'role' => 'editor' }], read_rows("#{output_dir}/#{source_name}.edition.mapped.jsonl", 'jsonl')
     end
   end
 

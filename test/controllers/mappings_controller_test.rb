@@ -444,4 +444,35 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match(%r{aria-selected="false"[^>]*>Foo \(1\)</button>}m, response.body)
     assert_match(%r{aria-selected="true"[^>]*>Bar \(1\)</button>}m, response.body)
   end
+
+  test 'the XML list of records example shows the part each column gives, and previews the records as a table' do
+    get root_path(example: '06_xml_list_of_records')
+
+    assert_response :success
+    assert_select 'input[name="mapping[columns][1][mappings][0][array_part]"][value=role]'
+    assert_select 'input[name="mapping[columns][2][mappings][0][array_part]"][value=name]'
+
+    post preview_path, params: { active_tab: 'yaml', source: Rails.root.join('examples/06_xml_list_of_records.xml').read,
+                                 mapping_yaml: Rails.root.join('examples/06_xml_list_of_records.yml').read }, headers: TURBO_STREAM_HEADERS
+    assert_match '<tr><td>writer</td><td>Cat</td></tr><tr><td><span class="cell-null">null</span></td><td>Dan</td></tr>', response.body
+  end
+
+  test 'the form tab keeps each column\'s part, and previews the records as a table' do
+    columns = { '0' => { column: 'Title', mappings: { '0' => { field: 'title' } } },
+                '1' => { column: 'Author', xml_attribute: 'role',
+                         mappings: { '0' => { field: 'author', array: '1', array_part: 'role' } } },
+                '2' => { column: 'Author', mappings: { '0' => { field: 'author', array: '1', array_part: 'name' } } },
+                '3' => { column: 'Id', xml_relative_path: 'Category',
+                         mappings: { '0' => { field: 'category', array: '1', array_part: 'id' } } },
+                '4' => { column: 'Name', xml_relative_path: 'Category',
+                         mappings: { '0' => { field: 'category', array: '1', array_part: 'name' } } } }
+
+    post preview_path, params: { active_tab: 'form', source: Rails.root.join('examples/06_xml_list_of_records.xml').read,
+                                 mapping: { mapping_type: 'xml', klass: 'Book', xml_record_xpath: 'Book', columns: columns },
+                                 mapping_yaml: '' }, headers: TURBO_STREAM_HEADERS
+
+    assert_match '<tr><td>writer</td><td>Cat</td></tr><tr><td><span class="cell-null">null</span></td><td>Dan</td></tr>', response.body
+    assert_match '<tr><td>1</td><td>Fiction</td></tr><tr><td>3</td><td>Science Fiction</td></tr>', response.body
+    assert_match 'part: role', response.body
+  end
 end

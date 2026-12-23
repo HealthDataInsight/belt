@@ -38,9 +38,11 @@ class NdrImportMapping
 
         raise ArgumentError, "#{option} #{klass} is not the klass of any column"
       end
-      return unless shared_klass && shared_klass == metadata_klass
+      if shared_klass && shared_klass == metadata_klass
+        raise ArgumentError, 'shared_klass and metadata_klass must differ'
+      end
 
-      raise ArgumentError, 'shared_klass and metadata_klass must differ'
+      validate_arrays
     end
 
     def read_metadata(path) = self.metadata = XmlMetadata.from_file(path, method(:record_element?))
@@ -108,6 +110,38 @@ class NdrImportMapping
     def virtual?(column) = %i[filename xmlns].include?(column_name_from(column))
 
     def klasses = masked_mappings.keys.map { Import.base_klass(_1) }
+
+    # array: is true, or { part: <name> } where a field is a list of records, each part read from one
+    # occurrence of the same element (config/initializers/ndr_import_xml_arrays.rb).
+    def validate_arrays
+      arrays = columns.flat_map do |column|
+        Array(column['mappings']).select { _1['array'] }.map { [_1['field'].to_s, _1['array'], column] }
+      end
+      arrays.each { |field, array, _| validate_array(field, array) }
+      arrays.group_by(&:first).each { |field, list| validate_parts(field, list) }
+    end
+
+    def validate_array(field, array)
+      return if array == true || (array.is_a?(Hash) && array.keys == ['part'] && array['part'].present?)
+
+      raise ArgumentError, "field #{field}: array must be true or { part: <name> }, not #{array.inspect}"
+    end
+
+    def validate_parts(field, list)
+      parts = list.map { _2.is_a?(Hash) ? _2['part'] : nil }
+      return if parts.none?
+
+      refuse_parts(field, 'give every column a part, or none') unless parts.all?
+      twice = parts.detect { parts.count(_1) > 1 }
+      refuse_parts(field, "part #{twice} is given twice") if twice
+
+      return if record_element(field).present?
+
+      elements = list.map { |*, column| element_read_by(column) }.uniq
+      refuse_parts(field, "parts must be read within one element, not #{elements.to_sentence}")
+    end
+
+    def refuse_parts(field, problem) = raise(ArgumentError, "field #{field}: #{problem}")
 
     # The shared klass's column at +at+, unless ndr_import masked it out of the shared klass.
     def shared_column(shared, at) = shared.map { _1[at] }.find { !_1['do_not_capture'] }

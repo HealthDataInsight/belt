@@ -1,0 +1,20 @@
+---
+# Each book's authors, and its categories, as two lists of records. A part is any value read from
+# within the repeating element: an author's role is an attribute and their name the text; a
+# category's id and name are child elements. A part's columns all give the same field.
+- klass: Book
+  xml_record_xpath: Book
+  columns:
+    - column: Title
+      mappings: [{ field: title }]
+    - column: Author
+      xml_cell: { attribute: role }
+      mappings: [{ field: author, array: { part: role } }]
+    - column: Author
+      mappings: [{ field: author, array: { part: name } }]
+    - column: Id
+      xml_cell: { relative_path: Category }
+      mappings: [{ field: category, array: { part: id } }]
+    - column: Name
+      xml_cell: { relative_path: Category }
+      mappings: [{ field: category, array: { part: name } }]

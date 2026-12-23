@@ -25,7 +25,7 @@ class MappingsController < ApplicationController
       :xml_relative_path, :xml_attribute,
       { mappings: [[
         :field, :clean, :format, :time, :match, :daysafter, :priority,
-        :order, :join, :keep_blank_values, :zip_order, :split_char, :array,
+        :order, :join, :keep_blank_values, :zip_order, :split_char, :array, :array_part,
         { replace: [%i[from match to]] }
       ]] }
     ]] }
