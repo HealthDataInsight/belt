@@ -160,12 +160,18 @@ class OpenLineage
     end
   end
 
-  # Same name ndr_import itself gives a column (NdrImport::Table#column_names), or CONTENT.
+  # The name ndr_import itself gives a column (NdrImport::Table#column_names), or CONTENT, or :filename.
   def source_field(column)
     return CONTENT if column['non_tabular_cell']
 
     name = column['column'] || column['standard_mapping']
-    name.is_a?(Regexp) ? name.source : name.to_s
+    case name
+    when Regexp then name.source
+    # :filename is virtual, not a source column: kept as the mapping writes it, so it can't be
+    # mistaken for a real column called filename.
+    when Symbol then name.inspect
+    else name.to_s
+    end
   end
 
   # A `standard_mapping:` column, unpacked with the column's own options merged over it by

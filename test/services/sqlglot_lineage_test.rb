@@ -27,6 +27,19 @@ class SqlglotLineageTest < ActiveSupport::TestCase
     end
   end
 
+  test 'the virtual :filename column keeps its colon, apart from a real column called filename' do
+    Dir.mktmpdir do |dir|
+      mapping = File.join(dir, 'm.yml').tap do |path|
+        File.write(path, YAML.dump('klass' => 'Patient', 'header_lines' => 1,
+                                   'columns' => [{ 'column' => :filename, 'mappings' => [{ 'field' => 'source_blob' }] },
+                                                 { 'column' => 'filename', 'mappings' => [{ 'field' => 'sent_as' }] }]))
+      end
+
+      assert_equal 'SELECT ":filename" AS "source_blob", "filename" AS "sent_as" FROM belt_source.m.m',
+                   SqlglotLineage.queries(Import.new(mapping, 'in.csv', 'out', 'csv'))['Patient'].last
+    end
+  end
+
   test 'quotes are escaped, and a field with no source column is BELT_GENERATED()' do
     assert_equal %(SELECT BELT_GENERATED() AS "row_identifier", BELT_TRANSFORM("a""b", 'map: ''x''') AS "f" FROM s),
                  SqlglotLineage.query('s', %w[row_identifier f],
