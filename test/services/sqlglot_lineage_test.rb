@@ -2,15 +2,15 @@ require 'test_helper'
 
 class SqlglotLineageTest < ActiveSupport::TestCase
   test 'one SELECT per klass, from the mapping logical source to its logical table, whatever the source file' do
-    queries = queries_for('examples/01_simple.csv.yml', 'one.csv')
+    queries = queries_for('examples/01_basic_csv.yml', 'one.csv')
 
-    assert_equal queries, queries_for('examples/01_simple.csv.yml', 'other.csv')
+    assert_equal queries, queries_for('examples/01_basic_csv.yml', 'other.csv')
     assert_equal({ 'Patient' => [
-                   'belt."01_simple_csv".patient',
+                   'belt."01_basic_csv".patient',
                    'SELECT BELT_TRANSFORM("NHS Number", \'clean: :nhsnumber\') AS "nhsnumber", ' \
                    'BELT_MERGE(BELT_TRANSFORM("Surname", \'join: " "\'), BELT_TRANSFORM("Forename", \'join: " "\')) ' \
                    'AS "full_name", BELT_TRANSFORM("Date of Birth", \'format: "dd/mm/yyyy"\') AS "date_of_birth" ' \
-                   'FROM belt_source."01_simple_csv"."01_simple_csv"'
+                   'FROM belt_source."01_basic_csv"."01_basic_csv"'
                  ] }, queries)
   end
 

@@ -151,7 +151,7 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     post preview_path, params: TABULAR_FORM_PARAMS, headers: TURBO_STREAM_HEADERS
 
     assert_response :success
-    assert_match 'Highlighting is only available for non-tabular mappings.', response.body
+    assert_match 'Highlighting is only available for non-tabular and XML mappings.', response.body
     assert_no_match 'captured-mark', response.body
   end
 
@@ -345,6 +345,43 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match 'standard_mapping: nhsnumber', response.body
   end
 
+  test 'a yaml-tab Xml::Table mapping previews, and shows as an XML mapping in the form' do
+    yaml = Rails.root.join('examples/04_basic_xml.yml').read
+
+    post preview_path, params: { active_tab: 'yaml', source: Rails.root.join('examples/04_basic_xml.xml').read,
+                                 mapping_yaml: yaml }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match 'Jane Doe', response.body
+    assert_match(/<option selected="selected" value="xml">XML</, response.body)
+    assert_match 'value="patient"', response.body
+  end
+
+  test 'a dropped XML file is sampled by record and drafted as an XML mapping' do
+    xml = "<root>#{(1..60).map { |i| "<r><id>#{i}</id></r>" }.join}</root>"
+    post source_upload_path, params: { file: Rack::Test::UploadedFile.new(StringIO.new(xml), 'text/xml', original_filename: 'a.xml') }
+
+    assert_response :success
+    assert_equal 50, Nokogiri::XML(response.body).root.element_children.size
+
+    post preview_path, params: { active_tab: 'form', draft_mapping: '1', source: response.body,
+                                 mapping_yaml: "columns: []\n" }, headers: TURBO_STREAM_HEADERS
+    assert_match 'xml_record_xpath: r', response.body
+    assert_match '<td class="px-3 py-2 text-slate-800 dark:text-slate-200 cursor-pointer', response.body
+  end
+
+  test 'the XML arrays example shows its array: true fields ticked, and previews them as lists' do
+    get root_path(example: '05_xml_arrays')
+
+    assert_response :success
+    assert_select 'input[type=checkbox][name="mapping[columns][1][mappings][0][array]"][checked]'
+    assert_select 'input[type=checkbox][name="mapping[columns][0][mappings][0][array]"]:not([checked])'
+
+    post preview_path, params: { active_tab: 'yaml', source: Rails.root.join('examples/05_xml_arrays.xml').read,
+                                 mapping_yaml: Rails.root.join('examples/05_xml_arrays.yml').read }, headers: TURBO_STREAM_HEADERS
+    assert_match '<span class="cell-list-item">C222</span><span class="cell-list-item">C333</span>', response.body
+  end
+
   test 'selecting New in the examples dropdown loads a blank canvas' do
     get root_path, params: { example: '' }
 
@@ -370,7 +407,7 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'the mapping UI distinguishes extraction from transformation' do
-    get root_path, params: { example: '01_simple.csv' }
+    get root_path, params: { example: '01_basic_csv' }
 
     assert_response :success
     assert_select 'title', 'belt'

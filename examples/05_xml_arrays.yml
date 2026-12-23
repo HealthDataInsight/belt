@@ -1,0 +1,19 @@
+---
+- xml_record_xpath: Record
+  columns:
+    - column: Id
+      klass: CosdRecord
+      mappings: [{ field: id }]
+    - column: PlannedCancerTreatmentType
+      klass: CosdRecord
+      xml_cell: { relative_path: CancerCarePlan, attribute: code }
+      mappings: [{ field: planned, array: true }]
+    - column: Start
+      klass: CosdTreatment
+      xml_cell: { relative_path: Treatment }
+      mappings: [{ field: start }]
+    - column: Surgeon
+      klass: CosdTreatment
+      xml_cell:
+        { relative_path: Treatment, attribute: code, klass_section: Treatment }
+      mappings: [{ field: surgeon, array: true }]

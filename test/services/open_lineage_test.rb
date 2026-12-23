@@ -4,7 +4,7 @@ class OpenLineageTest < ActiveSupport::TestCase
   teardown { %w[OPENLINEAGE_URL OPENLINEAGE_ENDPOINT].each { |name| ENV.delete(name) } }
 
   test 'column lineage for a tabular mapping marks fields IDENTITY or TRANSFORMATION from their options' do
-    outputs = event_for('01_simple.csv.yml')['outputs']
+    outputs = event_for('01_basic_csv.yml')['outputs']
     output = outputs.first
     lineage = output.dig('facets', 'columnLineage', 'fields')
 
@@ -16,7 +16,7 @@ class OpenLineageTest < ActiveSupport::TestCase
   end
 
   test 'a non-tabular source is one content pseudo field that every field is captured from' do
-    event = event_for('03_non_tabular.txt.yml')
+    event = event_for('03_non_tabular.yml')
     lineage = event['outputs'].first.dig('facets', 'columnLineage', 'fields')
     surname = lineage.dig('surname', 'inputFields').sole
 
@@ -30,7 +30,7 @@ class OpenLineageTest < ActiveSupport::TestCase
   end
 
   test 'a RegexpRange of lines is written like a Range, not with its run-to-run object id' do
-    raw = event_for('03_non_tabular.txt.yml')['outputs'].last.dig('facets', 'columnLineage', 'fields')
+    raw = event_for('03_non_tabular.yml')['outputs'].last.dig('facets', 'columnLineage', 'fields')
 
     assert_match %r{\Acapture lines /\\A\\bHRE\[A-Z\]\\b\\z/\.\.\./\\A\\bHSN\[A-Z\]\\b/ with },
                  raw.dig('fulltextreport', 'inputFields', 0, 'transformations', 0, 'description')
@@ -49,7 +49,7 @@ class OpenLineageTest < ActiveSupport::TestCase
   end
 
   test 'the raw file gets each source column unchanged, before mapping' do
-    lineage = event_for('01_simple.csv.yml')['outputs'].last.dig('facets', 'columnLineage', 'fields')
+    lineage = event_for('01_basic_csv.yml')['outputs'].last.dig('facets', 'columnLineage', 'fields')
 
     assert_equal ['nhs number', 'surname', 'forename', 'date of birth'], lineage.keys
     assert_equal [{ 'namespace' => 'file', 'name' => File.expand_path('source.csv'), 'field' => 'NHS Number',
@@ -60,7 +60,7 @@ class OpenLineageTest < ActiveSupport::TestCase
   test 'once the import has run, only the files it actually wrote are reported' do
     Dir.mktmpdir do |dir|
       source = File.join(dir, 'empty.csv').tap { |path| File.write(path, "NHS Number,Surname,Forename,Date of Birth\n") }
-      import = Import.new(Rails.root.join('examples/01_simple.csv.yml'), source, dir, 'csv')
+      import = Import.new(Rails.root.join('examples/01_basic_csv.yml'), source, dir, 'csv')
       lineage = OpenLineage.new(import)
 
       assert_equal 2, lineage.event('START')['outputs'].size
@@ -140,7 +140,7 @@ class OpenLineageTest < ActiveSupport::TestCase
   end
 
   test 'events and every facet validate against the published OpenLineage schemas' do
-    events = %w[01_simple.csv.yml 03_non_tabular.txt.yml].flat_map do |example|
+    events = %w[01_basic_csv.yml 03_non_tabular.yml].flat_map do |example|
       lineage = OpenLineage.new(import_for(example))
       [lineage.event('START'), lineage.event('COMPLETE'), lineage.event('FAIL', RuntimeError.new('boom'))]
     end
@@ -166,7 +166,7 @@ class OpenLineageTest < ActiveSupport::TestCase
     assert_empty schemer.validate(document).pluck('error'), "#{schema_url} rejected it"
   end
 
-  def import_for(example = '01_simple.csv.yml')
+  def import_for(example = '01_basic_csv.yml')
     Import.new(Rails.root.join('examples', example), 'source.csv', '/tmp/out', 'csv')
   end
 

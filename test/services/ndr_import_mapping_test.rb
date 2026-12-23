@@ -302,4 +302,33 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     built = NdrImportMapping.build(form)
     assert_equal([%w[Patient Test#1], 'Test#2'], built['columns'].pluck('klass'))
   end
+
+  test 'an XML mapping round-trips through the form, and switching type drops its XML options' do
+    mapping = {
+      'klass' => 'Patient', 'xml_record_xpath' => 'patient', 'format' => 'xml_table',
+      'columns' => [{ 'column' => 'sex', 'xml_cell' => { 'relative_path' => 'demographics', 'attribute' => 'code' },
+                      'mappings' => [{ 'field' => 'sex' }] }]
+    }
+
+    form = NdrImportMapping.to_form_hash(mapping)
+    assert_equal %w[xml patient], form.values_at('mapping_type', 'xml_record_xpath')
+    assert_equal %w[demographics code], form['columns'].first.values_at('xml_relative_path', 'xml_attribute')
+    assert_equal mapping, NdrImportMapping.build(form.merge('header_lines' => '1'), baseline: mapping)
+    assert_instance_of NdrImport::Xml::Table, NdrImportMapping.build_table(mapping)
+
+    tabular = NdrImportMapping.build(form.merge('mapping_type' => 'tabular'), baseline: mapping)
+    assert_equal %w[klass columns], tabular.keys
+    assert_instance_of NdrImport::Table, NdrImportMapping.build_table(tabular)
+  end
+
+  test 'array: true round-trips through the form, and unticking it drops it' do
+    mapping = YAML.safe_load_file(Rails.root.join('examples/05_xml_arrays.yml')).first
+
+    form = NdrImportMapping.to_form_hash(mapping)
+    assert_equal([nil, true, nil, true], form['columns'].map { _1['mappings'].first['array'] })
+    assert_equal mapping, NdrImportMapping.build(form, baseline: mapping)
+
+    form['columns'][1]['mappings'].first['array'] = '0'
+    assert_nil NdrImportMapping.build(form, baseline: mapping)['columns'][1]['mappings'].first['array']
+  end
 end

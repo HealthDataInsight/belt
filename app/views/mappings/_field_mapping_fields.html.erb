@@ -11,6 +11,17 @@
               class="text-slate-400 hover:text-red-600 dark:hover:text-red-400 px-1 cursor-pointer" title="Remove field">&times;</button>
     </div>
 
+    <%# array: true (config/initializers/ndr_import_xml_arrays.rb): every occurrence of a repeating
+        element in one list on its row, rather than a record per occurrence. XML only. %>
+    <div data-mapping-tabs-target="panel" data-tabs-group="mapping_type" data-tab="xml"
+         class="<%= "hidden" unless local_assigns[:mapping_type] == "xml" %> mt-1">
+      <label class="flex items-center gap-1.5">
+        <%= check_box_tag "mapping[columns][#{column_index}][mappings][#{field_index}][array]",
+              "1", ActiveModel::Type::Boolean.new.cast(field_mapping["array"]) %>
+        <span class="text-xs text-slate-500 dark:text-slate-400">Collect repeats into a list</span>
+      </label>
+    </div>
+
     <details class="mt-1">
       <summary class="text-xs text-slate-500 dark:text-slate-400 cursor-pointer select-none">Field transform options</summary>
       <div class="mt-2 grid grid-cols-2 gap-2">

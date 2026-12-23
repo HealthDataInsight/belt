@@ -1,13 +1,14 @@
 <div id="captured_pane" class="flex-1 min-h-0 overflow-auto p-3 font-mono text-sm">
   <% if @result.nil? %>
     <p class="text-sm text-slate-500 dark:text-slate-400">Click Run to see captured text.</p>
-  <% elsif !@mapping.key?("start_line_pattern") %>
-    <p class="text-sm text-slate-500 dark:text-slate-400">Highlighting is only available for non-tabular mappings.</p>
+  <% elsif !NdrImportMapping.non_tabular?(@mapping) && !NdrImportMapping.xml?(@mapping) %>
+    <p class="text-sm text-slate-500 dark:text-slate-400">Highlighting is only available for non-tabular and XML mappings.</p>
   <% else %>
     <% highlights_by_line = @result.highlights.group_by(&:line_number) %>
     <%# The gutter shows each line's position within its own record (what non_tabular_cell.lines
         in the mapping actually indexes against, e.g. "0" for the first line of every record) --
-        not its absolute position in the whole source, which highlights are still placed by. %>
+        not its absolute position in the whole source, which highlights are still placed by.
+        An XML mapping has no such positions, so its gutter is blank. %>
     <% @source.split("\n").each_with_index do |line, line_number| %>
       <div class="flex">
         <span class="w-10 shrink-0 text-right pr-2 text-slate-400 dark:text-slate-600 select-none"><%= @result.record_line_numbers[line_number] %></span>

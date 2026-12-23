@@ -62,4 +62,12 @@ class SourceSamplerTest < ActiveSupport::TestCase
     assert_equal SourceSampler::MAX_BYTES - 1, result.bytesize
     assert_predicate result, :valid_encoding?
   end
+
+  test 'samples an XML source by record, keeping it a whole document' do
+    xml = "<?xml version=\"1.0\"?>\n<root>\n#{(1..10).map { |i| "  <r><a>#{i}</a></r>\n" }.join}</root>\n"
+
+    sample = Nokogiri::XML(SourceSampler.call(text: xml, mode: 'bottom-3'))
+
+    assert_equal %w[8 9 10], sample.root.xpath('r/a').map(&:text)
+  end
 end

@@ -34,6 +34,8 @@ class MappingDraft
   ].freeze
 
   def self.call(source:, delimiter: ',')
+    return draft_xml(source) if SourceSampler.xml?(source)
+
     header, *rows = CSV.parse(source.to_s, col_sep: delimiter.presence || ',')
     # ponytail: fewer than two columns is more likely free text than a table; add a
     # column-count consistency check if real single-column CSVs need drafting.
@@ -45,6 +47,49 @@ class MappingDraft
     { 'header_lines' => 1, 'columns' => columns }
   rescue CSV::MalformedCSVError
     nil
+  end
+
+  # Records are the root's first kind of child element. ndr_import wants every populated leaf of a
+  # record mapped, so each one found in any record gets a column -- named, and found, the way
+  # NdrImport::Xml::Table itself names and finds them -- and a field: a detected one, or one named
+  # after its path.
+  def self.draft_xml(source)
+    records = Nokogiri::XML(source).root&.element_children.to_a
+    return nil if records.empty?
+
+    records = records.select { |record| record.name == records.first.name }
+    gem_table = NdrImport::Xml::Table.new('klass' => 'Record', 'columns' => [])
+    xpaths = records.flat_map { |record| gem_table.send(:mappable_xpaths_from, record) }
+    { 'xml_record_xpath' => records.first.name, 'columns' => xml_columns(gem_table, records, xpaths) }
+  end
+
+  # [2]-style indices mark a repeated element; ndr_import maps each repeat by its unindexed column.
+  def self.xml_columns(gem_table, records, xpaths)
+    repeats = xpaths.select { repeat?(_1) }.map { unindexed(_1) }
+    xpaths.map { unindexed(_1) }.uniq.map { xml_column(gem_table, records, _1, array: repeats.include?(_1)) }
+  end
+
+  def self.unindexed(xpath) = xpath.gsub(/\[\d+\]/, '')
+
+  # An element (not just a section around it) numbered in a record repeats: it's drafted as a list.
+  def self.repeat?(xpath) = xpath.sub(%r{/@[^/]+\z}, '').match?(/\[\d+\]\z/)
+
+  def self.xml_column(gem_table, records, xpath, array: false)
+    parts = gem_table.send(:labelled_xpath_components_from, xpath.dup)
+    cell = { 'relative_path' => parts[:column_relative_path], 'attribute' => parts[:column_attribute] }.compact
+    field = field_name(xpath.delete('@').tr('/', ' '))
+    values = records.filter_map { |record| record.at_xpath(xpath)&.text.presence }
+    options = propose(field, values).presence || { 'mappings' => [{ 'field' => field }] }
+    options = listed(options, field) if array
+    { 'column' => parts[:column_name], 'xml_cell' => cell.presence }.compact.merge(options)
+  end
+
+  # Every field mapping array: true.
+  # ponytail: a list drops a detected standard mapping (its field mappings live in the registry,
+  # where array: can't be set); add `array:` to standard mappings if repeated ones need cleaning.
+  def self.listed(options, field)
+    mappings = Array(options['mappings']).presence || [{ 'field' => field }]
+    { 'mappings' => mappings.map { |mapping| mapping.merge('array' => true) } }
   end
 
   def self.propose(header, values)
