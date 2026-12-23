@@ -81,6 +81,7 @@ class MappingPreview
   def build_xml_rows(table, records)
     Thread.current[:ndr_import_xml_nodes] = []
     table.metadata_from(@xml_root) if table.metadata_klass
+    table.xmlns = @xml_root.namespace&.href
     rows = transform(table, records)
     @highlights = XmlHighlights.call(@source, Thread.current[:ndr_import_xml_nodes], table)
     rows

@@ -360,6 +360,17 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal([[['CosdTreatment#1'], 'C111'], [['CosdTreatment#2'], 'C222'], [['CosdTreatment#2'], 'C333']],
                  surgeons.first(3).map { |h| [h.klasses, source.split("\n")[h.line_number][h.start...h.finish]] })
   end
+  test 'an XML :xmlns column previews as the root element\'s namespace' do
+    mapping = { 'xml_record_xpath' => 'r', 'klass' => 'Record',
+                'columns' => [{ 'column' => 'Id', 'mappings' => [{ 'field' => 'id' }] },
+                              { 'column' => :xmlns, 'mappings' => [{ 'field' => 'namespace' }] }] }
+
+    result = MappingPreview.call(source: "<m:x xmlns:m=\"urn:a\">\n<r><Id>A</Id></r>\n</m:x>", mapping: mapping)
+
+    assert_nil result.error
+    assert_equal [{ 'id' => 'A', 'namespace' => 'urn:a' }], result.rows.map(&:fields)
+  end
+
   test "an XML metadata_klass previews as one row before the records, from the root's non-record elements" do
     mapping = { 'xml_record_xpath' => 'r', 'metadata_klass' => 'Submission',
                 'columns' => [{ 'column' => 'Count', 'klass' => 'Submission', 'mappings' => [{ 'field' => 'count' }] },

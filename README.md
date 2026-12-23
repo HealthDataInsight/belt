@@ -91,6 +91,9 @@ A file header (or anything else outside the records) can be mapped like a record
 named as the table's `metadata_klass`. It's read once per file, records left out, and written as
 one row per file, even when the file has no records.
 
+Two virtual columns give every klass the file it came from: `:filename`, its name, and `:xmlns`, its
+root element's namespace URI (which release of a standard it follows, say). `replace` can trim it.
+
 Output files are named the way ndr_parquet names them, two per klass, whatever the format:
 
 ```text

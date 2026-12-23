@@ -14,6 +14,8 @@ class NdrImportMapping
   #   per file. Records don't read its columns.
   # - the :filename column works: ndr_import adds it by inserting into each row, which an XML
   #   record isn't, so it's given the file's name here instead.
+  # - the :xmlns column gives the file's root element's namespace URI (blank if it has none), on
+  #   every klass's rows, e.g. which release of a standard the file follows.
   class XmlTable < NdrImport::Xml::Table
     def self.all_valid_options = super + %w[shared_klass metadata_klass]
 
@@ -25,8 +27,9 @@ class NdrImportMapping
     # The file's metadata element (XmlMetadata), read before its records.
     attr_writer :metadata
 
-    # The name of the file being read, for :filename columns (SourceExtractor sets it).
-    attr_writer :filename
+    # The name of the file being read, and its root element's namespace, for the virtual columns
+    # (SourceExtractor sets them).
+    attr_writer :filename, :xmlns
 
     def initialize(options = {})
       super
@@ -88,18 +91,21 @@ class NdrImportMapping
 
     private
 
-    # Read like any other column, but from no element, then given the file's name.
+    # A virtual column is read like any other, but from no element, then given its value.
     def xml_line_from(line)
-      super.each_with_index.map { |value, at| filename?(@augmented_columns[at]) ? @filename : value }
+      virtual = { filename: @filename, xmlns: @xmlns }
+      super.each_with_index.map do |value, at|
+        virtual?(@augmented_columns[at]) ? virtual[column_name_from(@augmented_columns[at])] : value
+      end
     end
 
-    def build_xpath_from(column) = filename?(column) ? NOTHING : super
+    def build_xpath_from(column) = virtual?(column) ? NOTHING : super
 
     # Matches no element, so ndr_import (and the preview's tracking) read nothing for the column.
     NOTHING = 'self::node()[false()]'.freeze
     private_constant :NOTHING
 
-    def filename?(column) = column_name_from(column) == :filename
+    def virtual?(column) = %i[filename xmlns].include?(column_name_from(column))
 
     def klasses = masked_mappings.keys.map { Import.base_klass(_1) }
 

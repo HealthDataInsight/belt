@@ -41,11 +41,13 @@ class SourceExtractor
     end
   end
 
-  # ndr_import adds :filename by inserting it into each row; an XML table is given it instead.
+  # ndr_import adds :filename by inserting it into each row; an XML table is given it instead,
+  # with its :xmlns.
   def filename_augmented_rows(table, rows, filename)
     return super unless table.is_a?(NdrImportMapping::XmlTable)
 
     table.filename = File.basename(filename)
+    table.xmlns = NdrImportMapping::XmlMetadata.namespace(filename)
     rows
   end
 

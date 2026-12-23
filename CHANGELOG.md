@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An XML table's `shared_klass` (e.g. the record's id) is written once per record and copied into every other klass's rows, repeated sections included (#146). A record writes no row for a klass it has no element for, and `row_identifier` works for XML (`uuid` is a UUIDv7).
 - An XML table's `metadata_klass` reads a file's header like a record, written as one row per file.
 - An XML table's `:filename` column gives the source file's name instead of aborting the import (#158).
+- An XML table's `:xmlns` virtual column gives the file's root element's namespace URI.
 
 ### Changed
 
