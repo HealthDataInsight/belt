@@ -85,7 +85,7 @@ module NdrImportXmlArrays
     repeated = repeated_in(line_mappings)
     line_mappings.deep_dup.each_with_index.map do |column, index|
       array_mappings = array_mappings_of(column)
-      next column if array_mappings.empty?
+      next own_raw_named(column) if array_mappings.empty?
 
       element = superseded?(column, repeated) ? nil : element_read_by(column)
       slot_column(column, array_mappings, [index, element], slots, raw_slots)
@@ -156,6 +156,13 @@ module NdrImportXmlArrays
   def own_raw_name(column)
     own = columns.find { repeat_key(_1) == repeat_key(column) } || column
     (own['rawtext_name'] || own['column']).downcase
+  end
+
+  # An element repeated directly in the record is a record per repeat, each read by a column ndr_import
+  # added (Author[1], Author[2]); its raw value keeps the mapping's own raw name (author, not author[1]).
+  def own_raw_named(column)
+    column['rawtext_name'] = own_raw_name(column) if indexed?(column['column'].to_s)
+    column
   end
 
   # The same for a mapping's own column and every column ndr_import adds for its repeats, which
