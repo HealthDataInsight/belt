@@ -19,10 +19,11 @@ class MappingsController < ApplicationController
   MAPPING_PARAMS = [
     :mapping_type, :klass, :header_lines,
     :start_line_pattern, :end_line_pattern, :start_in_a_record, :end_in_a_record, :xml_record_xpath,
+    :row_identifier, :shared_klass, :metadata_klass,
     { columns: [[
       :column, :standard_mapping, :klass, :do_not_capture, :decode_base64, :decode_word_doc,
       :non_tabular_lines_from, :non_tabular_lines_to, :non_tabular_capture, :unpack_pattern,
-      :xml_relative_path, :xml_attribute,
+      :xml_relative_path, :xml_attribute, :xml_klass_section,
       { mappings: [[
         :field, :clean, :format, :time, :match, :daysafter, :priority,
         :order, :join, :keep_blank_values, :zip_order, :split_char, :array, :array_part,

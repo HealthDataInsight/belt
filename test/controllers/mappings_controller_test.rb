@@ -475,4 +475,30 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match '<tr><td>1</td><td>Fiction</td></tr><tr><td>3</td><td>Science Fiction</td></tr>', response.body
     assert_match 'part: role', response.body
   end
+
+  test 'the row identifier example shows its row_identifier and sections in the form' do
+    get root_path(example: '07_xml_row_identifier')
+
+    assert_select 'select[name="mapping[row_identifier]"] option[selected][value=uuid]'
+    assert_select 'input[name="mapping[columns][1][xml_klass_section]"][value=Chapter]'
+  end
+
+  test 'the form tab sets row_identifier, a klass section and a virtual column' do
+    columns = { '0' => { column: ':xmlns', klass: 'Book', mappings: { '0' => { field: 'namespace' } } },
+                '1' => { column: 'Title', klass: 'Book', mappings: { '0' => { field: 'title' } } },
+                '2' => { column: 'Number', klass: 'Chapter', xml_relative_path: 'Chapter', xml_klass_section: 'Chapter',
+                         mappings: { '0' => { field: 'number' } } },
+                '3' => { column: 'Heading', klass: 'Chapter', xml_relative_path: 'Chapter', xml_klass_section: 'Chapter',
+                         mappings: { '0' => { field: 'heading' } } } }
+
+    post preview_path, params: { active_tab: 'form', source: Rails.root.join('examples/07_xml_row_identifier.xml').read,
+                                 mapping: { mapping_type: 'xml', xml_record_xpath: 'Book', row_identifier: 'uuid',
+                                            columns: columns },
+                                 mapping_yaml: '' }, headers: TURBO_STREAM_HEADERS
+
+    assert_match 'row_identifier: uuid', response.body
+    assert_match 'column: :xmlns', response.body
+    assert_match 'klass_section: Chapter', response.body
+    assert_match(/\h{8}-\h{4}-7\h{3}-/, response.body)
+  end
 end

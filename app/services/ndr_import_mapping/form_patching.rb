@@ -11,7 +11,7 @@ class NdrImportMapping
   # non_tabular_cell_to_form/regexp_source to tell which form fields were actually edited.
   module FormPatching
     def build(raw, baseline: {})
-      baseline = baseline.is_a?(Hash) ? baseline.dup : {}
+      baseline = (baseline.is_a?(Hash) ? baseline : {}).merge('row_identifier' => fetch(raw, :row_identifier).presence)
       mapping_type = fetch(raw, :mapping_type).to_s
       drop_xml_options!(baseline) unless mapping_type == 'xml'
       if mapping_type == 'non_tabular'
@@ -29,7 +29,8 @@ class NdrImportMapping
         'klass' => fetch(raw, :klass).presence,
         'header_lines' => (fetch(raw, :header_lines).presence&.to_i unless xml),
         'xml_record_xpath' => (fetch(raw, :xml_record_xpath).to_s if xml),
-        'columns' => build_columns(raw, baseline, non_tabular: false, fixed_width: fixed_width)
+        'columns' => build_columns(raw, baseline, non_tabular: false, fixed_width: fixed_width),
+        **(xml ? xml_table_options(raw) : {})
       ).compact
     end
 
@@ -101,9 +102,9 @@ class NdrImportMapping
     end
 
     def patch_column_name(column, baseline_column, standard_mapping)
-      return fetch(column, :column) if baseline_column['column'].present? || standard_mapping.blank?
+      submitted = column_name(fetch(column, :column))
+      return submitted if baseline_column['column'].present? || standard_mapping.blank?
 
-      submitted = fetch(column, :column)
       submitted.blank? || submitted == standard_mapping ? nil : submitted
     end
 
