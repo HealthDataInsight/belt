@@ -36,7 +36,7 @@ class MappingPreview
   def initialize(source:, mapping:, delimiter: ',')
     @source = source.to_s
     @mapping = mapping || {}
-    @delimiter = delimiter.presence || ','
+    @delimiter = delimiter
   end
 
   def call

@@ -36,7 +36,7 @@ class MappingDraft
   def self.call(source:, delimiter: ',')
     return draft_xml(source) if SourceSampler.xml?(source)
 
-    header, *rows = CSV.parse(source.to_s, col_sep: delimiter.presence || ',')
+    header, *rows = CSV.parse(source.to_s, col_sep: delimiter)
     # ponytail: fewer than two columns is more likely free text than a table; add a
     # column-count consistency check if real single-column CSVs need drafting.
     return nil if header.nil? || header.size < 2

@@ -64,6 +64,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Removing a column or field in the mapping form no longer moves or drops the YAML-only options (`map`, `rawtext_name`, ...) of the ones after it on later previews.
+- Switching a fixed-width mapping to another type in the form drops its columns' `unpack_pattern`, so it is no longer still read as fixed-width.
+- The Tab delimiter works, in the prototyper and as `bin/import`'s `DELIMITER`, instead of being read as none given.
+- An XML mapping with a `metadata_klass` is refused if its `xml_record_xpath` doesn't start with an element name (`//Record`, `Record[@type="full"]`), instead of reading its records as the file's metadata.
+- An XML mapping whose `shared_klass` has more than one numbered instance (`Linkage#1`, `Linkage#2`) is refused, and a shared element repeated in a record lands its own values, instead of the first's each time.
 - The Docker image runs as any uid (`docker run --user`), not only as `rails`.
 - An XML element repeated directly in the record, mapped without `array:`, lands a row per repeat instead of aborting the import (#162).
 - Changing the row-limit dropdown after the cached file is lost, or when the server returns an error, shows a message instead of wiping the source pane.

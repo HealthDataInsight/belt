@@ -382,4 +382,13 @@ class MappingPreviewTest < ActiveSupport::TestCase
     assert_equal([['Submission', { 'count' => '2' }], ['Record', { 'id' => 'A' }], ['Record', { 'id' => 'B' }]],
                  result.rows.map { [_1.klass, _1.fields] })
   end
+
+  test 'a tab-separated source is split on its tabs' do
+    mapping = { 'columns' => %w[A B].map { { 'column' => _1, 'mappings' => [{ 'field' => _1.downcase }] } } }
+
+    result = MappingPreview.call(source: "A\tB\n1,5\t2\n", mapping: mapping, delimiter: "\t")
+
+    assert_nil result.error
+    assert_equal [{ 'a' => '1,5', 'b' => '2' }], result.rows.map(&:fields)
+  end
 end

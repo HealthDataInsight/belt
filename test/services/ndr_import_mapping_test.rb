@@ -276,6 +276,21 @@ class NdrImportMappingTest < ActiveSupport::TestCase
     assert_equal 'C-marker', built['columns'][1]['mappings'].first['replace']
   end
 
+  %w[tabular xml non_tabular].each do |type|
+    test "build drops unpack_pattern when a fixed-width mapping switches to #{type}" do
+      cell = { 'lines' => 0, 'capture' => /(.*)/ }
+      baseline = { 'start_line_pattern' => /-/,
+                   'columns' => [{ 'column' => 'A', 'unpack_pattern' => 'a5', 'non_tabular_cell' => cell, 'mappings' => [{ 'field' => 'a' }] }] }
+      column = { 'column' => 'A', 'unpack_pattern' => 'a5', 'non_tabular_lines_from' => '0', 'non_tabular_lines_to' => '0',
+                 'non_tabular_capture' => '(.*)', 'mappings' => [{ 'field' => 'a' }] }
+
+      built = NdrImportMapping.build({ 'mapping_type' => type, 'start_line_pattern' => '-', 'columns' => [column] }, baseline: baseline)
+
+      assert_equal ['A'], built['columns'].pluck('column')
+      refute NdrImportMapping.fixed_width?(built)
+    end
+  end
+
   test 'build drops stale fields from the other mapping type when mapping_type switches' do
     baseline = { 'start_line_pattern' => /---/, 'end_in_a_record' => true, 'columns' => [] }
     form_hash = { 'mapping_type' => 'tabular', 'klass' => 'Foo', 'header_lines' => '1' }

@@ -30,7 +30,7 @@
     <label class="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
       Delimiter
       <%= select_tag :delimiter,
-            options_for_select([["Comma", ","], ["Tab", "\t"], ["Pipe", "|"], ["Semicolon", ";"]], delimiter),
+            options_for_select(MappingsController::DELIMITERS, delimiter),
             class: "hdi-select", style: "margin-bottom: 0" %>
     </label>
   </div>

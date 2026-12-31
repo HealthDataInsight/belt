@@ -140,8 +140,8 @@ SELECT title, a.role, a.name FROM (SELECT title, unnest(author) AS a FROM book);
 ```
 
 A record writes no row for a klass it has no element for. To give every klass's rows the record's
-id, put the id on a klass of its own and name it the table's `shared_klass`: that klass is written
-once per record, and its fields are copied into every other klass's rows, each repeat of a section
+id, put the id on a klass of its own (one klass, not numbered `#1`, `#2`) and name it the table's
+`shared_klass`: that klass is written once per record, and its fields are copied into every other klass's rows, each repeat of a section
 included. `row_identifier` works for XML too: `index` is the record's place in its file, and `uuid`
 is a UUIDv7 (ndr_import gives other tables a v4). With a `shared_klass`, it's one per record, on every
 klass's rows. `examples/05_xml_arrays.yml` uses a `shared_klass`, and `examples/07_xml_row_identifier.yml`
@@ -149,7 +149,9 @@ links each book to its chapters with `row_identifier: uuid`, as neither has an i
 
 A file header (or anything else outside the records) can be mapped like a record, on a klass
 named as the table's `metadata_klass`. It's read once per file, records left out, and written as
-one row per file, even when the file has no records.
+one row per file, even when the file has no records. With one, `xml_record_xpath` must start with the
+name of the element that is, or holds, a record (`Record`, `Records/Record`), not a wildcard, `//` or
+a predicate.
 
 Two virtual columns give every klass the file it came from: `:filename`, its name, and `:xmlns`, its
 root element's namespace URI (which release of a standard it follows, say). `replace` can trim it.

@@ -20,7 +20,9 @@ namespace :import do
       abort('BELT_LINEAGE=openlineage needs OPENLINEAGE_URL')
     end
 
-    import = Import.new(mapping_path, source_path, output_dir, format, ENV['DELIMITER'].presence)
+    # bin/import sets it empty when not given one. Not .presence: a tab counts as blank.
+    delimiter = ENV.fetch('DELIMITER', '')
+    import = Import.new(mapping_path, source_path, output_dir, format, (delimiter unless delimiter.empty?))
     # Each reporter wraps the run and reports what it returns. DagsterPipes is a no-op unless launched under it.
     run = -> { DagsterPipes.run { import.run } }
     lineages.include?('openlineage') ? Lineage::OpenLineage.run(import, &run) : run.call
