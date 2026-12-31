@@ -9,7 +9,7 @@
 
 # Make sure the Ruby version matches the one in .mise.toml. Pinned by digest
 # (Dependabot bumps it) so every build of a commit uses the same base layers
-FROM docker.io/library/ruby:4.0.10-slim@sha256:ccc3afdcf3fdf474e7faea6b82ee071e5744c1c045bbf126cc9ecd407f8ce0df AS base
+FROM docker.io/library/ruby:4.1.0-slim@sha256:3f3a5326879d9881702b780805a42d9b2865ba103564f66a60c7eb8adcfeac6a AS base
 
 # Rails app lives here
 WORKDIR /rails
