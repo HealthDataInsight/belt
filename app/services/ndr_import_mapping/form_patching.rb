@@ -10,8 +10,12 @@ class NdrImportMapping
   # Extended into NdrImportMapping, so these are its class methods; they use its
   # non_tabular_cell_to_form/regexp_source to tell which form fields were actually edited.
   module FormPatching
-    def build(raw, baseline: {})
-      baseline = (baseline.is_a?(Hash) ? baseline : {}).merge('row_identifier' => fetch(raw, :row_identifier).presence)
+    include FormKeys
+
+    # The mapping, but with its columns, and their field mappings, as hashes by param key, as they
+    # are in +baseline+ (see FormKeys, whose .build calls this).
+    def build_keyed(raw, baseline)
+      baseline = baseline.merge('row_identifier' => fetch(raw, :row_identifier).presence)
       mapping_type = fetch(raw, :mapping_type).to_s
       drop_xml_options!(baseline) unless mapping_type == 'xml'
       if mapping_type == 'non_tabular'
@@ -45,18 +49,17 @@ class NdrImportMapping
       ).compact
     end
 
-    # Matches each submitted column to the baseline column at the same param key (e.g.
-    # "columns[2][...]" always means baseline column index 2, however many other columns were
-    # added or removed around it -- see MappingsController's column/field-mapping index comment),
-    # so a removed column's data doesn't bleed into whichever column now happens to sit at its
-    # old position. A key beyond baseline's length is a brand new column: no baseline to patch.
+    # Matches each submitted column to the baseline column with the same param key, however many
+    # other columns were added or removed around it, so a removed column's data doesn't bleed into
+    # whichever column now happens to sit at its old position. A key the baseline doesn't have is a
+    # brand new column: no baseline to patch.
     def build_columns(raw, baseline, non_tabular:, fixed_width: false)
-      baseline_columns = Array(baseline['columns'])
-      as_pairs(fetch(raw, :columns)).filter_map do |key, column|
-        next if fetch(column, :column).blank? && fetch(column, :standard_mapping).blank?
+      as_pairs(fetch(raw, :columns)).to_h do |key, column|
+        next [key, nil] if fetch(column, :column).blank? && fetch(column, :standard_mapping).blank?
 
-        build_column(column, baseline_columns[key.to_i] || {}, non_tabular: non_tabular, fixed_width: fixed_width)
-      end
+        baseline_column = baseline['columns'].to_h[key] || {}
+        [key, build_column(column, baseline_column, non_tabular: non_tabular, fixed_width: fixed_width)]
+      end.compact
     end
 
     def build_column(column, baseline_column, non_tabular:, fixed_width: false)
@@ -83,7 +86,8 @@ class NdrImportMapping
         'mappings' => build_field_mappings(column, baseline_column).presence
       )
       built['non_tabular_cell'] = cell if non_tabular
-      built['unpack_pattern'] = fetch(column, :unpack_pattern).presence if fixed_width
+      # Any column with one makes the mapping fixed-width, so another type can't keep the baseline's.
+      built['unpack_pattern'] = (fetch(column, :unpack_pattern).presence if fixed_width)
 
       built.compact
     end
@@ -140,12 +144,13 @@ class NdrImportMapping
     # reasoning as build_columns. Preserves whatever the form can't represent per field-mapping
     # (e.g. `map`, `unpack_pattern`, `rawtext_name`, `map_columname_to`).
     def build_field_mappings(column, baseline_column)
-      baseline_mappings = Array(baseline_column['mappings'])
-      as_pairs(fetch(column, :mappings)).filter_map do |key, field_mapping|
-        next if fetch(field_mapping, :field).blank?
+      baseline_mappings = baseline_column['mappings'].to_h
+      as_pairs(fetch(column, :mappings)).to_h do |key, field_mapping|
+        next [key, nil] if fetch(field_mapping, :field).blank?
 
-        build_field_mapping(field_mapping, baseline_mappings[key.to_i] || {}).merge(array_option(field_mapping)).compact
-      end
+        built = build_field_mapping(field_mapping, baseline_mappings[key] || {})
+        [key, built.merge(array_option(field_mapping)).compact]
+      end.compact
     end
 
     def build_field_mapping(field_mapping, baseline_fm)
@@ -221,15 +226,5 @@ class NdrImportMapping
     def truthy?(value) = ActiveModel::Type::Boolean.new.cast(value)
 
     def fetch(hash, key) = hash[key] || hash[key.to_s]
-
-    # Submitted columns/mappings are keyed by their original param index ("0", "2", ...), which
-    # `ActionController::Parameters`/Hash preserve in insertion order; a plain Array (e.g. from a
-    # test, or a freshly-built form_hash with no gaps) is treated as already being 0, 1, 2, ...
-    def as_pairs(value)
-      return [] if value.blank?
-      return value.each_pair.to_a if value.respond_to?(:each_pair)
-
-      Array(value).each_with_index.map { |v, i| [i.to_s, v] }
-    end
   end
 end

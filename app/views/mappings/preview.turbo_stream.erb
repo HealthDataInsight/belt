@@ -14,6 +14,14 @@
   <%= tag.div data: { controller: "invalid-replace", invalid_replace_patterns_value: @invalid_replace_patterns.to_json } %>
 <% end %>
 
+<%# Which form row each of the YAML pane's columns and field mappings came from, as the form's keys
+    keep their gaps when a row is removed. None when the form is rendered afresh below. %>
+<%= turbo_stream.update "baseline_keys" do %>
+  <% @baseline_keys.to_h.each do |column_key, field_keys| %>
+    <%= hidden_field_tag "baseline_keys[#{column_key}]", field_keys, id: nil %>
+  <% end %>
+<% end %>
+
 <%# A freshly drafted mapping (@drafted) came from neither pane, so both get resynced. %>
 <% if @active_tab == "yaml" || @drafted %>
   <%# Resync the form pane from the parsed YAML -- never touched while the YAML tab itself

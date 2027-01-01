@@ -14,6 +14,9 @@ class MappingsController < ApplicationController
     tnmcategory strip upcase itself log10
   ].freeze
 
+  # The delimiter select's options. Compared as they are: a tab counts as blank.
+  DELIMITERS = { 'Comma' => ',', 'Tab' => "\t", 'Pipe' => '|', 'Semicolon' => ';' }.freeze
+
   # The form fields #mapping_params accepts. `columns` and `mappings` arrive as index-keyed hashes
   # ({ "0" => {...} }), which `expect` only accepts through its double-bracket array-of-hashes form.
   MAPPING_PARAMS = [
@@ -58,7 +61,7 @@ class MappingsController < ApplicationController
 
   def preview
     @source = params[:source].to_s
-    @delimiter = params[:delimiter].presence || ','
+    @delimiter = DELIMITERS.value?(params[:delimiter]) ? params[:delimiter] : ','
     @active_tab = params[:active_tab] == 'yaml' ? 'yaml' : 'form'
     @output_klass = params[:output_klass].to_s
     assign_mapping
@@ -129,7 +132,9 @@ class MappingsController < ApplicationController
       @mapping = baseline
       @mapping_yaml = params[:mapping_yaml].to_s
     else
-      @mapping = NdrImportMapping.build(mapping_params, baseline: baseline || {})
+      @mapping, keys = NdrImportMapping.build_with_keys(mapping_params, baseline:, keys: params[:baseline_keys])
+      # Only while the form keeps the keys it submitted: the YAML tab's response renders it afresh.
+      @baseline_keys = keys if @active_tab == 'form'
       @mapping_yaml = @active_tab == 'yaml' ? params[:mapping_yaml].to_s : YAML.dump(@mapping)
     end
   end
@@ -156,6 +161,7 @@ class MappingsController < ApplicationController
     @drafted = (draft = MappingDraft.call(source: @source, delimiter: @delimiter)).present?
     @mapping = draft if @drafted
     @mapping_yaml = YAML.dump(@mapping) if @drafted
+    @baseline_keys = nil if @drafted
   end
 
   # ponytail: one cache file per session, overwritten on every new drop; nothing proactively

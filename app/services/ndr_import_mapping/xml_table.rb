@@ -42,6 +42,8 @@ class NdrImportMapping
         raise ArgumentError, 'shared_klass and metadata_klass must differ'
       end
 
+      validate_shared_klass if shared_klass
+      validate_record_name if metadata_klass
       validate_arrays
     end
 
@@ -68,7 +70,11 @@ class NdrImportMapping
         shared, own = shared_and_own(records)
         shared_fields = shared.dig(0, 1) || { rawtext: {} }
         shared_fields = shared_fields.merge('row_identifier' => identifier) if identifier
-        shared.each { |instance, _, record_index| yield instance, shared_fields, record_index }
+        # A shared element repeated in the record is a row each; the other klasses get the first's fields.
+        shared.each do |instance, fields, record_index|
+          fields = fields.merge('row_identifier' => identifier) if identifier
+          yield instance, fields, record_index
+        end
 
         own.reject { |_, fields, _| blank?(fields) }.each do |instance, fields, record_index|
           fields = fields.merge('row_identifier' => identifier) if identifier
@@ -110,6 +116,25 @@ class NdrImportMapping
     def virtual?(column) = %i[filename xmlns].include?(column_name_from(column))
 
     def klasses = masked_mappings.keys.map { Import.base_klass(_1) }
+
+    # Every other klass's rows get one set of shared fields, so there can't be a Linkage#1 and a Linkage#2.
+    def validate_shared_klass
+      return unless klasses.count(shared_klass) > 1
+
+      raise ArgumentError, "shared_klass #{shared_klass} must be one klass, not several numbered ones"
+    end
+
+    # An element name, then any path below it with no union (a | outside a [predicate]).
+    RECORD_NAME = %r{\A[[:alpha:]_][[:word:].-]*(?:/(?:[^|\[]|\[[^\]]*\])*)?\z}
+    private_constant :RECORD_NAME
+
+    # The metadata is what's left without the records, which record_element? knows by name alone.
+    def validate_record_name
+      return if pattern_match_record_xpath || xml_record_xpath.to_s.match?(RECORD_NAME)
+
+      raise ArgumentError, 'with a metadata_klass, xml_record_xpath must start with the name of the element ' \
+                           "that is, or holds, a record, not #{xml_record_xpath.inspect}"
+    end
 
     # array: is true, or { part: <name> } where a field is a list of records, each part read from one
     # occurrence of the same element (config/initializers/ndr_import_xml_arrays.rb).
@@ -157,7 +182,9 @@ class NdrImportMapping
 
     # A child of the root that is a record, or holds them, by its name.
     def record_element?(name)
-      pattern_match_record_xpath ? name.match?(Regexp.new(xml_record_xpath)) : name == xml_record_xpath.split('/').first
+      return name.match?(@record_pattern ||= Regexp.new(xml_record_xpath)) if pattern_match_record_xpath
+
+      name == (@record_name ||= xml_record_xpath.split('/').first)
     end
 
     # The preview's highlights pair what was read with the source's own records, which the

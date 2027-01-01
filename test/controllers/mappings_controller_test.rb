@@ -16,6 +16,62 @@ class MappingsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'klass: Patient', response.body
   end
 
+  # What the browser would send next: the YAML and baseline_keys as the last response left them.
+  def preview_form(columns, previous = {})
+    post preview_path, params: { active_tab: 'form', source: "A\n1\n", mapping: { klass: 'P', columns: columns }, **previous },
+                       headers: TURBO_STREAM_HEADERS
+    assert_response :success
+    fields = Nokogiri::HTML5.fragment(response.body.gsub(%r{</?template>}, ''))
+    keys = fields.css('input[name^=baseline_keys]').to_h { [_1['name'][/\[(.*)\]/, 1], _1['value']] }
+    { mapping_yaml: fields.at_css('textarea').text.delete_prefix("\n"), baseline_keys: keys }
+  end
+
+  test 'options the form has no field for stay with their column and field on every preview after a removal' do
+    field = ->(name) { { 'field' => name, 'map' => { 'x' => name } } }
+    yaml = YAML.dump('klass' => 'P', 'columns' => [
+                       { 'column' => 'A', 'rawtext_name' => 'raw_a', 'mappings' => [field['a']] },
+                       { 'column' => 'B', 'rawtext_name' => 'raw_b', 'mappings' => [field['b1'], field['b2'], field['b3']] },
+                       { 'column' => 'C', 'rawtext_name' => 'raw_c', 'mappings' => [field['c']] }
+                     ])
+    # A and b1 removed, a blank column added: the other rows keep the keys they were rendered with
+    form = { '1' => { column: 'B', mappings: { '1' => { field: 'b2' }, '2' => { field: 'b3' } } },
+             '2' => { column: 'C', mappings: { '0' => { field: 'c' } } }, '3' => { column: '' } }
+    expected = [{ 'column' => 'B', 'rawtext_name' => 'raw_b', 'mappings' => [field['b2'], field['b3']] },
+                { 'column' => 'C', 'rawtext_name' => 'raw_c', 'mappings' => [field['c']] }]
+
+    previous = { mapping_yaml: yaml }
+    3.times do
+      previous = preview_form(form, previous)
+      assert_equal expected, YAML.safe_load(previous[:mapping_yaml])['columns']
+    end
+
+    # B removed too, and the blank column named: it's new, so it takes no other column's options
+    form = form.except('1').merge('3' => { column: 'D', mappings: { '1000' => { field: 'd' } } })
+    2.times do
+      previous = preview_form(form, previous)
+      assert_equal [expected.last, { 'column' => 'D', 'mappings' => [{ 'field' => 'd' }] }],
+                   YAML.safe_load(previous[:mapping_yaml])['columns']
+    end
+  end
+
+  test 'a response that renders the form afresh clears the baseline keys' do
+    post preview_path, params: { active_tab: 'yaml', source: "A\n1\n", mapping_yaml: "columns:\n- column: A\n", baseline_keys: { '2' => '0' } },
+                       headers: TURBO_STREAM_HEADERS
+
+    assert_match 'target="baseline_keys"', response.body
+    assert_no_match(/name="baseline_keys/, response.body)
+  end
+
+  test 'a dropped tab-separated file is drafted and previewed with the Tab delimiter' do
+    post preview_path, params: { active_tab: 'form', draft_mapping: '1', delimiter: "\t", source: "Name\tDOB\nAnn\t01/02/2003\n",
+                                 mapping_yaml: "columns: []\n" }, headers: TURBO_STREAM_HEADERS
+
+    assert_response :success
+    assert_match "<option selected=\"selected\" value=\"\t\">Tab</option>", response.body
+    assert_match 'field: dob', response.body
+    assert_match '2003', response.body[/target="output".*?turbo-stream>/m]
+  end
+
   test 'a yaml-tab request with valid tabular YAML replaces the form fields, and leaves the yaml pane alone' do
     yaml = <<~YAML
       klass: Foo

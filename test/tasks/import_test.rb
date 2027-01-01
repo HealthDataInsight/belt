@@ -240,13 +240,15 @@ class ImportTaskTest < ActiveSupport::TestCase
     end
   end
 
-  test 'import:run takes DELIMITER for a table with no delimiter of its own' do
-    with_import_files(SEX_CODES_MAPPING.merge('columns' => [{ 'column' => 'NHS', 'mappings' => [{ 'field' => 'nhsnumber' }] },
-                                                            *SEX_CODES_MAPPING['columns']]), "NHS|Sex\n123|F\n") do |output_dir, source_name|
-      ENV['DELIMITER'] = '|'
-      run_import
+  { 'a pipe' => '|', 'a tab' => "\t" }.each do |name, delimiter|
+    test "import:run takes DELIMITER, #{name}, for a table with no delimiter of its own" do
+      with_import_files(SEX_CODES_MAPPING.merge('columns' => [{ 'column' => 'NHS', 'mappings' => [{ 'field' => 'nhsnumber' }] },
+                                                              *SEX_CODES_MAPPING['columns']]), "NHS#{delimiter}Sex\n123#{delimiter}F\n") do |output_dir, source_name|
+        ENV['DELIMITER'] = delimiter
+        run_import
 
-      assert_equal "nhsnumber,sex\n123,2\n", File.read("#{output_dir}/#{source_name}.patient.mapped.csv")
+        assert_equal "nhsnumber,sex\n123,2\n", File.read("#{output_dir}/#{source_name}.patient.mapped.csv")
+      end
     end
   end
 
@@ -555,6 +557,22 @@ class ImportTaskTest < ActiveSupport::TestCase
     assert_equal 'shared_klass Nope is not the klass of any column', error.message
   end
 
+  test 'an XML table refuses a shared_klass with more than one numbered instance' do
+    columns = [*SHARED_MAPPING['columns'], { 'column' => 'Other', 'klass' => 'Linkage#2', 'mappings' => [{ 'field' => 'other_id' }] }]
+    error = assert_raises(ArgumentError) { NdrImportMapping.build_table(SHARED_MAPPING.merge('columns' => columns)) }
+    assert_equal 'shared_klass Linkage must be one klass, not several numbered ones', error.message
+  end
+
+  test "import:run writes each repeat of a shared_klass's element with its own fields" do
+    with_import_files(SHARED_MAPPING, SHARED_SOURCE.sub('<Id>A</Id>', '<Id>A</Id><Id>A2</Id>'), 'jsonl', source_filename: 's.xml') do |output_dir, source_name|
+      run_import
+
+      read = ->(name) { read_rows("#{output_dir}/#{source_name}.#{name}.jsonl", 'jsonl') }
+      assert_equal [{ 'record_id' => 'A' }, { 'record_id' => 'A2' }, { 'record_id' => 'B' }], read.call('linkage.mapped')
+      assert_equal [{ 'record_id' => 'A', 'start' => '1' }, { 'record_id' => 'A', 'start' => '2' }], read.call('treatment.mapped')
+    end
+  end
+
   METADATA_MAPPING = SHARED_MAPPING.merge(
     'metadata_klass' => 'Submission',
     'columns' => [
@@ -591,6 +609,22 @@ class ImportTaskTest < ActiveSupport::TestCase
     test "an XML table refuses metadata_klass #{klass}" do
       error = assert_raises(ArgumentError) { NdrImportMapping.build_table(METADATA_MAPPING.merge('metadata_klass' => klass)) }
       assert_equal message, error.message
+    end
+  end
+
+  ['//r', '/r', '*/r', 'child::r', 'r[@type="full"]', 'r | s', 'r/a | s/a', ''].each do |xpath|
+    test "an XML table with a metadata_klass refuses xml_record_xpath #{xpath.inspect}, which names no one element" do
+      error = assert_raises(ArgumentError) { NdrImportMapping.build_table(METADATA_MAPPING.merge('xml_record_xpath' => xpath)) }
+      assert_match 'xml_record_xpath must start with the name of the element', error.message
+      NdrImportMapping.build_table(SHARED_MAPPING.merge('xml_record_xpath' => xpath)) # fine without one
+    end
+  end
+
+  test 'an XML table with a metadata_klass takes a path to its records' do
+    ['r', 'Rs/r', 'Rs/*', 'Rs/r[@a="1|2"]', 'Rs//r'].each do |xpath|
+      table = NdrImportMapping.build_table(METADATA_MAPPING.merge('xml_record_xpath' => xpath))
+      root = Nokogiri::XML("<x><Count>1</Count><#{xpath[/\w+/]}/></x>").root
+      assert_equal %w[Count], table.metadata_from(root).element_children.map(&:name)
     end
   end
 
